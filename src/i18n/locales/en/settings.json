@@ -305,7 +305,8 @@
 			"custom": "Custom",
 			"none": "Original",
 			"blur": "Blur",
-			"transparent": "Cutout"
+			"transparent": "Cutout",
+			"chroma": "Green screen"
 		},
 		"webcamBlurIntensity": "Blur intensity",
 		"preset": "Preset",

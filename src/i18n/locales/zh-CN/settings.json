@@ -305,7 +305,8 @@
 			"custom": "自定义",
 			"none": "原画",
 			"blur": "模糊",
-			"transparent": "抠图"
+			"transparent": "抠图",
+			"chroma": "绿幕"
 		},
 		"webcamBlurIntensity": "模糊强度",
 		"preset": "预设",

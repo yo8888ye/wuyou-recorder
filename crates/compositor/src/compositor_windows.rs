@@ -2003,14 +2003,39 @@ impl Compositor {
         }
         // Rien à faire si aucun effet n'est demandé : ni capture, ni inférence, ni masque.
         // Le coût de la fonctionnalité est alors exactement nul.
-        let (wants_effect, model_path) = {
+        let (wants_effect, model_path, chroma) = {
             let scene = self.scene.borrow();
             match scene.as_ref().and_then(|s| s.webcam_effect.as_ref()) {
-                Some(e) if e.shader_code() > 0.0 => (true, e.model_path.clone()),
-                _ => (false, None),
+                Some(e) if e.shader_code() > 0.0 => {
+                    let key = if e.mode == "chroma" { Some(chroma_params(e)) } else { None };
+                    (true, e.model_path.clone(), key)
+                }
+                _ => (false, None, None),
             }
         };
         if !wants_effect {
+            return Ok(());
+        }
+
+        // 绿幕：遮罩由键色距离直接算出来，走和 AI 分割同一条 t3 通道 —— 着色器完全不变。
+        // 每帧都算：键色与画面都在动，成本是 256x144 的逐像素减法，远低于一帧预算。
+        if let Some((key, tolerance, softness)) = chroma {
+            let mut scratch = self.seg_scratch.borrow_mut();
+            self.capture_webcam_rgb(
+                wy,
+                wuv,
+                [0.0, 0.0, valid[0], valid[1]],
+                crate::segmentation::MODEL_WIDTH,
+                crate::segmentation::MODEL_HEIGHT,
+                &mut scratch,
+            )?;
+            let mask = chroma_mask(&scratch, key, tolerance, softness);
+            drop(scratch);
+            self.set_webcam_mask(
+                &mask,
+                crate::segmentation::MODEL_WIDTH,
+                crate::segmentation::MODEL_HEIGHT,
+            )?;
             return Ok(());
         }
 
@@ -4451,4 +4476,55 @@ mod tests {
             }
         }
     }
+}
+
+/// 该场景是否要绿幕，返回 (键色 RGB, 容差, 羽化)。
+fn chroma_params(e: &crate::scene::SceneWebcamEffect) -> ([f32; 3], f32, f32) {
+    let key = e
+        .key_color
+        .as_deref()
+        .and_then(parse_hex_rgb)
+        .unwrap_or([0.0, 0.694, 0.251]); // 标准绿 #00B140
+    let tolerance = e.key_tolerance.unwrap_or(0.34).clamp(0.0, 1.0);
+    let softness = e.key_softness.unwrap_or(0.12).clamp(0.0, 0.5);
+    (key, tolerance, softness)
+}
+
+fn parse_hex_rgb(s: &str) -> Option<[f32; 3]> {
+    let t = s.trim().trim_start_matches('#');
+    if t.len() != 6 {
+        return None;
+    }
+    let v = u32::from_str_radix(t, 16).ok()?;
+    Some([
+        ((v >> 16) & 0xff) as f32 / 255.0,
+        ((v >> 8) & 0xff) as f32 / 255.0,
+        (v & 0xff) as f32 / 255.0,
+    ])
+}
+
+/// 键色距离 -> 0..255 遮罩：容差内全透明(0)，容差外全不透明(255)，中间按羽化线性过渡。
+fn chroma_mask(rgb: &[u8], key: [f32; 3], tolerance: f32, softness: f32) -> Vec<u8> {
+    // `capture_webcam_rgb` rend du RGB serré (3 octets par pixel), pas du RGBA.
+    let px = rgb.len() / 3;
+    let mut out = vec![0u8; px];
+    let max_d = 1.732_f32; // sqrt(3) 的 RGB 立方体对角
+    let inner = tolerance * max_d;
+    let outer = (tolerance + softness.max(0.001)) * max_d;
+    for i in 0..px {
+        let r = rgb[i * 3] as f32 / 255.0;
+        let g = rgb[i * 3 + 1] as f32 / 255.0;
+        let b = rgb[i * 3 + 2] as f32 / 255.0;
+        // 绿色主导优先：只有在通道上真的靠近键色才算背景
+        let d = ((r - key[0]).powi(2) + (g - key[1]).powi(2) + (b - key[2]).powi(2)).sqrt();
+        let a = if d <= inner {
+            0.0
+        } else if d >= outer {
+            1.0
+        } else {
+            (d - inner) / (outer - inner)
+        };
+        out[i] = (a * 255.0).round() as u8;
+    }
+    out
 }

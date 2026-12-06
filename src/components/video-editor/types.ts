@@ -25,7 +25,7 @@ export const DEFAULT_WEBCAM_MASK_SHAPE: WebcamMaskShape = "square";
 export const DEFAULT_WEBCAM_MIRRORED = false;
 
 /** Background mode for the webcam feed (none, transparent AI cutout, blurred background, custom background). */
-export const WEBCAM_BACKGROUND_MODES = ["none", "transparent", "blur", "custom"] as const;
+export const WEBCAM_BACKGROUND_MODES = ["none", "transparent", "blur", "custom", "chroma"] as const;
 
 export type WebcamBackgroundMode = (typeof WEBCAM_BACKGROUND_MODES)[number];
 

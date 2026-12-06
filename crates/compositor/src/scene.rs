@@ -920,8 +920,17 @@ pub struct SceneOutput {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SceneWebcamEffect {
-    /// "none" | "transparent" | "blur" | "custom"
+    /// "none" | "transparent" | "blur" | "custom" | "chroma"
     pub mode: String,
+    /// 绿幕键色（"#RRGGBB"），只有 `mode == "chroma"` 读它。缺省 = 标准绿。
+    #[serde(default)]
+    pub key_color: Option<String>,
+    /// 键色容差（0..1，色距归一化），越大抠得越狠。
+    #[serde(default)]
+    pub key_tolerance: Option<f32>,
+    /// 边缘羽化（0..1），给头发和半透明区一点渐变，避免硬边。
+    #[serde(default)]
+    pub key_softness: Option<f32>,
     /// 0..1, seulement pour `blur`.
     #[serde(default)]
     pub blur_intensity: f32,
@@ -940,7 +949,7 @@ impl SceneWebcamEffect {
     /// 1 = détourage, 2 = flou, 3 = fond personnalisé.
     pub(crate) fn shader_code(&self) -> f32 {
         match self.mode.as_str() {
-            "transparent" => 1.0,
+            "transparent" | "chroma" => 1.0,
             "blur" => 2.0,
             "custom" => 3.0,
             _ => 0.0,

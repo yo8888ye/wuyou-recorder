@@ -2738,7 +2738,7 @@ function anchorIcon(anchor: WebcamAnchor) {
 // captures the frame and uploads the mask like the other two, so the gate had become a lie
 // and is gone — all three platforms segment.
 const CAMERA_BACKGROUND_MODES: Array<{
-	value: "none" | "transparent" | "blur" | "custom";
+	value: "none" | "transparent" | "blur" | "custom" | "chroma";
 	labelKey: string;
 	icon: ReactNode;
 }> = [
@@ -2775,6 +2775,16 @@ const CAMERA_BACKGROUND_MODES: Array<{
 				<rect x="3" y="3" width="18" height="18" rx="2" />
 				<circle cx="8.5" cy="8.5" r="1.5" />
 				<path d="m21 15-5-5L5 21" />
+			</>
+		),
+	},
+	{
+		value: "chroma",
+		labelKey: "layout.bgModes.chroma",
+		icon: (
+			<>
+				<rect x="3" y="3" width="18" height="18" rx="2" />
+				<path d="M7 8h10M7 12h10M7 16h6" />
 			</>
 		),
 	},
@@ -3137,7 +3147,7 @@ export function LayoutPane() {
 				crop={webcamCrop}
 				pan={cropPan}
 				background={
-					canSegmentCamera && settings.webcamBackgroundMode !== "none"
+					canSegmentCamera && settings.webcamBackgroundMode !== "none" && settings.webcamBackgroundMode !== "chroma"
 						? {
 								mode: settings.webcamBackgroundMode,
 								blurIntensity: settings.webcamBlurIntensity,
