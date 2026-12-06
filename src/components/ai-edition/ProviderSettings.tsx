@@ -180,6 +180,7 @@ function ProviderSettings({ open, onClose }: ProviderSettingsProps) {
 		>
 			{mode === "list" ? (
 				<>
+					<WuyouCloudPanel />
 					<ProviderList
 						connected={new Set(snapshot?.connectedProviders ?? [])}
 						activeProvider={snapshot?.config?.provider ?? null}
@@ -599,6 +600,65 @@ function Field({
 			{children}
 			{/* A sentence, so it goes under the control across the row — not in the 96px label column. */}
 			{hint ? <p className={styles.hint}>{hint}</p> : null}
+		</div>
+	);
+}
+
+/** 网站后台「AI 接口池」的只读展示（2026-12-07）。
+ *  密钥只在服务端，桌面端拿登录 token 走 /api/ai/openai 代理，所以这里没有可填的 Key，
+ *  后台说明「每一类需要什么大模型」也原样展示，避免用户在客户端猜模型类型。 */
+function WuyouCloudPanel() {
+	const [data, setData] = useState<{
+		hints?: Record<string, string>;
+		categories?: Record<string, string>;
+		items?: Array<{ id: number; category: string; name: string; model: string }>;
+		note?: string;
+	} | null>(null);
+	const [err, setErr] = useState<string | null>(null);
+	useEffect(() => {
+		let cancelled = false;
+		window.electronAPI
+			?.wuyouAiConfig?.()
+			.then((r) => {
+				if (cancelled) return;
+				if (r?.ok) setData((r.data ?? null) as typeof data);
+				else setErr(r?.error || "读取失败");
+			})
+			.catch((e) => !cancelled && setErr(String(e)));
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+	if (err) return <p className="text-sm text-muted-foreground">云端接口读取失败：{err}（请确认已登录网站账号）</p>;
+	if (!data) return <p className="text-sm text-muted-foreground">正在读取网站后台的 AI 接口配置…</p>;
+	const cats = Object.keys(data.categories ?? {});
+	return (
+		<div className="mb-4 rounded-lg border border-border bg-card p-3">
+			<p className="text-sm font-medium">AI 接口由网站后台统一配置</p>
+			<p className="mt-1 text-xs text-muted-foreground">{data.note}</p>
+			<div className="mt-2 space-y-2">
+				{cats.map((c) => {
+					const list = (data.items ?? []).filter((i) => i.category === c);
+					return (
+						<div key={c} className="text-xs">
+							<span className="font-medium">{data.categories?.[c]}</span>
+							<span className="ml-2 text-muted-foreground">{data.hints?.[c]}</span>
+							<div className="mt-1 flex flex-wrap gap-1">
+								{list.length ? (
+									list.map((i) => (
+										<span key={i.id} className="rounded bg-muted px-1.5 py-0.5">
+											{i.name}
+											{i.model ? ` · ${i.model}` : ""}
+										</span>
+									))
+								) : (
+									<span className="text-muted-foreground">后台未启用接口</span>
+								)}
+							</div>
+						</div>
+					);
+				})}
+			</div>
 		</div>
 	);
 }

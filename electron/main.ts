@@ -13,7 +13,8 @@ import {
 	Tray,
 } from "electron";
 import { ShortcutBinding } from "../src/lib/shortcuts";
-import { closeWuyouLogin, ensureWuyouAuth } from "./wuyou/auth";
+import { closeWuyouLogin, ensureWuyouAuth, registerWuyouAccountIpc } from "./wuyou/auth";
+import { syncWuyouCloudLlm } from "./wuyou/cloudLlm";
 import {
 	type AboutFacts,
 	COPYRIGHT,
@@ -1596,6 +1597,9 @@ appReady?.then(async () => {
 		return;
 	}
 	closeWuyouLogin();
+	registerWuyouAccountIpc();
+	// 登录后把编辑器的大模型指向本站代理（后台「AI 接口池」统一配置密钥）
+	syncWuyouCloudLlm(app.getPath("userData"));
 	createEditorWindowWrapper();
 	// Off unless the user turned it on in Settings → AI. Started here rather than
 	// in registerIpcHandlers so neither the headless CLI nor a bench run binds it.

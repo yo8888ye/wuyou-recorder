@@ -523,6 +523,24 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	setTitleBarOverlay: (color: string, symbolColor: string) => {
 		ipcRenderer.send("set-titlebar-overlay", color, symbolColor);
 	},
+	/** 无忧备课通账号：菜单里的登录状态、会员天数（主进程查 /api/member/status） */
+	wuyouAccount: () =>
+		ipcRenderer.invoke("wuyou:account") as Promise<{
+			ok: boolean;
+			loggedIn?: boolean;
+			email?: string;
+			nickname?: string;
+			level?: string;
+			daysLeft?: number | null;
+			expiresAt?: string;
+		}>,
+	/** 退出登录：清本地会话并重启到登录页 */
+	wuyouLogout: () => ipcRenderer.invoke("wuyou:logout") as Promise<{ ok: boolean }>,
+	/** 登录：清会话并重启，登录门会重新出现 */
+	wuyouShowLogin: () => ipcRenderer.invoke("wuyou:show-login") as Promise<{ ok: boolean }>,
+	/** 网站后台「AI 接口池」配置（只回展示信息，不含厂商密钥） */
+	wuyouAiConfig: () =>
+		ipcRenderer.invoke("wuyou:ai-config") as Promise<{ ok: boolean; data?: unknown; error?: string }>,
 	getPlatform: () => PLATFORM,
 	/** The OS version, as the main process reads it: "14.6.1" on macOS, not the Darwin
 	 *  kernel's "23.6.0" that `os.release()` gives. Part of the sandboxed preload's `process`. */

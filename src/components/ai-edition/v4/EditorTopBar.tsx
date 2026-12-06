@@ -9,13 +9,14 @@ import {
 	Keyboard,
 	Languages,
 	LifeBuoy,
+	LogIn,
+	LogOut,
 	Moon,
 	PanelLeft,
 	Redo2,
 	RefreshCw,
 	Save,
 	Sparkles,
-	Star,
 	Sun,
 	Undo2,
 } from "lucide-react";
@@ -321,6 +322,25 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 	const ref = useRef<HTMLDivElement | null>(null);
 	const menuRef = useRef<HTMLDivElement | null>(null);
 	const triggerRef = useRef<HTMLButtonElement | null>(null);
+	// 无忧备课通账号：菜单里显示昵称/会员天数，退出登录会回到登录页
+	const [account, setAccount] = useState<{
+		loggedIn: boolean;
+		nickname?: string;
+		daysLeft?: number | null;
+	} | null>(null);
+	useEffect(() => {
+		let cancelled = false;
+		window.electronAPI
+			?.wuyouAccount?.()
+			.then((a) => {
+				if (!cancelled) setAccount({ loggedIn: !!a.loggedIn, nickname: a.nickname, daysLeft: a.daysLeft });
+			})
+			.catch(() => {});
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
 	// 站点 LOGO 以后台设置为准，拉不到时用内置标
 	const [mark, setMark] = useState<string>(getBrandLogo());
 	useEffect(() => {
@@ -411,13 +431,13 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 				className={`${styles.brand} ${styles.brandBtn}`}
 				aria-haspopup="menu"
 				aria-expanded={open}
-				aria-label="无忧备课通"
+				aria-label="无忧·录课"
 				onClick={() => setOpen((v) => !v)}
 			>
 				{/* Decorative: the wordmark beside it already names the app — and, being the
 				    button's only text, is also its accessible name. */}
 				<img src={mark || logoMark} alt="" draggable={false} />
-				<span className={styles.name}>无忧备课通</span>
+				<span className={styles.name}>无忧·录课</span>
 				<ChevronDown size={13} className={styles.brandChevron} aria-hidden />
 			</button>
 			{open ? (
@@ -566,24 +586,33 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 						<LifeBuoy size={15} />
 						{tCommon("actions.saveDiagnostics")}
 					</button>
-					{/* The permanent way to reach the repo, as opposed to the one-time ask after an
-					    export. Unconditional: unlike the update check above, a link to the repo root
-					    is safe on every channel, the Store included. Main opens the URL, so this row
-					    and the export prompt can never point at different pages. */}
-					<button
-						type="button"
-						role="menuitem"
-						className={styles.appMenuRow}
-						data-testid="app-menu-star-on-github"
-						onClick={run(() => {
-							void window.electronAPI
-								?.openRepoPage?.()
-								.catch((err) => console.warn("[star] could not open the repo page:", err));
-						})}
-					>
-						<Star size={15} />
-						{tCommon("actions.starOnGithub")}
-					</button>
+					{/* 账号：登录 / 退出登录。已登录显示昵称与会员剩余天数；
+					    退出会清掉本机会话并重启到登录页，避免半登录状态残留。 */}
+					{account?.loggedIn ? (
+						<button
+							type="button"
+							role="menuitem"
+							className={styles.appMenuRow}
+							onClick={run(() => void window.electronAPI?.wuyouLogout?.())}
+						>
+							<LogOut size={15} />
+							退出登录
+							<span className={styles.appMenuVersion}>
+								{account.nickname || ""}
+								{typeof account.daysLeft === "number" ? ` · 剩 ${account.daysLeft} 天` : ""}
+							</span>
+						</button>
+					) : (
+						<button
+							type="button"
+							role="menuitem"
+							className={styles.appMenuRow}
+							onClick={run(() => void window.electronAPI?.wuyouShowLogin?.())}
+						>
+							<LogIn size={15} />
+							登录
+						</button>
+					)}
 				</div>
 			) : null}
 		</div>

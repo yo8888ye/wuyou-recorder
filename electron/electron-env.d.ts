@@ -313,6 +313,18 @@ interface Window {
 		}>;
 		onStopRecordingFromTray: (callback: () => void) => () => void;
 		openExternalUrl: (url: string) => Promise<{ success: boolean; error?: string }>;
+		wuyouAccount: () => Promise<{
+			ok: boolean;
+			loggedIn?: boolean;
+			email?: string;
+			nickname?: string;
+			level?: string;
+			daysLeft?: number | null;
+			expiresAt?: string;
+		}>;
+		wuyouLogout: () => Promise<{ ok: boolean }>;
+		wuyouShowLogin: () => Promise<{ ok: boolean }>;
+		wuyouAiConfig: () => Promise<{ ok: boolean; data?: unknown; error?: string }>;
 		openRepoPage: () => Promise<void>;
 		starPromptExportFinished: () => Promise<{ offer: boolean; store: boolean }>;
 		dismissStarPrompt: () => Promise<void>;

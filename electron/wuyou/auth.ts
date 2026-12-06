@@ -249,10 +249,7 @@ function openLoginWindow(): Promise<boolean> {
 				return r;
 			});
 			ipcMain.handle("wuyou:session", async () => readWuyouSession());
-			ipcMain.handle("wuyou:logout", async () => {
-				writeSession({});
-				return { ok: true };
-			});
+			// wuyou:logout 由 registerWuyouAccountIpc 全局注册（编辑器菜单也要用）
 			ipcMain.handle("wuyou:status", async () => {
 				const { token } = readWuyouSession();
 				if (!token) return { ok: false, error: "未登录" };
@@ -294,5 +291,57 @@ function openLoginWindow(): Promise<boolean> {
 			loginWin = null;
 			finish(false);
 		});
+	});
+}
+
+
+
+let accountHandlersBound = false;
+
+/**
+ * 编辑器主界面也要用到的账号能力（菜单里的登录 / 退出、后台 AI 接口配置）。
+ * 与登录窗分开注册：登录窗只在未登录时创建，主界面必须先有这些 handler。
+ * 2026-12-07：AI 接口统一走网站后台「AI 接口池」，桌面端只取配置与代理地址。
+ */
+export function registerWuyouAccountIpc(): void {
+	if (accountHandlersBound) return;
+	accountHandlersBound = true;
+	trustOurServer();
+	ipcMain.handle("wuyou:account", async () => {
+		const s = readWuyouSession();
+		if (!s.token) return { ok: false, loggedIn: false };
+		const r = await wuyouApi("/api/member/status", { token: s.token });
+		const d = (r.data ?? {}) as { level?: string; days_left?: number; expires_at?: string };
+		return {
+			ok: true,
+			loggedIn: true,
+			email: s.email ?? "",
+			nickname: s.nickname ?? "",
+			level: d.level ?? "",
+			daysLeft: d.days_left ?? null,
+			expiresAt: d.expires_at ?? "",
+		};
+	});
+	ipcMain.handle("wuyou:ai-config", async () => {
+		const { token } = readWuyouSession();
+		if (!token) return { ok: false, error: "未登录" };
+		const r = await wuyouApi("/api/ai/client-config", { token });
+		return r.ok ? { ok: true, data: r.data } : { ok: false, error: r.error ?? "读取失败" };
+	});
+	ipcMain.handle("wuyou:logout", async () => {
+		writeSession({});
+		setTimeout(() => {
+			app.relaunch();
+			app.exit(0);
+		}, 200);
+		return { ok: true };
+	});
+	ipcMain.handle("wuyou:show-login", async () => {
+		writeSession({});
+		setTimeout(() => {
+			app.relaunch();
+			app.exit(0);
+		}, 200);
+		return { ok: true };
 	});
 }
