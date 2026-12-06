@@ -30,7 +30,7 @@ export function loadBrandLogo() {
 		.then(() => fetch(BRAND_API))
 		.then((r) => (r.ok ? r.json() : null))
 		.then((d: { logo_dark_url?: string; logo_url?: string } | null) => {
-			const rel = d?.logo_dark_url || d?.logo_url;
+			const rel = d?.logo_url || d?.logo_dark_url;
 			if (!rel) return;
 			set(rel.startsWith("http") ? rel : "https://117.72.113.2" + rel);
 		})
