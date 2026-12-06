@@ -1,0 +1,44 @@
+name: wuyou-build-win
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["wuyou-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build-win-x64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.1"
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+
+      - name: Build whisper.cpp speech-to-text helper
+        shell: bash
+        run: bash scripts/build-whisper-stt.sh win32-x64 || echo "::warning::whisper build failed, transcribing will be disabled"
+
+      - name: Build Windows installer
+        run: npm run build:win -- --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wuyou-recorder-win64
+          path: |
+            release/**/*.exe
+            release/**/*.zip
+            release/**/*.blockmap
+          if-no-files-found: error
+          retention-days: 14
