@@ -415,7 +415,8 @@
     "target": [
       "nsis"
     ],
-    "icon": "icons/icons/win/icon.ico",
+    // 用无忧备课通自有图标（build/ 下由后台 LOGO 生成），不是 OpenScreen 原图标
+    "icon": "build/icon.ico",
     "artifactName": "${productName}.Setup.${version}-${arch}.${ext}",
     "extraResources": [
       {
@@ -449,7 +450,19 @@
   },
   "nsis": {
     "oneClick": false,
-    "allowToChangeInstallationDirectory": true
+    "allowToChangeInstallationDirectory": true,
+    // 安装向导的四处图形全部换成无忧备课通品牌：标题栏图标、欢迎/完成页左侧 164×314 竖图、
+    // 页头 150×57 横图、卸载程序图标。不指定时 electron-builder 会退回通用占位图（蓝底笔记本+箭头），
+    // 图标则沿用 win.icon。
+    "installerIcon": "build/icon.ico",
+    "uninstallerIcon": "build/icon.ico",
+    "installerHeaderIcon": "build/icon.ico",
+    "uninstallerHeaderIcon": "build/icon.ico",
+    "installerHeader": "build/installerHeader.bmp",
+    "installerSidebar": "build/installerSidebar.bmp",
+    "uninstallerSidebar": "build/installerSidebar.bmp",
+    "shortcutName": "无忧备课通",
+    "uninstallDisplayName": "无忧备课通"
   },
   // Microsoft Store packaging identity, from Partner Center's "Product identity" page
   // (Applications et jeux > OpenScreen > Product identity).
