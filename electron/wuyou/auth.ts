@@ -188,6 +188,13 @@ $('pwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('go').cli
 $('enter').onclick = () => ipcRenderer.invoke('wuyou:done');
 $('recharge').onclick = () => ipcRenderer.invoke('wuyou:openRecharge');
 $('out').onclick = async () => { await ipcRenderer.invoke('wuyou:logout'); location.reload(); };
+fetch('https://117.72.113.2/api/site/brand').then(r => r.json()).then((d) => {
+  const u = d.logo_dark_url || d.logo_url; if (!u) return;
+  const el = document.querySelector('.dot'); if (!el) return;
+  const full = u.startsWith('http') ? u : 'https://117.72.113.2' + u;
+  el.style.background = '#fff';
+  el.innerHTML = '<img src="' + full + '" style="width:22px;height:22px" alt="">';
+}).catch(() => {});
 (async () => {
   const chk = await ipcRenderer.invoke('wuyou:skipIfLoggedIn');
   if (chk && chk.ok) await showMember(chk.status);

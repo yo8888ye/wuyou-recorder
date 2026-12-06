@@ -40,18 +40,18 @@
 	--meta: #6b7a90;
 	--dim: #b6c2d1;
 
-	/* mint brand */
-	--brand: #10b981;
-	--brand-lo: #059669;
-	--brand-glow: rgba(16, 185, 129, 0.35);
-	--brand-soft: rgba(16, 185, 129, 0.10);
-	--accent: #10b981;
-	--accent-on: #04221a;
-	--accent-soft: rgba(16, 185, 129, 0.10);
-	--accent-wash: rgba(16, 185, 129, 0.06);
-	--accent-border: rgba(16, 185, 129, 0.26);
-	--accent-ring: rgba(16, 185, 129, 0.28);
-	--accent-stripe: rgba(16, 185, 129, 0.30);
+	/* wuyou blue brand */
+	--brand: #2456e6;
+	--brand-lo: #1b3f9e;
+	--brand-glow: rgba(36, 86, 230, 0.35);
+	--brand-soft: rgba(36, 86, 230, 0.10);
+	--accent: #2456e6;
+	--accent-on: #ffffff;
+	--accent-soft: rgba(36, 86, 230, 0.10);
+	--accent-wash: rgba(36, 86, 230, 0.06);
+	--accent-border: rgba(36, 86, 230, 0.26);
+	--accent-ring: rgba(36, 86, 230, 0.28);
+	--accent-stripe: rgba(36, 86, 230, 0.30);
 
 	/* timeline playhead — deliberately NOT the mint accent. The scrub cursor
 	   crosses every lane, including the accent-coloured zoom pills, so it needs
@@ -214,17 +214,17 @@
 	--meta: #7a8491;
 	--dim: #1c2029;
 
-	--brand: #10b981;
-	--brand-lo: #34d399;
-	--brand-glow: rgba(16, 185, 129, 0.40);
-	--brand-soft: rgba(16, 185, 129, 0.14);
-	--accent: #10b981;
-	--accent-on: #0a0d12;
-	--accent-soft: rgba(16, 185, 129, 0.14);
-	--accent-wash: rgba(16, 185, 129, 0.06);
-	--accent-border: rgba(16, 185, 129, 0.26);
-	--accent-ring: rgba(16, 185, 129, 0.32);
-	--accent-stripe: rgba(16, 185, 129, 0.34);
+	--brand: #3c74f0;
+	--brand-lo: #5b8cf6;
+	--brand-glow: rgba(60, 116, 240, 0.40);
+	--brand-soft: rgba(60, 116, 240, 0.14);
+	--accent: #3c74f0;
+	--accent-on: #ffffff;
+	--accent-soft: rgba(60, 116, 240, 0.14);
+	--accent-wash: rgba(60, 116, 240, 0.06);
+	--accent-border: rgba(60, 116, 240, 0.26);
+	--accent-ring: rgba(60, 116, 240, 0.32);
+	--accent-stripe: rgba(60, 116, 240, 0.34);
 
 	--danger: #f87171;
 	--danger-lo: #ef4444;

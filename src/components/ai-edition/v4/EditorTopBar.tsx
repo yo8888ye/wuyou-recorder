@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import logoMark from "@/assets/openscreen-mark.png";
+import { getBrandLogo, loadBrandLogo, subscribeBrandLogo } from "@/lib/brandLogo";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useI18n, useScopedT } from "@/contexts/I18nContext";
 import { useShortcuts } from "@/contexts/ShortcutsContext";
@@ -320,6 +321,13 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 	const ref = useRef<HTMLDivElement | null>(null);
 	const menuRef = useRef<HTMLDivElement | null>(null);
 	const triggerRef = useRef<HTMLButtonElement | null>(null);
+	// 站点 LOGO 以后台设置为准，拉不到时用内置标
+	const [mark, setMark] = useState<string>(getBrandLogo());
+	useEffect(() => {
+		const off = subscribeBrandLogo(setMark);
+		loadBrandLogo();
+		return off;
+	}, []);
 
 	// At mount: the version, which never changes while the process lives, and a first read of
 	// the update veto so the item does not pop in a frame late on the first open and shove the
@@ -403,13 +411,13 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 				className={`${styles.brand} ${styles.brandBtn}`}
 				aria-haspopup="menu"
 				aria-expanded={open}
-				aria-label="OpenScreen"
+				aria-label="无忧备课通"
 				onClick={() => setOpen((v) => !v)}
 			>
 				{/* Decorative: the wordmark beside it already names the app — and, being the
 				    button's only text, is also its accessible name. */}
-				<img src={logoMark} alt="" draggable={false} />
-				<span className={styles.name}>OpenScreen</span>
+				<img src={mark || logoMark} alt="" draggable={false} />
+				<span className={styles.name}>无忧备课通</span>
 				<ChevronDown size={13} className={styles.brandChevron} aria-hidden />
 			</button>
 			{open ? (

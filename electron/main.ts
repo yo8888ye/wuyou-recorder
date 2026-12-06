@@ -14,7 +14,6 @@ import {
 } from "electron";
 import { ShortcutBinding } from "../src/lib/shortcuts";
 import { closeWuyouLogin, ensureWuyouAuth } from "./wuyou/auth";
-import { createWuyouHomeWindow, registerWuyouHomeIpc, setRecorderLauncher } from "./wuyou/home";
 import {
 	type AboutFacts,
 	COPYRIGHT,
@@ -1596,10 +1595,8 @@ appReady?.then(async () => {
 		app.quit();
 		return;
 	}
-	registerWuyouHomeIpc();
-	setRecorderLauncher(() => createWindow());
 	closeWuyouLogin();
-	createWuyouHomeWindow();
+	createEditorWindowWrapper();
 	// Off unless the user turned it on in Settings → AI. Started here rather than
 	// in registerIpcHandlers so neither the headless CLI nor a bench run binds it.
 	void mcpController.startIfEnabled();
