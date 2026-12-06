@@ -7,7 +7,6 @@ import {
 	ipcMain,
 	Menu,
 	nativeImage,
-	net,
 	session,
 	shell,
 	Tray,
@@ -76,7 +75,6 @@ import { setDisplaySleepBlocked } from "./recording/displaySleepBlocker";
 import { RecordingsDirManager } from "./recording/recordingsDirManager";
 import { offersStarPrompt, REPO_URL, storeReviewUrl } from "./star-prompt";
 import { registerSttIpc, shutdownStt } from "./stt";
-import { checkLatestRelease } from "./update-checker";
 import {
 	doNotTrack,
 	loadUsagePingState,
@@ -684,6 +682,7 @@ let recordingStartPending = false;
 let backgroundUpdateTimer: ReturnType<typeof setInterval> | null = null;
 /** The update button, shown by the HUD, the editor and the tray; null hides it. Only a background
  *  check and the downloads it leads to set it: the manual check keeps its own dialogs. */
+const WUYOU_DOWNLOAD_PAGE = "https://117.72.113.2/tools/wuyou-beike/";
 let updateBadge: UpdateBadge | null = null;
 /** Set when the self-updater failed and only the release lookup found the version: the button
  *  then opens this page, the one way out a broken updater leaves. */
@@ -824,14 +823,7 @@ async function runBackgroundUpdateCheck() {
 			// electron-updater, so the user is still pointed at the release page instead of being
 			// left on this version for good.
 			console.warn("[updates] background self-update probe failed", outcome.error.message);
-			const release = await checkLatestRelease({
-				currentVersion: app.getVersion(),
-				fetchLatest: (url, init) => net.fetch(url, init),
-				signal: AbortSignal.timeout(10_000),
-			});
-			if (release.kind === "available") {
-				setUpdateBadge({ state: "available", version: release.latestVersion }, release.releaseUrl);
-			}
+			// 更新源是我们自己的下载站；拿不到就什么都不推，绝不回落到上游 GitHub 发行页
 			return;
 		}
 		if (outcome.kind !== "downloaded") {
@@ -938,59 +930,50 @@ async function checkForUpdates(onVerdict?: () => void) {
 	updateCheckAbort = new AbortController();
 	const signal = AbortSignal.any([updateCheckAbort.signal, AbortSignal.timeout(10_000)]);
 	try {
-		const result = await checkLatestRelease({
-			currentVersion: app.getVersion(),
-			fetchLatest: (url, init) => net.fetch(url, init),
-			signal,
-		});
-		if (result.kind === "current") {
+		const selfUpdate = await probeSelfUpdate();
+		if (selfUpdate.kind === "current") {
 			await showMessageBox({
 				type: "info",
 				title: PRODUCT_NAME,
 				message: mainT("common", "updates.current", {
-					currentVersion: result.currentVersion,
+					currentVersion: app.getVersion(),
 				}),
 			});
 			return;
 		}
-
-		// An install we built can replace itself; everything else — dev builds, an unclassified
-		// payload, and every macOS install predating Developer ID signing, which Squirrel can
-		// never update — can only be pointed at the download page. Ask the updater first so the
-		// buttons offered match what this install can actually do.
-		const selfUpdate = await probeSelfUpdate();
-		const canSelfUpdate = selfUpdate.kind === "downloaded";
 		if (selfUpdate.kind === "failed") {
-			// A release published before the update feeds existed has no latest*.yml. Not worth a
-			// dialog — the download page below still works — but it must not vanish silently.
-			console.warn("[updates] self-update unavailable, falling back to the release page", {
-				channel: getInstallChannel(),
-				error: selfUpdate.error.message,
+			const choice = await showMessageBox({
+				type: "error",
+				title: PRODUCT_NAME,
+				message: `检查更新失败：${selfUpdate.error.message}`,
+				detail: "可以到下载页手动获取最新安装包。",
+				buttons: ["打开下载页", "取消"],
+				defaultId: 0,
+				cancelId: 1,
 			});
+			if (choice.response === 0) await shell.openExternal(WUYOU_DOWNLOAD_PAGE);
+			return;
 		}
-
+		if (selfUpdate.kind === "unsupported") {
+			await shell.openExternal(WUYOU_DOWNLOAD_PAGE);
+			return;
+		}
 		const choice = await showMessageBox({
 			type: "info",
 			title: PRODUCT_NAME,
 			message: mainT("common", "updates.available", {
-				currentVersion: result.currentVersion,
-				latestVersion: result.latestVersion,
+				currentVersion: app.getVersion(),
+				latestVersion: selfUpdate.version,
 			}),
 			buttons: [
-				canSelfUpdate
-					? mainT("common", "actions.downloadUpdate") || "Download Update"
-					: mainT("common", "actions.viewRelease") || "View Release",
+				mainT("common", "actions.downloadUpdate") || "Download Update",
 				mainT("common", "actions.cancel") || "Cancel",
 			],
 			defaultId: 0,
 			cancelId: 1,
 		});
 		if (choice.response !== 0) return;
-		if (!canSelfUpdate) {
-			await shell.openExternal(result.releaseUrl);
-			return;
-		}
-		await downloadAndInstall(result.latestVersion);
+		await downloadAndInstall(selfUpdate.version);
 	} catch (error) {
 		// Quitting is not a failure, and the app is already on its way out — there is nothing
 		// left to show the dialog on.

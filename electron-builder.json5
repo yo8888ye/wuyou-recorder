@@ -35,11 +35,13 @@
   // The Store (appx) target deliberately gets NO publish config: `isSuitableWindowsTarget()`
   // only writes `app-update.yml` for nsis, so the MSIX build cannot arm an updater that its
   // read-only container could never run. Do not add `appx.electronUpdaterAware`.
+  // 更新源换成自己的下载站（generic）：electron-updater 读 resources/app-update.yml，
+  // 再去 <url>/latest.yml 比对版本；这里刻意不再指向上游 getopenscreen/openscreen，
+  // 否则「检查更新」会把 OpenScreen 的发行版当成新版本装进来。
   "publish": [
     {
-      "provider": "github",
-      "owner": "getopenscreen",
-      "repo": "openscreen"
+      "provider": "generic",
+      "url": "https://117.72.113.2/tools/wuyou-beike/updates"
     }
   ],
   // Fails the build when compositor_view.node is older than the crates/ Rust sources. Plain
