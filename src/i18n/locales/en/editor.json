@@ -179,7 +179,8 @@
 		"noAudioTrack": "No audio track",
 		"noAudioTrackHint": "This media has no audio track — there is nothing to transcribe.",
 		"mediaUnreadableHint": "Couldn't read this media's audio. Make sure OpenScreen can access the folder it's in, then regenerate.",
-		"noSpeechDetected": "No speech detected"
+		"noSpeechDetected": "No speech detected",
+		"modelDownloadHint": "The speech model (~250 MB) downloads on first use; the model server is unreachable. Check your network or proxy, then press Transcribe again."
 	},
 	"exportDialog": {
 		"title": "Export",

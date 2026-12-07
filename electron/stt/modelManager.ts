@@ -33,8 +33,10 @@ export type SttModelId = "whisper" | "silero-vad";
 export interface SttModelFile {
 	/** Relative path within the model directory (e.g. "ggml-small-q8_0.bin"). */
 	name: string;
-	/** HuggingFace resolve URL for this file. */
+	/** 主下载地址（2026-12-08：本站镜像，国内直连 HuggingFace 会超时）。 */
 	url: string;
+	/** 备用地址（原 HuggingFace resolve 链接），主地址失败时再试一次。 */
+	fallbackUrl?: string;
 	/** Expected SHA-256 hex digest; null to skip verification. */
 	expectedSha256: string | null;
 	/** Approximate download size in bytes (for progress reporting). */
@@ -50,7 +52,10 @@ export interface SttModelDescriptor {
 	files: SttModelFile[];
 }
 
-const MODEL_BASE = "https://huggingface.co";
+// 2026-12-08：huggingface.co 在国内直连基本是超时（实拍报 net::ERR_CONNECTION_TIMED_OUT），
+// 语音模型改走本站镜像（同一份字节，校验用的 sha256 不变）；镜像挂了再回源 HF。
+const MODEL_BASE = "http://117.72.113.2/tools/wuyou-beike/whisper"; // http：主进程 fetch 走 Node/undici，自签证书会验签失败；文件有 sha256 校验，不靠 TLS
+const MODEL_FALLBACK_BASE = "https://huggingface.co";
 // ponytail: this is deliberately NOT "ggml-org/whisper.cpp" — that HF repo
 // (matching the GitHub org the engine now lives under) is access-gated and
 // returns 401 Unauthorized on every file, confirmed by curl. whisper.cpp's
@@ -77,7 +82,8 @@ export const STT_MODELS: Record<SttModelId, SttModelDescriptor> = {
 		files: [
 			{
 				name: MODEL_FILE,
-				url: `${MODEL_BASE}/${MODEL_REPO}/resolve/${MODEL_REVISION}/${MODEL_FILE}`,
+				url: `${MODEL_BASE}/${MODEL_FILE}`,
+				fallbackUrl: `${MODEL_FALLBACK_BASE}/${MODEL_REPO}/resolve/${MODEL_REVISION}/${MODEL_FILE}`,
 				expectedSha256: "49C8FB02B65E6049D5FA6C04F81F53B867B5EC9540406812C643F177317F779F",
 				approximateBytes: 264_000_000,
 			},
@@ -89,7 +95,8 @@ export const STT_MODELS: Record<SttModelId, SttModelDescriptor> = {
 		files: [
 			{
 				name: VAD_FILE,
-				url: `${MODEL_BASE}/${VAD_REPO}/resolve/${VAD_REVISION}/${VAD_FILE}`,
+				url: `${MODEL_BASE}/${VAD_FILE}`,
+				fallbackUrl: `${MODEL_FALLBACK_BASE}/${VAD_REPO}/resolve/${VAD_REVISION}/${VAD_FILE}`,
 				expectedSha256: "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987",
 				approximateBytes: 885_098,
 			},
@@ -181,6 +188,7 @@ export async function ensureAligner(opts: {
 		fetcher: opts.fetcher,
 		signal: opts.signal,
 		stallMs: opts.stallMs ?? DOWNLOAD_STALL_MS,
+		fallbackUrl: file.fallbackUrl,
 	});
 	return filePath;
 }
@@ -300,6 +308,8 @@ export interface DownloadOptions {
 	signal?: AbortSignal;
 	/** Abort when no byte arrives for this long, backoffs aside. Off when unset. */
 	stallMs?: number;
+	/** 主地址连不上时的备用地址。 */
+	fallbackUrl?: string;
 }
 
 /**
@@ -366,7 +376,20 @@ async function ensureFile(
 		await pipeline(source, createWriteStream(tmp), { signal: controller.signal });
 	} catch (error) {
 		await rm(tmp, { force: true }).catch(() => undefined);
-		throw controller.signal.aborted ? (controller.signal.reason ?? error) : error;
+		const reason = controller.signal.aborted ? (controller.signal.reason ?? error) : error;
+		// 镜像连不上时回源 HuggingFace 再试一次；调用方主动取消就不要再补一刀。
+		if (!options.signal?.aborted && options.fallbackUrl) {
+			try {
+				await ensureFile(filePath, options.fallbackUrl, expectedSha256, {
+					...options,
+					fallbackUrl: undefined,
+				});
+				return;
+			} catch {
+				/* 回源也失败，报原始错误 */
+			}
+		}
+		throw reason;
 	} finally {
 		arm(false);
 		options.signal?.removeEventListener("abort", onAbort);
@@ -402,6 +425,8 @@ export interface EnsureModelsOptions {
 	fetcher?: typeof fetch;
 	/** Abort a download that receives no bytes for this long; defaults to `DOWNLOAD_STALL_MS`. */
 	stallMs?: number;
+	/** 主地址失败（超时/连不上）时再试一次的备用地址。 */
+	fallbackUrl?: string;
 }
 
 /** Ensure the GGML model files are present locally; downloads with progress + retry. */
@@ -426,6 +451,7 @@ export async function ensureModels(opts: EnsureModelsOptions): Promise<void> {
 				}),
 			fetcher: opts.fetcher,
 			stallMs: opts.stallMs ?? DOWNLOAD_STALL_MS,
+			fallbackUrl: file.fallbackUrl,
 		});
 	}
 }

@@ -32,10 +32,10 @@ describe("modelManager", () => {
 		expect(STT_MODELS.whisper.files[0].expectedSha256).not.toBeNull();
 		for (const f of STT_MODELS.whisper.files) {
 			expect(f.approximateBytes).toBeGreaterThan(0);
-			expect(f.url).toContain("huggingface.co");
+			expect(f.url.startsWith("http://117.72.113.2/tools/wuyou-beike/whisper/")).toBe(true);
 			// Pinned to an immutable commit: resolving through `main` would let a
 			// re-upload invalidate every cached model in the field at once.
-			expect(f.url).toMatch(/\/resolve\/[0-9a-f]{40}\//);
+			expect(f.fallbackUrl).toMatch(/\/resolve\/[0-9a-f]{40}\//);
 		}
 	});
 
@@ -49,8 +49,8 @@ describe("modelManager", () => {
 		);
 		for (const f of STT_MODELS["silero-vad"].files) {
 			expect(f.approximateBytes).toBeGreaterThan(0);
-			expect(f.url).toContain("huggingface.co");
-			expect(f.url).toMatch(/\/resolve\/[0-9a-f]{40}\//);
+			expect(f.url.startsWith("http://117.72.113.2/tools/wuyou-beike/whisper/")).toBe(true);
+			expect(f.fallbackUrl).toMatch(/\/resolve\/[0-9a-f]{40}\//);
 		}
 	});
 

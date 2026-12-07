@@ -196,6 +196,10 @@ export function stripIpcErrorWrapper(message: string): string {
 export function transcriptionFailureHintKey(failure: TranscriptionFailure): string | null {
 	if (failure.kind !== "error") return "mediaStage.noAudioTrackHint";
 	if (failure.unreadableMedia) return "mediaStage.mediaUnreadableHint";
+	// 语音模型下载断网（国内直连 HuggingFace 常见 ERR_CONNECTION_TIMED_OUT）
+	if (/ERR_(CONNECTION|TIMED_OUT|NAME_NOT_RESOLVED|INTERNET_DISCONNECTED)|ENOTFOUND|ECONNRESET|fetch failed|download stalled/i.test(failure.message)) {
+		return "mediaStage.modelDownloadHint";
+	}
 	return null;
 }
 
