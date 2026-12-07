@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -94,6 +95,48 @@ import {
 import { isWindowsUpdatePending } from "./windows-update";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// —— 与 OpenScreen 共存 ——————————————————————————————————————————————
+// Electron 的 userData 默认取 package.json 的 name（这里沿用了上游的 "openscreen"），
+// 单实例锁也是按 userData 划分的。两个软件共用同一个目录时：后启动的一方抢不到锁会直接退出，
+// 而且「上次打开的项目 / 最近文件」也混在一起——表现就是装了无忧备课后打开的是 OpenScreen
+// 的老项目，或者先开了 OpenScreen 无忧备课就起不来。这里把 userData 隔离开，并做一次
+// 小文件迁移（会话、模型配置、窗口位置），录屏录课的大文件不搬。
+const WUYOU_USER_DATA_DIR = "WuyouBeike";
+function migrateWuyouUserData(legacyDir: string, targetDir: string): void {
+	if (legacyDir === targetDir) return;
+	try {
+		if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
+		const smallFiles = [
+			"wuyou-session.json",
+			"llm-config.json",
+			"editor-window.json",
+			"app-settings.json",
+			"usage-ping.json",
+		];
+		for (const name of smallFiles) {
+			const from = path.join(legacyDir, name);
+			const to = path.join(targetDir, name);
+			if (fs.existsSync(to)) continue;
+			if (!fs.existsSync(from)) continue;
+			fs.copyFileSync(from, to);
+		}
+	} catch {
+		/* 迁移失败不该阻断启动：用户重新登录即可 */
+	}
+}
+(function isolateWuyouUserData() {
+	try {
+		const target = path.join(app.getPath("appData"), WUYOU_USER_DATA_DIR);
+		const legacy = path.join(app.getPath("appData"), "openscreen");
+		if (app.getPath("userData") === target) return;
+		migrateWuyouUserData(legacy, target);
+		app.setPath("userData", target);
+	} catch {
+		/* 保持默认目录也能启动 */
+	}
+})();
+
 
 // CLI mode: `openscreen export|record|info|help ...` runs headless without
 // HUD/tray/menu. Parsed before any GUI side effects; see electron/cli/.
