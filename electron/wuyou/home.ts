@@ -25,7 +25,7 @@ export function createWuyouHomeWindow(): BrowserWindow {
 		show: false,
 		frame: false,
 		backgroundColor: "#F4F7FE",
-		title: "无忧备课通",
+		title: "无忧备课",
 		icon: process.env.VITE_PUBLIC ? process.env.VITE_PUBLIC + "/openscreen.png" : undefined,
 		webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false },
 	});

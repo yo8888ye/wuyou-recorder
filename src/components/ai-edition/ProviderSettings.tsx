@@ -26,7 +26,6 @@ import type { AiEditionLlmConfig, AiEditionLlmSnapshot } from "@/native/contract
 import {
 	getReasoningEffortLabel,
 	getReasoningEffortOptions,
-	PROVIDER_DEFINITIONS,
 	type ProviderDefinition,
 } from "../../../electron/ai-edition/provider-registry";
 import { McpServerSettings } from "./McpServerSettings";
@@ -103,23 +102,6 @@ function ProviderSettings({ open, onClose }: ProviderSettingsProps) {
 		return () => document.removeEventListener("keydown", onKey);
 	}, [open, busy, mode, onClose, goBackToList]);
 
-	const openForm = (def: ProviderDefinition) => {
-		setActive(def);
-		setApiKey("");
-		setError(null);
-		setConfig((prev) => {
-			const existing = prev?.provider === def.id ? prev : null;
-			return {
-				provider: def.id,
-				model: existing?.model ?? def.defaultModel,
-				baseUrl: existing?.baseUrl ?? def.baseUrl,
-				reasoningEffort: existing?.reasoningEffort,
-				allowAgentEdits: existing?.allowAgentEdits,
-			};
-		});
-		setMode("form");
-	};
-
 	const close = () => {
 		if (busy) return;
 		onClose();
@@ -181,11 +163,8 @@ function ProviderSettings({ open, onClose }: ProviderSettingsProps) {
 			{mode === "list" ? (
 				<>
 					<WuyouCloudPanel />
-					<ProviderList
-						connected={new Set(snapshot?.connectedProviders ?? [])}
-						activeProvider={snapshot?.config?.provider ?? null}
-						onPick={openForm}
-					/>
+					{/* 2026-12-07：模型选哪家、密钥多少，全部由网站后台「AI 接口池」决定，
+					    客户端不再提供厂商列表与 API Key 表单，避免两处配置打架。 */}
 					<TranscriptionSettings />
 					<McpServerSettings open={open} />
 				</>
@@ -226,67 +205,6 @@ export function ProviderSettingsDialog() {
 	const section = useEditorDialogSection();
 	const { closeDialog } = useEditorDialogActions();
 	return <ProviderSettings open={section === "providers"} onClose={closeDialog} />;
-}
-
-function ProviderList({
-	connected,
-	activeProvider,
-	onPick,
-}: {
-	connected: Set<string>;
-	activeProvider: string | null;
-	onPick: (def: ProviderDefinition) => void;
-}) {
-	const te = useScopedT("editor");
-	return (
-		<div className={styles.providerGrid}>
-			{PROVIDER_DEFINITIONS.map((def) => {
-				const isConnected = connected.has(def.id);
-				const isActive = def.id === activeProvider;
-				return (
-					<button
-						key={def.id}
-						type="button"
-						className={`${styles.providerCard} ${isActive ? styles.active : ""}`}
-						onClick={() => onPick(def)}
-					>
-						<div className={styles.head}>
-							<span className={styles.label}>{def.label}</span>
-							{isConnected ? (
-								<span className={`${styles.statusPill} ${styles.ready}`}>
-									<Check size={12} />
-									{te("providerSettings.pillConnected")}
-								</span>
-							) : (
-								<span className={`${styles.statusPill} ${styles.idle}`}>
-									<KeyIcon />
-									{te("providerSettings.pillApiKey")}
-								</span>
-							)}
-						</div>
-						<span className={styles.model}>{def.defaultModel || "—"}</span>
-					</button>
-				);
-			})}
-		</div>
-	);
-}
-
-function KeyIcon() {
-	// tiny single-stroke "••• " icon as a span, avoids pulling in another lucide dep.
-	return (
-		<span
-			aria-hidden
-			style={{
-				display: "inline-block",
-				fontFamily: "var(--font-mono)",
-				letterSpacing: "0.1em",
-				fontSize: "11px",
-			}}
-		>
-			•••
-		</span>
-	);
 }
 
 function ProviderForm({

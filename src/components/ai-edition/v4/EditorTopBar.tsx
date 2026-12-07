@@ -9,8 +9,6 @@ import {
 	Keyboard,
 	Languages,
 	LifeBuoy,
-	LogIn,
-	LogOut,
 	Moon,
 	PanelLeft,
 	Redo2,
@@ -212,6 +210,7 @@ export function EditorTopBar({
 				<Download size={15} />
 				<span className={styles.exportLabel}>{t("topbar.export")}</span>
 			</button>
+			<AccountMenu />
 		</header>
 	);
 }
@@ -322,24 +321,6 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 	const ref = useRef<HTMLDivElement | null>(null);
 	const menuRef = useRef<HTMLDivElement | null>(null);
 	const triggerRef = useRef<HTMLButtonElement | null>(null);
-	// 无忧备课通账号：菜单里显示昵称/会员天数，退出登录会回到登录页
-	const [account, setAccount] = useState<{
-		loggedIn: boolean;
-		nickname?: string;
-		daysLeft?: number | null;
-	} | null>(null);
-	useEffect(() => {
-		let cancelled = false;
-		window.electronAPI
-			?.wuyouAccount?.()
-			.then((a) => {
-				if (!cancelled) setAccount({ loggedIn: !!a.loggedIn, nickname: a.nickname, daysLeft: a.daysLeft });
-			})
-			.catch(() => {});
-		return () => {
-			cancelled = true;
-		};
-	}, []);
 
 	// 站点 LOGO 以后台设置为准，拉不到时用内置标
 	const [mark, setMark] = useState<string>(getBrandLogo());
@@ -431,13 +412,13 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 				className={`${styles.brand} ${styles.brandBtn}`}
 				aria-haspopup="menu"
 				aria-expanded={open}
-				aria-label="无忧·录课"
+				aria-label="无忧备课·录课"
 				onClick={() => setOpen((v) => !v)}
 			>
 				{/* Decorative: the wordmark beside it already names the app — and, being the
 				    button's only text, is also its accessible name. */}
 				<img src={mark || logoMark} alt="" draggable={false} />
-				<span className={styles.name}>无忧·录课</span>
+				<span className={styles.name}>无忧备课·录课</span>
 				<ChevronDown size={13} className={styles.brandChevron} aria-hidden />
 			</button>
 			{open ? (
@@ -586,33 +567,123 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 						<LifeBuoy size={15} />
 						{tCommon("actions.saveDiagnostics")}
 					</button>
-					{/* 账号：登录 / 退出登录。已登录显示昵称与会员剩余天数；
-					    退出会清掉本机会话并重启到登录页，避免半登录状态残留。 */}
-					{account?.loggedIn ? (
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+/**
+ * 顶栏右上角的账号头像：点开才显示昵称 / 会员等级 / 剩余天数 / 到期日，
+ * 附「充值续费」与「退出登录」。账号信息的唯一入口，菜单里不再重复一份。
+ */
+function AccountMenu() {
+	const [account, setAccount] = useState<{
+		loggedIn: boolean;
+		email?: string;
+		nickname?: string;
+		level?: string;
+		daysLeft?: number | null;
+		expiresAt?: string;
+	} | null>(null);
+	const [open, setOpen] = useState(false);
+	const anchorRef = useRef<HTMLDivElement | null>(null);
+
+	const load = () => {
+		window.electronAPI
+			?.wuyouAccount?.()
+			.then((a) => setAccount({ ...a, loggedIn: !!a.loggedIn }))
+			.catch(() => {});
+	};
+	useEffect(load, []);
+
+	useEffect(() => {
+		if (!open) return;
+		const onDown = (e: MouseEvent) => {
+			if (anchorRef.current && !anchorRef.current.contains(e.target as Node)) setOpen(false);
+		};
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === "Escape") setOpen(false);
+		};
+		document.addEventListener("mousedown", onDown);
+		document.addEventListener("keydown", onKey);
+		return () => {
+			document.removeEventListener("mousedown", onDown);
+			document.removeEventListener("keydown", onKey);
+		};
+	}, [open]);
+
+	const name = account?.nickname || account?.email || "已登录";
+	const letter = (name.trim()[0] ?? "无").toUpperCase();
+	const isMember = (account?.level ?? "").length > 0;
+
+	return (
+		<div ref={anchorRef} className={styles.accountAnchor}>
+			<Tooltip content="账号">
+				<button
+					type="button"
+					className={styles.accountBtn}
+					aria-haspopup="menu"
+					aria-expanded={open}
+					aria-label={"账号：" + name}
+					onClick={() => {
+						setOpen((v) => !v);
+						if (!open) load();
+					}}
+				>
+					<span className={styles.accountAvatar}>{letter}</span>
+				</button>
+			</Tooltip>
+			{open ? (
+				<div className={styles.accountPop} role="menu">
+					<div className={styles.accountHead}>
+						<span className={styles.accountBig}>{letter}</span>
+						<div style={{ minWidth: 0 }}>
+							<div className={styles.accountName}>{name}</div>
+							<div className={styles.accountSub}>{account?.email ?? ""}</div>
+						</div>
+						<span className={styles.accountBadge}>
+							{isMember ? account?.level : "未开通"}
+						</span>
+					</div>
+					<div className={styles.accountRows}>
+						<div className={styles.accountCell}>
+							<b>
+								{typeof account?.daysLeft === "number" && account.daysLeft > 0
+									? account.daysLeft
+									: 0}
+							</b>
+							<span>剩余天数</span>
+						</div>
+						<div className={styles.accountCell}>
+							<b style={{ fontSize: 13, paddingTop: 4 }}>
+								{account?.expiresAt ? String(account.expiresAt).slice(0, 10) : "—"}
+							</b>
+							<span>到期日</span>
+						</div>
+					</div>
+					<div className={styles.accountActions}>
 						<button
 							type="button"
-							role="menuitem"
-							className={styles.appMenuRow}
-							onClick={run(() => void window.electronAPI?.wuyouLogout?.())}
+							className={styles.accountPrimary}
+							onClick={() => {
+								setOpen(false);
+								void window.electronAPI?.wuyouOpenMember?.();
+							}}
 						>
-							<LogOut size={15} />
+							充值 / 续费
+						</button>
+						<button
+							type="button"
+							className={styles.accountGhost}
+							onClick={() => {
+								setOpen(false);
+								void window.electronAPI?.wuyouLogout?.();
+							}}
+						>
 							退出登录
-							<span className={styles.appMenuVersion}>
-								{account.nickname || ""}
-								{typeof account.daysLeft === "number" ? ` · 剩 ${account.daysLeft} 天` : ""}
-							</span>
 						</button>
-					) : (
-						<button
-							type="button"
-							role="menuitem"
-							className={styles.appMenuRow}
-							onClick={run(() => void window.electronAPI?.wuyouShowLogin?.())}
-						>
-							<LogIn size={15} />
-							登录
-						</button>
-					)}
+					</div>
 				</div>
 			) : null}
 		</div>

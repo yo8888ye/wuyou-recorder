@@ -324,6 +324,7 @@ interface Window {
 		}>;
 		wuyouLogout: () => Promise<{ ok: boolean }>;
 		wuyouShowLogin: () => Promise<{ ok: boolean }>;
+		wuyouOpenMember: () => Promise<{ ok: boolean }>;
 		wuyouAiConfig: () => Promise<{ ok: boolean; data?: unknown; error?: string }>;
 		openRepoPage: () => Promise<void>;
 		starPromptExportFinished: () => Promise<{ offer: boolean; store: boolean }>;

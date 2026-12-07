@@ -683,6 +683,31 @@ let backgroundUpdateTimer: ReturnType<typeof setInterval> | null = null;
 /** The update button, shown by the HUD, the editor and the tray; null hides it. Only a background
  *  check and the downloads it leads to set it: the manual check keeps its own dialogs. */
 const WUYOU_DOWNLOAD_PAGE = "https://117.72.113.2/tools/wuyou-beike/";
+/** 登录 / 退出时的窗口交接：期间允许「零窗口」存在，window-all-closed 不当成用户退出。 */
+let authTransition = false;
+/** 原地重走登录流程（退出登录 / 换账号）：不杀进程，窗口不会凭空消失。 */
+async function restartSessionFlow(): Promise<void> {
+	if (authTransition) return;
+	authTransition = true;
+	try {
+		closeWuyouLogin();
+		for (const w of BrowserWindow.getAllWindows()) {
+			if (!w.isDestroyed()) w.destroy();
+		}
+		const ok = await ensureWuyouAuth();
+		if (!ok) {
+			app.quit();
+			return;
+		}
+		syncWuyouCloudLlm(app.getPath("userData"));
+		createEditorWindowWrapper();
+		closeWuyouLogin();
+	} catch (error) {
+		console.error("[wuyou] restart after session change failed", error);
+	} finally {
+		authTransition = false;
+	}
+}
 let updateBadge: UpdateBadge | null = null;
 /** Set when the self-updater failed and only the release lookup found the version: the button
  *  then opens this page, the one way out a broken updater leaves. */
@@ -1204,6 +1229,9 @@ function createCountdownOverlayWindowWrapper() {
 // CLI mode owns its own lifecycle (see electron/cli/cliMain.ts).
 if (!cliCommand) {
 	app.on("window-all-closed", () => {
+		// 登录/退出时的窗口切换是「关了再开」：中间会短暂没有任何窗口，
+		// 这时不能当成用户退出，否则登录成功瞬间整个进程就没了（表现为窗口一闪消失）。
+		if (authTransition) return;
 		// Only when it is what starts the quit: a quit already under way closes every window too.
 		if (!sttShutdownPromise) {
 			console.info("[app] the last window closed; quitting");
@@ -1579,11 +1607,12 @@ appReady?.then(async () => {
 		app.quit();
 		return;
 	}
-	closeWuyouLogin();
-	registerWuyouAccountIpc();
+	registerWuyouAccountIpc({ restart: () => void restartSessionFlow() });
 	// 登录后把编辑器的大模型指向本站代理（后台「AI 接口池」统一配置密钥）
 	syncWuyouCloudLlm(app.getPath("userData"));
+	// 先建主窗口、再销毁登录窗：反过来会有一帧「零窗口」，被 window-all-closed 直接判成退出
 	createEditorWindowWrapper();
+	closeWuyouLogin();
 	// Off unless the user turned it on in Settings → AI. Started here rather than
 	// in registerIpcHandlers so neither the headless CLI nor a bench run binds it.
 	void mcpController.startIfEnabled();

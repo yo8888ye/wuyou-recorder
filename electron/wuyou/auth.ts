@@ -139,7 +139,7 @@ button.main:disabled{opacity:.6;cursor:default}
 </style></head><body>
 <div class="card">
   <div class="hd"><button class="close" id="x">✕</button>
-    <h1><span class="dot">无</span>无忧录课</h1>
+    <h1><span class="dot">无</span>无忧备课·录课</h1>
     <p>PPT 放映录制 · 人像抠绿 · 字幕剪辑　|　账号与网页端通用</p></div>
   <div class="bd" id="form">
     <div class="fld"><label>邮箱</label><input id="email" placeholder="you@example.com" autocomplete="username"></div>
@@ -148,15 +148,7 @@ button.main:disabled{opacity:.6;cursor:default}
     <button class="main" id="go">登录</button>
     <div class="tip">还没有账号？在<a class="link" id="reg">网页端注册</a>后回来登录。</div>
   </div>
-  <div class="bd" id="done" hidden>
-    <div class="mb"><div style="display:flex;align-items:center;justify-content:space-between">
-      <div><span>当前账号</span><b style="font-size:15px" id="who">—</b></div><span class="badge" id="bg">—</span></div>
-      <div class="row" style="margin-top:14px"><div><b id="days">—</b><span>剩余天数</span></div>
-        <div><b id="exp" style="font-size:14px;padding-top:5px">—</b><span>到期日</span></div></div></div>
-    <button class="main" id="enter" style="margin-top:20px">开始录课</button>
-    <div class="tip"><a class="link" id="recharge">充值 / 续费</a>　·　<a class="link" id="out">退出登录</a></div>
-  </div>
-  <div class="ft"><span>无忧备课通 · 桌面录制器</span><span id="ver">v0.3.0</span></div>
+  <div class="ft"><span>无忧备课 · 桌面录制器</span><span id="ver">v0.3.0</span></div>
 </div>
 <script>
 const { ipcRenderer } = require('electron');
@@ -164,30 +156,17 @@ const $ = (id) => document.getElementById(id);
 const err = (m) => ($('err').textContent = m || '');
 document.getElementById('x').onclick = () => ipcRenderer.invoke('wuyou:quit');
 $('reg').onclick = () => ipcRenderer.invoke('wuyou:openRecharge');
-async function showMember(st) {
-  $('form').hidden = true; $('done').hidden = false;
-  const s = await ipcRenderer.invoke('wuyou:session');
-  $('who').textContent = s.nickname || s.email || '已登录';
-  const on = !!(st && st.is_member);
-  $('bg').className = 'badge ' + (on ? 'on' : 'off');
-  $('bg').textContent = on ? (st.level || '会员') : '未开通';
-  $('days').textContent = on ? String(st.days_left ?? '—') : '0';
-  $('exp').textContent = on ? String(st.expires_at || '—').slice(0, 10) : '未开通';
-}
 $('go').onclick = async () => {
   const email = $('email').value.trim(), password = $('pwd').value;
   if (!email || !password) return err('请填写邮箱和密码');
   $('go').disabled = true; err('');
   const r = await ipcRenderer.invoke('wuyou:login', { email, password });
-  $('go').disabled = false;
-  if (!r.ok) return err(r.error || '登录失败');
-  const s = await ipcRenderer.invoke('wuyou:status');
-  await showMember(s.ok ? s.data : null);
+  if (!r.ok) { $('go').disabled = false; return err(r.error || '登录失败'); }
+  // 登录成功直接进编辑器：不再显示账号信息卡，也不再有「开始录课」这一步
+  $('go').textContent = '正在进入…';
+  await ipcRenderer.invoke('wuyou:done');
 };
 $('pwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('go').click(); });
-$('enter').onclick = () => ipcRenderer.invoke('wuyou:done');
-$('recharge').onclick = () => ipcRenderer.invoke('wuyou:openRecharge');
-$('out').onclick = async () => { await ipcRenderer.invoke('wuyou:logout'); location.reload(); };
 fetch('https://117.72.113.2/api/site/brand').then(r => r.json()).then((d) => {
   const u = d.logo_url || d.logo_dark_url; if (!u) return;
   const el = document.querySelector('.dot'); if (!el) return;
@@ -197,7 +176,7 @@ fetch('https://117.72.113.2/api/site/brand').then(r => r.json()).then((d) => {
 }).catch(() => {});
 (async () => {
   const chk = await ipcRenderer.invoke('wuyou:skipIfLoggedIn');
-  if (chk && chk.ok) await showMember(chk.status);
+  if (chk && chk.ok) await ipcRenderer.invoke('wuyou:done');
 })();
 </script></body></html>`;
 
@@ -282,7 +261,7 @@ function openLoginWindow(): Promise<boolean> {
 			frame: false,
 			transparent: true,
 			show: false,
-			title: "无忧录课 · 登录",
+			title: "无忧备课·录课 · 登录",
 			webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false },
 		});
 		void loginWin.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(LOGIN_HTML));
@@ -303,9 +282,17 @@ let accountHandlersBound = false;
  * 与登录窗分开注册：登录窗只在未登录时创建，主界面必须先有这些 handler。
  * 2026-12-07：AI 接口统一走网站后台「AI 接口池」，桌面端只取配置与代理地址。
  */
-export function registerWuyouAccountIpc(): void {
+export function registerWuyouAccountIpc(opts: { restart?: () => void } = {}): void {
 	if (accountHandlersBound) return;
 	accountHandlersBound = true;
+	const restart = () => {
+		if (opts.restart) {
+			opts.restart();
+			return;
+		}
+		app.relaunch();
+		app.exit(0);
+	};
 	trustOurServer();
 	ipcMain.handle("wuyou:account", async () => {
 		const s = readWuyouSession();
@@ -330,18 +317,17 @@ export function registerWuyouAccountIpc(): void {
 	});
 	ipcMain.handle("wuyou:logout", async () => {
 		writeSession({});
-		setTimeout(() => {
-			app.relaunch();
-			app.exit(0);
-		}, 200);
+		// 不再 kill 进程再拉起：主进程原地关窗 → 弹登录 → 重新建编辑器，用户不会看到「窗口消失」
+		setTimeout(() => restart(), 150);
 		return { ok: true };
 	});
 	ipcMain.handle("wuyou:show-login", async () => {
 		writeSession({});
-		setTimeout(() => {
-			app.relaunch();
-			app.exit(0);
-		}, 200);
+		setTimeout(() => restart(), 150);
+		return { ok: true };
+	});
+	ipcMain.handle("wuyou:open-member", async () => {
+		void shell.openExternal(API_BASE + "/member");
 		return { ok: true };
 	});
 }

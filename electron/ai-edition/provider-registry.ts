@@ -125,11 +125,11 @@ export const PROVIDER_DEFINITIONS: ProviderDefinition[] = [
 		setupHint: "Use MINIMAX_TOKEN_PLAN_API_KEY or paste a MiniMax token-plan API key.",
 	},
 	{
-		// 无忧备课通云端：后台「AI 接口池」统一配置厂商与密钥，桌面端只拿登录 token 调本站代理，
+		// 无忧备课云端：后台「AI 接口池」统一配置厂商与密钥，桌面端只拿登录 token 调本站代理，
 		// 不在本机保存任何厂商 Key。baseUrl 指向本站 OpenAI 兼容代理，模型名固定 wuyou-auto，
 		// 由服务端按消息是否含图片在「视觉 / 文本」两类接口里路由。
 		id: "wuyou-cloud",
-		label: "无忧备课通云端（网站后台）",
+		label: "无忧备课云端（网站后台）",
 		defaultModel: "wuyou-auto",
 		authKind: "api-key",
 		supportsReasoningEffort: false,

@@ -1,4 +1,4 @@
-// 无忧备课通云端大模型接入（2026-12-07）
+// 无忧备课云端大模型接入（2026-12-07）
 // 后台「AI 接口池」统一配置厂商/密钥；桌面端不保存厂商 Key，
 // 只把登录 token 当作 Bearer 调本站 OpenAI 兼容代理（/api/ai/openai）。
 import { LlmConfigStore } from "../ai-edition/llm-config-store";
