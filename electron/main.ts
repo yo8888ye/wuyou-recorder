@@ -742,7 +742,7 @@ async function restartSessionFlow(): Promise<void> {
 			app.quit();
 			return;
 		}
-		syncWuyouCloudLlm(app.getPath("userData"));
+		await syncWuyouCloudLlm(app.getPath("userData"));
 		createEditorWindowWrapper();
 		closeWuyouLogin();
 	} catch (error) {
@@ -1652,7 +1652,7 @@ appReady?.then(async () => {
 	}
 	registerWuyouAccountIpc({ restart: () => void restartSessionFlow() });
 	// 登录后把编辑器的大模型指向本站代理（后台「AI 接口池」统一配置密钥）
-	syncWuyouCloudLlm(app.getPath("userData"));
+	await syncWuyouCloudLlm(app.getPath("userData"));
 	// 先建主窗口、再销毁登录窗：反过来会有一帧「零窗口」，被 window-all-closed 直接判成退出
 	createEditorWindowWrapper();
 	closeWuyouLogin();
