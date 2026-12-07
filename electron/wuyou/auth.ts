@@ -109,76 +109,130 @@ export async function wuyouApi(
 const LOGIN_HTML = /* html */ `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <style>
 *{box-sizing:border-box;margin:0}
-[hidden]{display:none!important}
-body{background:transparent;font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#22314F}
-.card{position:fixed;inset:0;border-radius:18px;overflow:hidden;background:#fff;border:1px solid rgba(16,40,92,.14);
-  box-shadow:0 24px 60px rgba(10,24,56,.28);display:flex;flex-direction:column}
-.hd{position:relative;padding:26px 30px 22px;background:linear-gradient(160deg,#1B3F9E,#0F2350);color:#fff;-webkit-app-region:drag}
-.hd h1{font-size:19px;letter-spacing:.5px;display:flex;align-items:center;gap:10px}
-.dot{width:30px;height:30px;border-radius:9px;background:linear-gradient(160deg,#7EA8FF,#3C74F0);display:grid;place-items:center;font-size:15px;font-weight:800}
-.hd p{margin:8px 0 0;font-size:12.5px;color:#C3D4F6;letter-spacing:.3px}
-.close{position:absolute;top:14px;right:14px;width:26px;height:26px;border:0;border-radius:8px;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;-webkit-app-region:no-drag}
-.close:hover{background:rgba(229,72,77,.9)}
-.bd{padding:24px 30px 18px;flex:1;display:flex;flex-direction:column}
-label{display:block;font-size:12px;color:#5D6A82;margin:0 0 6px}
-input{width:100%;height:42px;border:1px solid #DCE4F3;border-radius:11px;padding:0 12px;font-size:14px;outline:none;background:#F8FAFF}
-input:focus{border-color:#3C74F0;background:#fff;box-shadow:0 0 0 3px rgba(60,116,240,.14)}
-.fld{margin-bottom:14px}
-.err{color:#D93B3B;font-size:12.5px;min-height:18px}
-button.main{width:100%;height:44px;border:0;border-radius:11px;background:linear-gradient(180deg,#3C74F0,#2456E6);color:#fff;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 10px 22px rgba(36,86,230,.24);margin-top:6px}
-button.main:disabled{opacity:.6;cursor:default}
-.tip{margin-top:14px;font-size:12px;color:#8190A8;text-align:center}
-.mb{margin-top:6px;border:1px solid #E4ECFA;border-radius:14px;padding:16px;background:linear-gradient(180deg,#F7FAFF,#fff)}
-.mb .row{display:flex;gap:18px}
-.mb b{display:block;font-size:22px;color:#12275E}
-.mb span{font-size:11.5px;color:#7A88A0}
-.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
-.on{background:#E7F6EE;color:#12874A}.off{background:#FDECEC;color:#C23B3B}
-.link{color:#2456E6;cursor:pointer;text-decoration:none}
-.ft{padding:12px 30px 18px;border-top:1px solid #EEF2FA;font-size:11.5px;color:#93A0B6;display:flex;justify-content:space-between}
+html,body{height:100%}
+body{margin:0;background:transparent;font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#12213F}
+.shell{position:fixed;inset:0;display:flex;border-radius:18px;overflow:hidden;
+  box-shadow:0 40px 80px -28px rgba(10,25,60,.45),0 2px 0 rgba(255,255,255,.6) inset;
+  border:1px solid rgba(16,40,92,.12);background:#F6F8FE}
+/* ---------- 左侧舞台 ---------- */
+.stage{position:relative;width:214px;flex:none;padding:26px 22px 22px;color:#fff;overflow:hidden;
+  background:radial-gradient(120% 80% at 100% 0%,#2A56C8 0%,#15327A 55%,#0A1737 100%);
+  -webkit-app-region:drag}
+.grid{position:absolute;inset:0;opacity:.16;
+  background-image:linear-gradient(rgba(255,255,255,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.14) 1px,transparent 1px);
+  background-size:22px 22px;mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent)}
+.brand{position:relative;display:flex;align-items:center;gap:9px;-webkit-app-region:no-drag}
+.brand .mark{width:30px;height:30px;flex:none}
+.brand b{font-size:14.5px;font-weight:700;letter-spacing:.4px}
+.brand small{display:block;font-size:10.5px;color:#A9BFEA;letter-spacing:1.6px;text-transform:uppercase}
+.diagram{position:relative;margin:34px auto 0;width:168px;height:168px}
+.kicker{position:relative;margin-top:26px;font-size:12.5px;color:#C9D8F6;line-height:1.75}
+.kicker em{font-style:normal;color:#fff;font-weight:600}
+.caps{position:relative;margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);font-size:10.5px;letter-spacing:.8px;color:#9FB6E4}
+.stage{display:flex;flex-direction:column}
+/* ---------- 右侧表单 ---------- */
+.pane{flex:1;min-width:0;padding:34px 32px 20px;display:flex;flex-direction:column;background:linear-gradient(180deg,#FFFFFF 0%,#F6F8FE 100%)}
+.close{position:absolute;top:12px;right:12px;width:26px;height:26px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;-webkit-app-region:no-drag;z-index:5}
+.close:hover{background:#E5484D}
+.pane h1{font-size:28px;font-weight:700;letter-spacing:0;color:#0E1E3E;line-height:1.3}
+.pane .sub{margin-top:6px;font-size:12.5px;color:#78889F}
+form{margin-top:26px}
+.fld{margin-bottom:15px}
+.fld label{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;color:#5D6C86;letter-spacing:.4px;margin-bottom:6px}
+.fld input{width:100%;height:44px;border:1px solid #DCE4F3;border-radius:10px;padding:0 13px;font-size:14px;color:#12213F;outline:none;background:#FBFCFE;transition:border-color .18s,box-shadow .18s,background .18s}
+.fld input::placeholder{color:#A7B3C7}
+.fld input:focus{border-color:#2456E6;background:#fff;box-shadow:0 0 0 3px rgba(36,86,230,.13)}
+.fld input:hover{border-color:#C3D0E8}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #2456E6;outline-offset:2px}
+.fld .eye{position:absolute;right:10px;top:31px;border:0;background:none;color:#8595AD;cursor:pointer;font-size:11.5px;padding:4px 6px;border-radius:6px}
+.fld{position:relative}
+.go{width:100%;height:46px;border:0;border-radius:10px;margin-top:6px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;
+  background:linear-gradient(180deg,#3C74F0,#2456E6);box-shadow:0 12px 24px -10px rgba(36,86,230,.55);transition:transform .16s,box-shadow .16s}
+.go:hover{transform:translateY(-1px);box-shadow:0 16px 30px -12px rgba(36,86,230,.6)}
+.go:disabled{opacity:.65;cursor:default;transform:none}
+.shake{animation:sh .38s ease}
+@keyframes sh{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}55%{transform:translateX(3px)}80%{transform:translateX(-2px)}}
+.err{min-height:18px;font-size:12.5px;color:#D93B3B;margin-top:2px}
+.alt{margin-top:16px;font-size:12.5px;color:#78889F;text-align:center}
+.alt a{color:#2456E6;text-decoration:none;cursor:pointer}
+.divider{display:flex;align-items:center;gap:10px;margin:22px 0 0;color:#9AA8BE;font-size:11px}
+.divider i{flex:1;height:1px;background:#E4EAF6}
+.trust{margin-top:14px;font-size:11.5px;color:#8E9CB2;line-height:1.7;text-align:center}
+.foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#9AA8BE;padding-top:14px;border-top:1px solid #EDF1F9}
+.foot .ok{display:flex;align-items:center;gap:6px;color:#5C7BA8}
+.foot .dot{width:6px;height:6px;border-radius:50%;background:#2FA36B;box-shadow:0 0 0 3px rgba(47,163,107,.14)}
 </style></head><body>
-<div class="card">
-  <div class="hd"><button class="close" id="x">✕</button>
-    <h1><span class="dot">无</span>无忧备课·录课</h1>
-    <p>PPT 放映录制 · 人像抠绿 · 字幕剪辑　|　账号与网页端通用</p></div>
-  <div class="bd" id="form">
-    <div class="fld"><label>邮箱</label><input id="email" placeholder="you@example.com" autocomplete="username"></div>
-    <div class="fld"><label>密码</label><input id="pwd" type="password" placeholder="••••••" autocomplete="current-password"></div>
-    <div class="err" id="err"></div>
-    <button class="main" id="go">登录</button>
-    <div class="tip">还没有账号？在<a class="link" id="reg">网页端注册</a>后回来登录。</div>
-  </div>
-  <div class="ft"><span>无忧备课 · 桌面录制器</span><span id="ver">v0.3.0</span></div>
+<div class="shell">
+  <aside class="stage">
+    <div class="grid"></div>
+    <button class="close" id="x" aria-label="关闭">✕</button>
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden>
+        <rect x="1" y="1" width="13" height="13" rx="4" fill="#fff" opacity=".95"/>
+        <rect x="18" y="1" width="13" height="13" rx="4" fill="#fff" opacity=".72"/>
+        <rect x="1" y="18" width="13" height="13" rx="4" fill="#fff" opacity=".72"/>
+        <rect x="18" y="18" width="13" height="13" rx="4" fill="#fff" opacity=".95"/>
+      </svg>
+      <div><b>无忧备课·录课</b><small>Recorder</small></div>
+    </div>
+    <svg class="diagram" viewBox="0 0 168 168" aria-hidden>
+      <circle cx="84" cy="84" r="62" stroke="rgba(255,255,255,.18)" stroke-width="1"/>
+      <circle cx="84" cy="84" r="46" stroke="rgba(255,255,255,.5)" stroke-width="1.2"/>
+      <polygon points="84,26 137,118 31,118" stroke="#fff" stroke-width="1.4" fill="none" opacity=".9"/>
+      <line x1="84" y1="26" x2="84" y2="118" stroke="rgba(255,255,255,.28)" stroke-width="1" stroke-dasharray="5 5"/>
+      <line x1="84" y1="118" x2="31" y2="118" stroke="rgba(255,255,255,.16)" stroke-width="1"/>
+      <circle cx="84" cy="26" r="3.4" fill="#fff"/>
+      <circle cx="137" cy="118" r="3.4" fill="#fff"/>
+      <circle cx="31" cy="118" r="3.4" fill="#fff"/>
+      <circle cx="84" cy="84" r="3.4" fill="#8FB4FF"/>
+    </svg>
+    <div class="kicker">把一节课录成<em>一条干净的片子</em><br>屏幕、人像、字幕实时合成</div>
+    <div class="caps">屏幕 · 人像抠绿 · 字幕剪辑</div>
+  </aside>
+  <main class="pane">
+    <h1>登录</h1>
+    <p class="sub">用网页端同一个账号进入录课工作台</p>
+    <form id="f" novalidate>
+      <div class="fld"><label for="email">邮箱</label>
+        <input id="email" type="email" placeholder="you@example.com" autocomplete="username"></div>
+      <div class="fld"><label for="pwd">密码 <button type="button" class="eye" id="eye">显示</button></label>
+        <input id="pwd" type="password" placeholder="••••••" autocomplete="current-password"></div>
+      <div class="err" id="err"></div>
+      <button class="go" id="go" type="submit">登录</button>
+    </form>
+    <p class="alt">还没有账号？<a id="reg">先在网页端注册</a>，再回来登录</p>
+    <div class="divider"><i></i>会员账号 · 与网页端同步<i></i></div>
+    <p class="trust">登录后自动读取网站后台配置的 AI 接口与会员权益</p>
+    <div class="foot"><span class="ok"><span class="dot"></span>在线验证</span><span>© 2026 无忧备课</span></div>
+  </main>
 </div>
 <script>
 const { ipcRenderer } = require('electron');
 const $ = (id) => document.getElementById(id);
-const err = (m) => ($('err').textContent = m || '');
-document.getElementById('x').onclick = () => ipcRenderer.invoke('wuyou:quit');
+const shake = () => { const f=$('f'); f.classList.add('shake'); setTimeout(()=>f.classList.remove('shake'),420); };
+const err = (m) => { $('err').textContent = m || ''; if (m) shake(); };
+$('x').onclick = () => ipcRenderer.invoke('wuyou:quit');
 $('reg').onclick = () => ipcRenderer.invoke('wuyou:openRecharge');
-$('go').onclick = async () => {
+$('eye').onclick = () => {
+  const p = $('pwd'); const show = p.type === 'password';
+  p.type = show ? 'text' : 'password'; $('eye').textContent = show ? '隐藏' : '显示';
+};
+$('f').onsubmit = async (e) => {
+  e.preventDefault();
   const email = $('email').value.trim(), password = $('pwd').value;
   if (!email || !password) return err('请填写邮箱和密码');
   $('go').disabled = true; err('');
   const r = await ipcRenderer.invoke('wuyou:login', { email, password });
   if (!r.ok) { $('go').disabled = false; return err(r.error || '登录失败'); }
-  // 登录成功直接进编辑器：不再显示账号信息卡，也不再有「开始录课」这一步
   $('go').textContent = '正在进入…';
   await ipcRenderer.invoke('wuyou:done');
 };
-$('pwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('go').click(); });
-fetch('https://117.72.113.2/api/site/brand').then(r => r.json()).then((d) => {
-  const u = d.logo_url || d.logo_dark_url; if (!u) return;
-  const el = document.querySelector('.dot'); if (!el) return;
-  const full = u.startsWith('http') ? u : 'https://117.72.113.2' + u;
-  el.style.background = '#fff';
-  el.innerHTML = '<img src="' + full + '" style="width:22px;height:22px" alt="">';
-}).catch(() => {});
 (async () => {
   const chk = await ipcRenderer.invoke('wuyou:skipIfLoggedIn');
   if (chk && chk.ok) await ipcRenderer.invoke('wuyou:done');
 })();
-</script></body></html>`;
+</script>
+</body></html>`
 
 let loginWin: BrowserWindow | null = null;
 let loginHandlersBound = false;
