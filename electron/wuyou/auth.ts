@@ -27,6 +27,17 @@ if (PROXY) {
 	app.commandLine.appendSwitch("no-proxy-server");
 }
 
+// 更新源 / 接口都在自签证书的自有服务器上（CN=117.72.113.2，2029-02-20 到期）。
+// electron-updater 走 net 模块，不认 session.setCertificateVerifyProc，只会抛
+// net::ERR_CERT_AUTHORITY_INVALID，所以用 SPKI 钉只对这张证书放宽校验：
+// 其余域名照常走系统证书链。换证书后必须同步更新这里的指纹。
+const WUYOU_CERT_SPKI_SHA256 = "2Fy0LYTqRYCkoPlzhK8xYtIaDmpcdwPC/1ZZgDhQ74c=";
+try {
+	app.commandLine.appendSwitch("ignore-certificate-errors-spki-list", WUYOU_CERT_SPKI_SHA256);
+} catch {
+	/* ignore */
+}
+
 app.on("certificate-error", (event, _wc, url, _error, _cert, callback) => {
 	try {
 		if (new URL(url).hostname === "117.72.113.2") {
