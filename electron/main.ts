@@ -15,6 +15,7 @@ import {
 import { ShortcutBinding } from "../src/lib/shortcuts";
 import { closeWuyouLogin, ensureWuyouAuth, registerWuyouAccountIpc } from "./wuyou/auth";
 import { syncWuyouCloudLlm } from "./wuyou/cloudLlm";
+import { installWuyouTrustedFetch } from "./wuyou/trustedFetch";
 import {
 	closeUpdateProgressWindow,
 	createUpdateProgressWindow,
@@ -99,6 +100,9 @@ import {
 	getCameraPreviewWindow,
 } from "./windows";
 import { isWindowsUpdatePending } from "./windows-update";
+
+// 在任何 AI 请求之前把本站证书装进主进程 fetch 的信任链（见 wuyou/trustedFetch.ts）。
+installWuyouTrustedFetch();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 

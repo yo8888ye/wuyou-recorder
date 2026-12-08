@@ -33,9 +33,14 @@ export function useTranscriptionLabel(): (view: AssetTranscriptionView) => strin
 				// labelled "Transcribing" — this is the phase most often mistaken for
 				// a hang, and the one `phase` was carried through the store for.
 				if (view.phase === "loading-model") {
-					return isModelDownloadInFlight(view)
-						? t("mediaStage.downloadingModel")
-						: t("mediaStage.initializingModel");
+					if (isModelDownloadInFlight(view)) {
+						// 首次下载 250 MB，只写「正在下载」看不出是在动还是卡死，带上百分比。
+						const total = view.totalBytes ?? 0;
+						const got = view.downloadedBytes ?? 0;
+						const pct = total > 0 ? Math.min(99, Math.floor((got / total) * 100)) : 0;
+						return `${t("mediaStage.downloadingModel")} ${pct}%`;
+					}
+					return t("mediaStage.initializingModel");
 				}
 				// Transcribing a long recording runs for minutes. A bare
 				// "Transcribing…" for that whole time is indistinguishable from a
