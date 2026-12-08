@@ -2331,7 +2331,7 @@ export function executeAgentTool(
 				document.transcripts.find((t) => t.assetId === assetId) ??
 				(document.transcript?.assetId === assetId ? document.transcript : null);
 			if (!transcript) {
-				return failure(`No transcript for asset ${assetId ?? "(none)"}.`);
+				return failure(`No transcript for asset ${assetId ?? "(none)"} — this recording has not been transcribed yet, so speech and silence are unknown. Tell the user to open the transcript pane and run 转录（立即转录）first, then retry; do not cut anything blind.`);
 			}
 			// ponytail: no cap. There used to be a `.slice(0, 800)` here, guarded by
 			// "words would blow the context" — written believing a segment was a
@@ -2374,7 +2374,7 @@ export function executeAgentTool(
 				document.transcripts.find((t) => t.assetId === assetId) ??
 				(document.transcript?.assetId === assetId ? document.transcript : null);
 			if (!transcript) {
-				return failure(`No transcript for asset ${assetId ?? "(none)"}.`);
+				return failure(`No transcript for asset ${assetId ?? "(none)"} — this recording has not been transcribed yet, so speech and silence are unknown. Tell the user to open the transcript pane and run 转录（立即转录）first, then retry; do not cut anything blind.`);
 			}
 			const from = parsed.data.startSec ?? Number.NEGATIVE_INFINITY;
 			const to = parsed.data.endSec ?? Number.POSITIVE_INFINITY;

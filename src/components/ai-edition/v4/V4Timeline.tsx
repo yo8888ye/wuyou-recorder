@@ -106,8 +106,10 @@ import { LayoutPicker } from "./LayoutPicker";
 // already does the zoom pass from the same telemetry, deterministically.
 // Re-widen this when the model can be shown to read the track; the workbench
 // scenario `real-wizard-enhance` is what would show it.
+// 2026-12-08：这条提示词是按钮替用户说的话，它却写成英文——模型于是整段用英文答，
+// 用户看到的就是一段英文。按钮说的话也是用户的话，用产品语言说。
 const AI_ENHANCE_PROMPT =
-	"Cut the dead time in this recording: long pauses, silences, and idle stretches where nothing is being said or done. Keep the pacing tight and natural, and do not cut anything a viewer needs. Apply the edits directly to the timeline.";
+	"把我这段录屏里的无效时长剪掉：长时间停顿、静音，以及没人说话也没人操作的空白段。节奏要紧凑自然，观众需要的内容不要剪。直接把剪辑应用到时间线上。";
 
 type TimelineApi = ReturnType<typeof useTimeline>;
 
