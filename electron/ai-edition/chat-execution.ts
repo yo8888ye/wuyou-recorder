@@ -4,6 +4,7 @@ import {
 	type ToolExecutionStep,
 	updateExecutionStep,
 } from "../../src/lib/ai-edition/chatExecution";
+import { logToolFailure } from "./tool-error-log";
 
 /** Keep display metadata bounded; raw provider payloads and tool results never enter the sidecar. */
 export function executionText(value: string, limit = 1000): string {
@@ -71,6 +72,9 @@ export function createExecutionTracker(emit: (step: ChatExecutionStep) => void) 
 						...step,
 						status: stopped ? "stopped" : "failed",
 						durationMs: Math.max(0, Date.now() - step.startedAt),
+						...(stopped
+							? {}
+							: { summary: "这一轮结束了，但没有拿到这个工具的执行结果" }),
 					});
 			}
 			return steps;
@@ -137,10 +141,18 @@ export function createToolExecutionObserver(emit: (step: ToolExecutionStep) => v
 		result(callId: string, content: string) {
 			const previous = calls.get(callId);
 			if (!previous || previous.status !== "running") return;
+			// ponytail: 走到这里意味着一个「已经宣布、还没执行完」的调用拿到了回执，而回执
+			// 正文是空的——2.6.3 那次「批量剪掉多段 失败 · 0.0s」就是这样：函数体根本没跑，
+			// 所以既不写日志也没有 reason，UI 只能显示「失败」。失败的原因不能是空白：这里
+			// 落一条日志，并给出用户看得懂的一句话，至少让他知道是"没拿到结果"而不是"剪失败"。
+			const reason = content.trim()
+				? executionText(content)
+				: "工具调用没有执行到底：这一轮在拿到执行结果之前就结束了，时间线没有被改动";
+			logToolFailure(previous.name, previous.arguments, "no-result", content || "-");
 			const step: ToolExecutionStep = {
 				...previous,
 				status: "failed",
-				summary: executionText(content),
+				summary: reason,
 				durationMs: Math.max(0, Date.now() - previous.startedAt),
 			};
 			calls.set(callId, step);

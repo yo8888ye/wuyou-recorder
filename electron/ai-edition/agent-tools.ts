@@ -784,6 +784,29 @@ export const addTrimsArgs = z.object({
 	ranges: z.array(z.union([addTrimArgs, z.unknown()])).min(1),
 });
 
+/**
+ * 「去除静音片段」的本地确定性入口（2.6.4）。
+ *
+ * ponytail: 这个工具存在的唯一理由是它自己会算区间。以前模型必须先 getTranscript、
+ * 再自己从几百段里挑出静音、再把几十上百个区间拼成 addTrims 的参数——三次模型往返，
+ * 任何一次被打断（回填层崩、流提前结束、超时）都会让整件事以「失败 · 0.0s」告终，
+ * 用户看到的是一次没发生过的剪辑。静音区间本来就在字幕里（`kind: "silence"`），
+ * 算它是确定性的活，不该交给模型。模型只需要说「做」，数由这里给。
+ *
+ * 时间一律是素材源时间秒（和 addTrim 一致），因此字幕里的时间可以原样使用。
+ */
+export const removeSilencesArgs = z.object({
+	assetId: z.string().min(1).optional(),
+	/** 只处理这一个片段（素材跨多段时用来限定）；不传则覆盖整个素材。 */
+	clipId: z.string().min(1).optional(),
+	/** 短于这个长度的停顿留着，当呼吸。默认 0.6 秒。 */
+	minSilenceSec: z.number().finite().positive().max(60).default(0.6),
+	/** 每段静音两端各留这么多秒，避免把字头字尾咬掉。默认 0.15 秒。 */
+	keepPaddingSec: z.number().finite().nonnegative().max(2).default(0.15),
+	/** 只报告将要剪的区间，不改时间线。 */
+	dryRun: z.boolean().default(false),
+});
+
 export const removeWordsArgs = z.object({
 	assetId: z.string().min(1).optional(),
 	wordIds: z.array(z.string().min(1)).min(1),
@@ -1247,6 +1270,7 @@ export const OPENSCREEN_TOOL_NAMES = [
 	"removeWords",
 	"addTrim",
 	"addTrims",
+	"removeSilences",
 	"setTrim",
 	"setClipRange",
 	"moveClip",
@@ -1332,6 +1356,7 @@ export const MUTATING_TOOL_NAMES: ReadonlySet<string> = new Set([
 	"removeWords",
 	"addTrim",
 	"addTrims",
+	"removeSilences",
 	"addZooms",
 	"setTrim",
 	"setClipRange",
@@ -1826,6 +1851,158 @@ function failure(message: string): AgentToolExecution {
 	return { ok: false, resultJson: JSON.stringify({ error: message }) };
 }
 
+/** 一段要剪掉的静音，已经贴到某个片段上（源时间秒）。 */
+interface PlannedSilenceCut {
+	assetId: string;
+	clipId: string;
+	startSec: number;
+	endSec: number;
+	/** 剪之前的原始静音区间，用于汇报和核对。 */
+	rawStartSec: number;
+	rawEndSec: number;
+}
+
+/** 从区间里去掉已经被剪掉的部分，剩下的每段都单独列出。 */
+function subtractRanges(
+	startSec: number,
+	endSec: number,
+	holes: ReadonlyArray<{ startSec: number; endSec: number }>,
+): Array<{ startSec: number; endSec: number }> {
+	let remaining = [{ startSec, endSec }];
+	for (const hole of holes) {
+		const next: Array<{ startSec: number; endSec: number }> = [];
+		for (const piece of remaining) {
+			if (hole.endSec <= piece.startSec || hole.startSec >= piece.endSec) {
+				next.push(piece);
+				continue;
+			}
+			if (hole.startSec > piece.startSec)
+				next.push({ startSec: piece.startSec, endSec: hole.startSec });
+			if (hole.endSec < piece.endSec) next.push({ startSec: hole.endSec, endSec: piece.endSec });
+		}
+		remaining = next;
+	}
+	return remaining;
+}
+
+/**
+ * 「静音在哪、能剪哪几段」——全部由本地算，不问模型。
+ *
+ * 语音区间取字幕里的 speech 段（必要时退到逐字时间），把它们的补集当作静音。
+ * 补集比"只认 silence 段"更稳：一份转录没有 silence 段是常态，而"没在说话的地方就是
+ * 静音"对任何一份转录都成立。随后把每个静音贴到覆盖它的片段上、扣掉已经剪过的部分、
+ * 两端各留一点呼吸——剩下的才是能安全落地的剪辑。
+ */
+function planSilenceCuts(
+	document: AxcutDocument,
+	options: {
+		assetId?: string;
+		clipId?: string;
+		minSilenceSec: number;
+		keepPaddingSec: number;
+	},
+): { cuts: PlannedSilenceCut[]; speechSec: number; silenceSec: number } | { error: string } {
+	const assetId =
+		options.assetId ?? document.project.primaryAssetId ?? document.assets[0]?.id ?? undefined;
+	if (!assetId) return { error: "项目里没有素材，没有可剪的静音。" };
+	const asset = document.assets.find((candidate) => candidate.id === assetId);
+	if (!asset) return { error: `未知素材：${assetId}` };
+	const transcript =
+		document.transcripts.find((candidate) => candidate.assetId === assetId) ??
+		(document.transcript?.assetId === assetId ? document.transcript : null);
+	if (!transcript) {
+		return {
+			error:
+				"这段素材还没有字幕，所以哪里在说话、哪里是静音都还不知道。先在右侧转录面板点「立即转录」，转录完成后再让我剪。",
+		};
+	}
+
+	// 语音区间：字幕段优先，逐字时间兜底。两段挨得很近（<0.05s）就并成一段，
+	// 免得把一句话中间的换气当成静音。
+	const speechSpans: Array<{ startSec: number; endSec: number }> = [];
+	for (const segment of transcript.segments) {
+		if (segment.kind !== "speech") continue;
+		if (segment.endSec > segment.startSec)
+			speechSpans.push({ startSec: segment.startSec, endSec: segment.endSec });
+	}
+	if (speechSpans.length === 0) {
+		for (const word of transcript.words) {
+			if (word.endSec > word.startSec)
+				speechSpans.push({ startSec: word.startSec, endSec: word.endSec });
+		}
+	}
+	if (speechSpans.length === 0) {
+		return { error: "字幕里没有语音段，无法判断哪里是静音。请重新转录后再试。" };
+	}
+	speechSpans.sort((a, b) => a.startSec - b.startSec);
+	const mergedSpeech: Array<{ startSec: number; endSec: number }> = [];
+	for (const span of speechSpans) {
+		const last = mergedSpeech.at(-1);
+		if (last && span.startSec - last.endSec < 0.05) {
+			last.endSec = Math.max(last.endSec, span.endSec);
+		} else {
+			mergedSpeech.push({ ...span });
+		}
+	}
+
+	const assetDuration =
+		Number(asset.durationSec) > 0 ? Number(asset.durationSec) : mergedSpeech.at(-1)!.endSec;
+
+	// 静音 = 语音的补集，在素材自己的时间轴上。
+	const gaps: Array<{ startSec: number; endSec: number }> = [];
+	let cursor = 0;
+	for (const speech of mergedSpeech) {
+		if (speech.startSec > cursor) gaps.push({ startSec: cursor, endSec: speech.startSec });
+		cursor = Math.max(cursor, speech.endSec);
+	}
+	if (assetDuration > cursor) gaps.push({ startSec: cursor, endSec: assetDuration });
+
+	const clips = document.timeline.clips.filter(
+		(clip) => clip.assetId === assetId && (!options.clipId || clip.id === options.clipId),
+	);
+	if (clips.length === 0) {
+		return { error: "时间线上还没有这段素材的片段，先把它放到时间线再剪。" };
+	}
+
+	const existingTrims = document.timeline.trimRanges.filter((trim) => trim.assetId === assetId);
+
+	const cuts: PlannedSilenceCut[] = [];
+	let silenceSec = 0;
+	for (const gap of gaps) {
+		if (gap.endSec - gap.startSec < options.minSilenceSec) continue;
+		// 两端留呼吸：字头字尾不能被削掉。
+		const head = gap.startSec + options.keepPaddingSec;
+		const tail = gap.endSec - options.keepPaddingSec;
+		if (tail - head <= 0.05) continue;
+		silenceSec += gap.endSec - gap.startSec;
+		const pieces = subtractRanges(head, tail, existingTrims);
+		for (const piece of pieces) {
+			if (piece.endSec - piece.startSec <= 0.05) continue;
+			// 静音跨片段边界时，按片段切开分别落，不去猜该给谁。
+			for (const clip of clips) {
+				const clipStart = clip.sourceStartSec;
+				const clipEnd = clip.sourceEndSec ?? assetDuration;
+				const startSec = Math.max(piece.startSec, clipStart);
+				const endSec = Math.min(piece.endSec, clipEnd);
+				if (endSec - startSec <= 0.05) continue;
+				cuts.push({
+					assetId,
+					clipId: clip.id,
+					startSec: Math.round(startSec * 1000) / 1000,
+					endSec: Math.round(endSec * 1000) / 1000,
+					rawStartSec: Math.round(gap.startSec * 1000) / 1000,
+					rawEndSec: Math.round(gap.endSec * 1000) / 1000,
+				});
+			}
+		}
+	}
+	return {
+		cuts,
+		speechSec: mergedSpeech.reduce((sum, span) => sum + (span.endSec - span.startSec), 0),
+		silenceSec,
+	};
+}
+
 /**
  * Runs `unitName` once per item, folding the document forward.
  *
@@ -2195,7 +2372,7 @@ export function executeAgentTool(
 	options?: AgentToolOptions,
 ): AgentToolExecution {
 	let args: unknown = {};
-	if (rawArgs.trim()) {
+	if (typeof rawArgs === "string" && rawArgs.trim()) {
 		try {
 			args = JSON.parse(rawArgs);
 		} catch {
@@ -2750,6 +2927,83 @@ export function executeAgentTool(
 			} catch (err) {
 				return failure(err instanceof Error ? err.message : String(err));
 			}
+		}
+
+		// 2.6.4：「去除静音」不再依赖模型自己算区间。区间在这里由字幕本地算出，
+		// 一次调用把它们全部落到时间线；模型只负责说「做」和汇报结果。
+		case "removeSilences": {
+			const parsed = removeSilencesArgs.safeParse(args ?? {});
+			if (!parsed.success) return failure(parsed.error.message);
+			const plan = planSilenceCuts(document, parsed.data);
+			if ("error" in plan) return failure(plan.error);
+			const removedSec = Math.round(
+				plan.cuts.reduce((sum, cut) => sum + (cut.endSec - cut.startSec), 0) * 1000,
+			) / 1000;
+			const payload = {
+				assetId:
+					parsed.data.assetId ??
+					document.project.primaryAssetId ??
+					document.assets[0]?.id ??
+					null,
+				silenceCount: plan.cuts.length,
+				removedSec,
+				minSilenceSec: parsed.data.minSilenceSec,
+				keepPaddingSec: parsed.data.keepPaddingSec,
+				ranges: plan.cuts.map((cut) => ({
+					clipId: cut.clipId,
+					startSec: cut.startSec,
+					endSec: cut.endSec,
+				})),
+			};
+			if (plan.cuts.length === 0) {
+				return {
+					ok: true,
+					resultJson: JSON.stringify({
+						...payload,
+						appliedCount: 0,
+						note: `没有超过 ${parsed.data.minSilenceSec} 秒的静音可剪：这段录音的停顿已经很紧凑，或该剪的部分已经剪过了。`,
+					}),
+					summary: "时间线上没有可剪的静音",
+				};
+			}
+			if (parsed.data.dryRun) {
+				return {
+					ok: true,
+					resultJson: JSON.stringify({ ...payload, dryRun: true }),
+					summary: `将剪掉 ${plan.cuts.length} 段静音，共 ${removedSec} 秒`,
+				};
+			}
+			const batch = applyBatch(
+				document,
+				"addTrim",
+				plan.cuts.map((cut) => ({
+					assetId: cut.assetId,
+					clipId: cut.clipId,
+					startSec: cut.startSec,
+					endSec: cut.endSec,
+					reason: "静音",
+				})),
+				options,
+				"静音段",
+			);
+			if (!batch.ok) return batch;
+			let applied = plan.cuts.length;
+			try {
+				const parsedResult = JSON.parse(batch.resultJson) as { appliedCount?: number };
+				if (typeof parsedResult.appliedCount === "number") applied = parsedResult.appliedCount;
+			} catch {
+				// 结果自己坏了不该让整个剪辑变成失败；算法给出的区间数仍然可信。
+			}
+			return {
+				...batch,
+				resultJson: JSON.stringify({
+					...payload,
+					appliedCount: applied,
+					requested: plan.cuts.length,
+					results: batch.resultJson,
+				}),
+				summary: `剪掉 ${applied} 段静音，共 ${removedSec} 秒`,
+			};
 		}
 
 		case "setTrim": {

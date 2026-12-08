@@ -75,6 +75,8 @@ const ARGS: Record<string, unknown> = {
 	removeWords: { wordIds: ["word_1"] },
 	addTrim: { startSec: 1, endSec: 2 },
 	addTrims: { ranges: [{ startSec: 1, endSec: 2 }] },
+	// 无参数：区间由工具自己从字幕算（2.6.4）。
+	removeSilences: {},
 	setTrim: { trimRangeId: "trim_1", startSec: 1, endSec: 2 },
 	setClipRange: { clipId: "clip_1", sourceStartSec: 0, sourceEndSec: 10 },
 	moveClip: { clipId: "clip_1", beforeClipId: null },

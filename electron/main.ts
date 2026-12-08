@@ -29,6 +29,7 @@ import {
 	usesNativeAboutPanel,
 } from "./about";
 import { flushChatPersistence } from "./ai-edition/chat-service";
+import { ensureToolErrorLog } from "./ai-edition/tool-error-log";
 import { AppSettingsStore } from "./app-settings";
 import {
 	blockedFromInstalling,
@@ -1683,6 +1684,9 @@ appReady?.then(async () => {
 	// Off unless the user turned it on in Settings → AI. Started here rather than
 	// in registerIpcHandlers so neither the headless CLI nor a bench run binds it.
 	void mcpController.startIfEnabled();
+	// 工具失败日志在启动时就建出来：文件在，说明机制跑过；文件不在，说明这一步没跑到——
+	// 这本身就是一条可核对的证据，不用再靠猜（2.6.4）。
+	ensureToolErrorLog();
 	// Always on, unlike the in-app server: `openscreen mcp` forwards its document calls here
 	// so the app stays the one writer of its projects (app-channel.ts). Without it, that
 	// server works on the files and refuses the project the editor holds.

@@ -10,6 +10,7 @@ export const TOOL_LABELS: Record<string, string> = {
 	removeWords: "按字剪掉",
 	addTrim: "剪掉一段",
 	addTrims: "批量剪掉多段",
+	removeSilences: "一键去除静音",
 	setTrim: "调整剪辑区间",
 	setClipRange: "改片段入出点",
 	moveClip: "调整片段顺序",

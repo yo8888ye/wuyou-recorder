@@ -211,6 +211,7 @@ describe("the mutating-tool table", () => {
 				"moveLayoutBoundary",
 				"removeClip",
 				"removeModifier",
+				"removeSilences",
 				"removeTrim",
 				"removeWords",
 				"replaceTimeline",

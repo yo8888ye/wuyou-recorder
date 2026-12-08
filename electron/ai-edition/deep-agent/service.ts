@@ -18,9 +18,6 @@ import type { ToolRunnableConfig } from "@langchain/core/tools";
 // middlewares (they are in `REQUIRED_MIDDLEWARE_NAMES`), so the fix is to stop
 // going through it: `createAgent` is what it wrapped, minus the sandbox.
 
-import { appendFileSync, mkdirSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { anthropicPromptCachingMiddleware, createAgent, tool } from "langchain";
 import { z } from "zod";
 import type { CursorTelemetryPoint } from "../../../src/components/video-editor/types";
@@ -71,6 +68,7 @@ import {
 	addSpeedArgs,
 	addTrimArgs,
 	addTrimsArgs,
+	removeSilencesArgs,
 	addZoomArgs,
 	addZoomsArgs,
 	type CursorTelemetryLoad,
@@ -132,6 +130,7 @@ import {
 	type OpenScreenChatModelConfig,
 } from "./chat-model";
 import { createTurnUsageAccumulator } from "./usage";
+import { logToolFailure } from "../tool-error-log";
 
 export interface OpenScreenAgentSink {
 	/** Latest cumulative usage from completed model calls; never sum stream chunks. */
@@ -194,7 +193,7 @@ const BASE_SYSTEM_PROMPT = [
 	// happened to list and silently misses every paraphrase — and every language
 	// other than English. Say what the tool does; let the model do the matching.
 	"How the tools map to intent — pick the most specific one, and prefer the smallest edit that satisfies the request:",
-	"- Silences, pauses and dead stretches are removed as trims INSIDE the placed clip. Send them together with addTrims once you know the ranges; addTrim is for a single cut or a correction. The placed clip stays the canonical cut; it is not rebuilt to drop them.",
+	"- Silences, pauses and dead stretches: call removeSilences FIRST and directly. It finds the pauses from the transcript, pads each end, attaches them to the covering clip and applies them as trims in one call — you do not read the transcript to compute ranges, and you do not send addTrims a list you derived yourself. Only when the user asks for a specific, non-silence cut (one known span) do you use addTrim / addTrims. The placed clip stays the canonical cut; it is not rebuilt to drop them.",
 	"- Cutting specific spoken words (fillers, a repeated or flubbed phrase, a false start, a duplicate take) is removeWords: read getTranscriptWords, choose the occurrences from their surrounding speech, then pass that assetId and ONLY those word IDs. Word IDs restart for each asset, so keep the read's assetId. Consecutive words become one cut. Do not cut every occurrence of a word just because its text matches one you were asked to remove.",
 	"- Changing where a clip starts or ends within its source is setClipRange — the clip's in/out, distinct from a trim. It also crops the clip (cropRegion).",
 	"- insertClip places footage of any video asset at a position on the timeline; duplicateClip copies a clip right after itself. addAutoZooms plans zooms on the recorded clicks, as the timeline's Automatic zooms does.",
@@ -271,6 +270,8 @@ export const TOOL_DESCRIPTIONS: Record<string, string> = {
 		CUT_TRANSITIONS_RESULT,
 	addTrim: `Add ONE trim range: a cut of a span inside a clip (this source-time span will not be played or exported) that does NOT split the clip. Times are in seconds of the asset's source time. This is the preferred (and for 'remove silences' requests, the only) way to handle silences; it preserves the user's placed clips and only adds a cut. When you have several cuts to make, use addTrims and send them together — this one is for a single cut or a later correction. A cut belongs to ONE clip: \`clipId\` is inferred when a single clip covers the range, but when several clips draw on the same asset over it the call FAILS and lists them — pass the \`clipId\` you mean (ids come from getCurrentDocument). ${ZOOM_TRANSITIONS_NOTE} ${CUT_TRANSITIONS_RESULT}`,
 	addTrims: `Add MANY trim ranges in one call: \`ranges\` is a list, each entry taking exactly the fields addTrim takes. Use this whenever you have more than one cut to make — 'remove the silences' on a half-hour recording is hundreds of cuts, and sending them one at a time costs one round trip each. Each range stands or falls ALONE: one that cannot be placed is refused by itself and listed in \`refused\` with its index and the reason, while every other range is still applied. Nothing is rolled back, so a single bad bound never costs you the rest. The result leads with requested / appliedCount / refusedCount so you can see a partial outcome without re-reading the document — report what was refused rather than claiming the whole list landed. ${ZOOM_TRANSITIONS_NOTE} Each applied entry carries the same \`cutTransitions\` warning addTrim reports.`,
+	removeSilences:
+		"Remove every silence in ONE call, without reading the transcript first and without assembling ranges yourself. The tool finds the pauses from the transcript (the gaps between speech), keeps those longer than minSilenceSec (default 0.6 s), attaches each to the clip that covers it, leaves keepPaddingSec (default 0.15 s) at both ends so no word is clipped, skips what is already cut, and applies them all as trims in one go. This is THE tool for a request to remove silences, cut pauses, trim dead time or tighten the pacing; addTrim/addTrims are for a specific span the user named, and removeWords is for cutting spoken words. It takes no arguments in the common case; assetId / clipId limit it to one recording or clip, and dryRun reports what it would cut without changing the project. The result leads with silenceCount / appliedCount / removedSec: report those numbers. If it refuses, say why in one short sentence — a recording with no transcript is the usual reason, and the user has to transcribe it first (右面板「立即转录」).",
 	setTrim: `Move or resize an existing trim range by id. Times are source-time seconds. The cut follows to whichever clip the new range lands in, when that clip is unambiguous. ${ZOOM_TRANSITIONS_NOTE} ${CUT_TRANSITIONS_RESULT}`,
 	setClipRange:
 		"Set a clip's in/out points (source-time seconds) to shorten its head or tail — distinct from a trim (which cuts a span inside the clip) — and/or its crop and rotation. Only the fields you pass are changed. All clips are re-laid back-to-back afterwards, so downstream clips shift automatically. Change the range ONLY when the user explicitly asks to shorten or extend a clip. Do NOT use this for 'remove silences' or 'cut pauses' — for those, use addTrim. cropRegion is the part of the source frame the clip shows, {x, y, width, height} in 0–1 fractions of it, per clip as in the editor's Edit clip; null shows the whole frame again. getCurrentDocument reports it on the clip, absent when the clip shows the whole frame. rotation 180 turns the clip's picture upside down (a camera mounted the wrong way up), 0 turns it upright again, as the Edit clip dialog's rotation does: the clip's zoom focus and its privacy blurs follow the turned picture, text and arrows on the frame do not move, and cropRegion stays in the recording's own unturned coordinates. getCurrentDocument reports rotation on the clip, absent when upright. Two neighbouring clips of the same asset whose source ranges meet and whose crops and rotations match are one clip: the result says joinedIntoNeighbour when an edit made them so. A clip of an imported image (a still) can be shortened, never made longer than the holdSec it was imported with: import the image again for a longer one.",
@@ -635,24 +636,6 @@ async function readCursor(
  * tool for that" — a lie, and one that hides the setting instead of surfacing
  * it. It has to be able to NAME the edit it is asking permission for.
  */
-/** A failed tool used to leave nothing but "失败 · 0.0s" on screen — no arguments, no reason
- *  once the dialog was closed. This writes one line per failure to the app's data folder
- *  (`ai-edition-tool-errors.log`) so a user can send the file and the failure is diagnosable
- *  after the fact. Logging must never break the turn: every path is swallowed. */
-function logToolFailure(name: string, args: string, reason: string, detail?: unknown): void {
-	try {
-		const dir = process.env.APPDATA
-			? join(process.env.APPDATA, "WuyouBeike")
-			: join(homedir(), ".config", "WuyouBeike");
-		mkdirSync(dir, { recursive: true });
-		appendFileSync(
-			join(dir, "ai-edition-tool-errors.log"),
-			`${new Date().toISOString()} ${name} ${reason} args=${args.slice(0, 4000)}${detail ? ` detail=${String(detail).slice(0, 2000)}` : ""}\n`,
-		);
-	} catch {
-		// a log file we cannot write is not a reason to fail the edit
-	}
-}
 
 export function buildTools(
 	holder: DocumentHolder,
@@ -680,6 +663,7 @@ export const TOOL_ARG_SCHEMAS: ReadonlyArray<readonly [string, z.ZodObject]> = [
 	["removeWords", removeWordsArgs],
 	["addTrim", addTrimArgs],
 	["addTrims", addTrimsArgs],
+	["removeSilences", removeSilencesArgs],
 	["setTrim", setTrimArgs],
 	["setClipRange", setClipRangeArgs],
 	["moveClip", moveClipArgs],
