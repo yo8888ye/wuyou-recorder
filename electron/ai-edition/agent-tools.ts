@@ -1856,8 +1856,18 @@ function applyBatch(
 	const applied: Array<Record<string, unknown>> = [];
 	const refused: Array<{ index: number; error: string }> = [];
 
-	items.forEach((item, index) => {
-		const execution = executeAgentTool(current, unitName, JSON.stringify(item), options);
+	for (const [index, item] of items.entries()) {
+		// One item that THROWS (rather than refusing) used to abort the whole loop, so a
+		// single odd clip or a transition report blowing up cost every other cut and the
+		// step failed at 0.0s with no verdict per range. Each item is its own call, so it
+		// gets its own try: a throw is that item's refusal, never the batch's.
+		let execution: AgentToolExecution;
+		try {
+			execution = executeAgentTool(current, unitName, JSON.stringify(item), options);
+		} catch (err) {
+			refused.push({ index, error: err instanceof Error ? err.message : String(err) });
+			continue;
+		}
 		let payload: Record<string, unknown> = {};
 		try {
 			payload = JSON.parse(execution.resultJson) as Record<string, unknown>;
@@ -1870,7 +1880,7 @@ function applyBatch(
 		} else {
 			refused.push({ index, error: String(payload.error ?? "refused") });
 		}
-	});
+	}
 
 	// Nothing landed: the document is untouched, so say so the way every other
 	// refusal does rather than reporting a success with an empty list.
@@ -2716,7 +2726,15 @@ export function executeAgentTool(
 					trimRangeId: trim.id,
 					startSec,
 					endSec,
-					...cutTransitionsReport(document, next),
+					// A transition report is a courtesy: a project whose zoom ranges no longer
+					// line up must not turn a landed trim into a failure.
+					...(() => {
+						try {
+							return cutTransitionsReport(document, next);
+						} catch {
+							return {};
+						}
+					})(),
 				}),
 				summary: `added trim ${formatSec(startSec)} – ${formatSec(endSec)}`,
 			};
@@ -2727,7 +2745,11 @@ export function executeAgentTool(
 				normalizeTimeBatchArgs(args, durationForNormalize(document)),
 			);
 			if (!parsed.success) return failure(parsed.error.message);
-			return applyBatch(document, "addTrim", parsed.data.ranges, options, "trim");
+			try {
+				return applyBatch(document, "addTrim", parsed.data.ranges, options, "trim");
+			} catch (err) {
+				return failure(err instanceof Error ? err.message : String(err));
+			}
 		}
 
 		case "setTrim": {

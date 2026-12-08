@@ -18,6 +18,9 @@ import type { ToolRunnableConfig } from "@langchain/core/tools";
 // middlewares (they are in `REQUIRED_MIDDLEWARE_NAMES`), so the fix is to stop
 // going through it: `createAgent` is what it wrapped, minus the sandbox.
 
+import { appendFileSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { anthropicPromptCachingMiddleware, createAgent, tool } from "langchain";
 import { z } from "zod";
 import type { CursorTelemetryPoint } from "../../../src/components/video-editor/types";
@@ -445,6 +448,9 @@ function documentTool<S extends z.ZodType>(
 						sink.document?.(execution.document);
 					}
 					sink.toolEnd(name, execution.ok, execution.summary);
+					if (!execution.ok) {
+						logToolFailure(name, JSON.stringify(args), String(execution.summary ?? "refused"), execution.resultJson);
+					}
 					sink.executionStep?.({
 						...step,
 						status: execution.ok ? "succeeded" : "failed",
@@ -453,6 +459,7 @@ function documentTool<S extends z.ZodType>(
 					});
 					return execution.resultJson;
 				} catch (error) {
+					logToolFailure(name, JSON.stringify(args), "threw", error instanceof Error ? error.stack : String(error));
 					sink.executionStep?.({
 						...step,
 						status: runtime.signal?.aborted ? "stopped" : "failed",
@@ -628,6 +635,25 @@ async function readCursor(
  * tool for that" — a lie, and one that hides the setting instead of surfacing
  * it. It has to be able to NAME the edit it is asking permission for.
  */
+/** A failed tool used to leave nothing but "失败 · 0.0s" on screen — no arguments, no reason
+ *  once the dialog was closed. This writes one line per failure to the app's data folder
+ *  (`ai-edition-tool-errors.log`) so a user can send the file and the failure is diagnosable
+ *  after the fact. Logging must never break the turn: every path is swallowed. */
+function logToolFailure(name: string, args: string, reason: string, detail?: unknown): void {
+	try {
+		const dir = process.env.APPDATA
+			? join(process.env.APPDATA, "WuyouBeike")
+			: join(homedir(), ".config", "WuyouBeike");
+		mkdirSync(dir, { recursive: true });
+		appendFileSync(
+			join(dir, "ai-edition-tool-errors.log"),
+			`${new Date().toISOString()} ${name} ${reason} args=${args.slice(0, 4000)}${detail ? ` detail=${String(detail).slice(0, 2000)}` : ""}\n`,
+		);
+	} catch {
+		// a log file we cannot write is not a reason to fail the edit
+	}
+}
+
 export function buildTools(
 	holder: DocumentHolder,
 	sink: OpenScreenAgentSink,
