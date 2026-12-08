@@ -287,6 +287,7 @@
 		"deleteConversation": "حذف گفت‌وگو",
 		"confirmDeleteConversation": "«{{title}}» حذف شود؟",
 		"emptyState": "هنوز پیامی وجود ندارد. از دستیار بخواهید بخش‌های بی‌صدا را حذف کند، مکث‌ها را کوتاه کند یا زیرنویس اضافه کند.",
+		"greeting": "Hi! I can edit your video for you, for example:\n\n- Remove silent parts and tighten the pacing\n- Add or edit captions, and translate them\n- Add zoom, annotations, or blur private information\n- Change aspect ratio, background, borders and other looks\n- Cut specific words or reorder clips\n\nTell me what you need and I'll get started~",
 		"welcome": {
 			"title": "از هوش مصنوعی دلخواهتان استفاده کنید",
 			"subtitle": "می‌توانید با گفت‌وگو با یک مدل زبانی ویدیویتان را ویرایش کنید. برای شروع، ارائه‌دهنده‌ای مورداعتماد انتخاب و کلید API آن را وارد کنید.",

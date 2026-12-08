@@ -341,13 +341,6 @@ function setupApplicationMenu() {
 					label: mainT("common", "actions.saveDiagnostics") || "Save Diagnostics",
 					click: () => runSaveDiagnostics(),
 				},
-				// Permanent and unconditional, unlike the update check below: a link to the repo
-				// is the one thing every channel may show, the Store included. Not in the tray,
-				// which is the recording surface — nothing asks for a favour mid-take.
-				{
-					label: mainT("common", "actions.starOnGithub") || "Star on GitHub",
-					click: runStarOnGithub,
-				},
 				// Omitted entirely — here, in the Help menu and in the tray — where a package
 				// manager owns the update. See `canOfferUpdateCheck`.
 				...(canOfferUpdateCheck()
@@ -510,10 +503,6 @@ function setupApplicationMenu() {
 				{
 					label: mainT("common", "actions.saveDiagnostics") || "Save Diagnostics",
 					click: () => runSaveDiagnostics(),
-				},
-				{
-					label: mainT("common", "actions.starOnGithub") || "Star on GitHub",
-					click: runStarOnGithub,
 				},
 			],
 		});

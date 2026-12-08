@@ -422,6 +422,28 @@ describe("executeAgentTool", () => {
 		expect(result.summary).toMatch(/added trim 0:20\.0 – 0:22\.0/);
 	});
 
+	it("addTrims accepts the shape models actually send: trims alias, start/end, strings, ms", () => {
+		// 2026-12-08：真机上模型发起的 addTrims 整批 0.0s 失败（「No trim was added」），
+		// 说明参数形状与 schema 不一致时整批被 zod 丢掉。这里钉住宽容解析：别名键、
+		// start/end、字符串秒、毫秒都归一，合法的区间必须真的落地。
+		const step = executeAgentTool(
+			fixtureDocument(),
+			"addTrims",
+			JSON.stringify({
+				trims: [
+					{ start: "1s", end: 2000, reason: "silence" },
+					{ from: 40, to: "00:41", reason: "silence" },
+				],
+			}),
+		);
+		expect(step.ok).toBe(true);
+		const doc = step.document as AxcutDocument;
+		const applied = JSON.parse(step.resultJson) as { appliedCount: number; refusedCount: number };
+		expect(applied.appliedCount).toBe(2);
+		expect(applied.refusedCount).toBe(0);
+		expect(doc.timeline.trimRanges.some((t) => Math.abs(t.startSec - 1) < 0.2)).toBe(true);
+	});
+
 	it("addTrims lands exactly what the same calls one at a time would", () => {
 		// The property the batch tools exist to have: they save round trips and
 		// change nothing else. If this ever diverges, the batch has grown a second

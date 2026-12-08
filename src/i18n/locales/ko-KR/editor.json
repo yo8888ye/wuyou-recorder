@@ -287,6 +287,7 @@
 		"deleteConversation": "대화 삭제",
 		"confirmDeleteConversation": "\"{{title}}\"을(를) 삭제할까요?",
 		"emptyState": "아직 메시지가 없습니다. 에이전트에게 무음 구간 자르기, 일시정지 조이기, 자막 추가를 요청해 보세요.",
+		"greeting": "Hi! I can edit your video for you, for example:\n\n- Remove silent parts and tighten the pacing\n- Add or edit captions, and translate them\n- Add zoom, annotations, or blur private information\n- Change aspect ratio, background, borders and other looks\n- Cut specific words or reorder clips\n\nTell me what you need and I'll get started~",
 		"welcome": {
 			"title": "내 AI를 가져오세요",
 			"subtitle": "채팅은 언어 모델과 대화하며 영상을 편집합니다. 신뢰하는 공급자를 골라 API 키를 연결하면 시작할 수 있습니다.",

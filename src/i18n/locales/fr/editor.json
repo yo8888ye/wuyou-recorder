@@ -287,6 +287,7 @@
 		"deleteConversation": "Supprimer la conversation",
 		"confirmDeleteConversation": "Supprimer « {{title}} » ?",
 		"emptyState": "Aucun message pour l'instant. Demandez à l'agent de couper les silences, resserrer les pauses ou ajouter des sous-titres.",
+		"greeting": "Hi! I can edit your video for you, for example:\n\n- Remove silent parts and tighten the pacing\n- Add or edit captions, and translate them\n- Add zoom, annotations, or blur private information\n- Change aspect ratio, background, borders and other looks\n- Cut specific words or reorder clips\n\nTell me what you need and I'll get started~",
 		"welcome": {
 			"title": "Apportez votre IA",
 			"subtitle": "Le chat édite votre vidéo en discutant avec un modèle de langage. Choisissez le fournisseur auquel vous faites confiance et connectez une clé API pour commencer.",

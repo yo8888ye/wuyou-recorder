@@ -1476,17 +1476,17 @@ export function ChatStripPanel() {
 				{!canChat && messages.length === 0 ? (
 					<ChatWelcome onOpenProviderSettings={openProviderSettings} />
 				) : messages.length === 0 ? (
-					<p
-						style={{
-							font: "400 12px var(--font-body)",
-							color: "var(--muted)",
-							padding: "24px var(--sp-4)",
-							textAlign: "center",
-							lineHeight: 1.5,
-						}}
-					>
-						{t("chat.emptyState")}
-					</p>
+					/* 打开对话面板就先说一句能做什么：空面板只有一行灰字，用户不知道
+					   可以说什么（2026-12-08 要求按此文案自动回复）。这只是开场白，
+					   不进会话历史，也不发送给模型。 */
+					<div className={styles.msg}>
+						<div className={styles.msgHead}>
+							<span className={styles.msgAuthor}>{t("chat.authorAssistant")}</span>
+						</div>
+						<div className={styles.msgBubble}>
+							<ChatMarkdown text={t("chat.greeting")} />
+						</div>
+					</div>
 				) : (
 					<>
 						{messages.map((m, i) => (

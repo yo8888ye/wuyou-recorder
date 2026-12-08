@@ -3,6 +3,13 @@ import type { ChatExecutionStep } from "@/lib/ai-edition/chatExecution";
 import { toolLabel } from "@/lib/ai-edition/toolLabels";
 import { ChatMarkdown } from "./ChatMarkdown";
 
+/** One short line of why a step failed — the chip used to say only 失败, which is
+ *  exactly how "剪掉了" could be said while the tool had refused everything. */
+function firstLine(text: string, max: number): string {
+	const line = text.replace(/\s+/g, " ").trim();
+	return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+
 export function ChatExecutionSteps({ steps }: { steps?: ChatExecutionStep[] }) {
 	const t = useScopedT("editor");
 	if (!steps?.length) return null;
@@ -12,7 +19,11 @@ export function ChatExecutionSteps({ steps }: { steps?: ChatExecutionStep[] }) {
 			style={{ margin: "6px 0", font: "12px/1.5 var(--font-body)", color: "var(--muted)" }}
 		>
 			{steps.map((step) => (
-				<details key={step.id} style={{ marginBottom: 4 }}>
+				<details
+					key={step.id}
+					open={step.kind === "tool" && step.status === "failed"}
+					style={{ marginBottom: 4 }}
+				>
 					<summary
 						style={{
 							cursor: "pointer",
@@ -42,6 +53,9 @@ export function ChatExecutionSteps({ steps }: { steps?: ChatExecutionStep[] }) {
 								{" · "}
 								{t(`chat.stepStatus.${step.status}`)}
 								{step.durationMs !== undefined ? ` · ${(step.durationMs / 1000).toFixed(1)}s` : ""}
+								{step.status === "failed" && step.summary ? (
+									<span>{" · "}{firstLine(step.summary, 70)}</span>
+								) : null}
 							</>
 						)}
 					</summary>

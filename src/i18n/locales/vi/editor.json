@@ -287,6 +287,7 @@
 		"deleteConversation": "Xóa cuộc trò chuyện",
 		"confirmDeleteConversation": "Xóa \"{{title}}\"?",
 		"emptyState": "Chưa có tin nhắn nào. Yêu cầu tác nhân cắt khoảng lặng, rút ngắn khoảng dừng hoặc thêm phụ đề.",
+		"greeting": "Hi! I can edit your video for you, for example:\n\n- Remove silent parts and tighten the pacing\n- Add or edit captions, and translate them\n- Add zoom, annotations, or blur private information\n- Change aspect ratio, background, borders and other looks\n- Cut specific words or reorder clips\n\nTell me what you need and I'll get started~",
 		"welcome": {
 			"title": "Mang theo AI của bạn",
 			"subtitle": "Chat chỉnh sửa video của bạn bằng cách trò chuyện với một mô hình ngôn ngữ. Hãy chọn nhà cung cấp bạn tin tưởng và kết nối khóa API để bắt đầu.",

@@ -673,6 +673,79 @@ const secondsSchema = z.number().finite().nonnegative();
  *  silently covers the whole programme. */
 const DEFAULT_AGENT_AUDIO_SEC = 10;
 
+/** 模型偶尔把 "1.2s" / "00:01.2" 甚至毫秒数当秒传，或把区间放在 trims/intervals 里。
+ *  这里在 zod 之前把能认的都认了，认不出的原样交给 schema 拒绝（错误信息仍然精确）。 */
+const TIME_KEY_ALIASES: Record<"startSec" | "endSec", string[]> = {
+	startSec: ["startSec", "start", "from", "startTime", "begin"],
+	endSec: ["endSec", "end", "to", "endTime", "finish"],
+};
+
+function coerceSeconds(value: unknown, durationSec: number): unknown {
+	if (typeof value === "number") {
+		// A value past the asset's own length but inside its millisecond range is ms.
+		if (value > durationSec + 1 && value <= durationSec * 1000 + 1) return value / 1000;
+		return value;
+	}
+	if (typeof value !== "string") return value;
+	const text = value.trim();
+	const clock = text.match(/^(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/);
+	if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+	const num = text.replace(/\s*(s|sec|secs|秒)$/i, "");
+	if (num === "") return value;
+	const parsed = Number(num);
+	if (!Number.isFinite(parsed)) return value;
+	return coerceSeconds(parsed, durationSec);
+}
+
+function normalizeTimeItem(item: unknown, durationSec: number): unknown {
+	if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+	const source = { ...(item as Record<string, unknown>) };
+	for (const key of ["startSec", "endSec"] as const) {
+		if (source[key] !== undefined) {
+			source[key] = coerceSeconds(source[key], durationSec);
+			continue;
+		}
+		const alias = TIME_KEY_ALIASES[key].find((name) => source[name] !== undefined);
+		if (alias) {
+			source[key] = coerceSeconds(source[alias], durationSec);
+			delete source[alias];
+		}
+	}
+	return source;
+}
+
+/** `{trims|intervals|cuts: [...]}` 或一个裸对象，都当作 `{ranges: [...]}`。 */
+function normalizeTimeBatchArgs(raw: unknown, durationSec: number): unknown {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+	const source = raw as Record<string, unknown>;
+	let list: unknown = source.ranges;
+	if (list === undefined) {
+		for (const key of ["trims", "intervals", "cuts", "ranges", "segments"]) {
+			if (source[key] !== undefined) {
+				list = source[key];
+				break;
+			}
+		}
+	}
+	if (typeof list === "string") {
+		try {
+			list = JSON.parse(list);
+		} catch {
+			// leave it to zod, whose message is clearer than a silent drop
+		}
+	}
+	// A single bare range (`{startSec, endSec}`) is one cut, not a malformed batch.
+	if (list === undefined && (source.startSec !== undefined || source.start !== undefined || source.from !== undefined)) {
+		return { ranges: [normalizeTimeItem(source, durationSec)] };
+	}
+	if (list && !Array.isArray(list) && typeof list === "object") list = [list];
+	if (Array.isArray(list)) {
+		list = list.map((item) => normalizeTimeItem(item, durationSec));
+	}
+	const { trims: _t, intervals: _i, cuts: _c, segments: _s, ...rest } = source;
+	return { ...rest, ranges: list };
+}
+
 export const addTrimArgs = z.object({
 	startSec: secondsSchema,
 	endSec: secondsSchema,
@@ -2097,6 +2170,14 @@ function cursorAnchorReport(
 	};
 }
 
+function durationForNormalize(document: AxcutDocument): number {
+	return Math.max(
+		1,
+		...document.assets.map((a) => Number(a.durationSec ?? 0) || 0),
+		...document.timeline.clips.map((c) => c.sourceEndSec ?? c.sourceStartSec + 1),
+	);
+}
+
 export function executeAgentTool(
 	document: AxcutDocument,
 	name: string,
@@ -2550,7 +2631,7 @@ export function executeAgentTool(
 		}
 
 		case "addTrim": {
-			const parsed = addTrimArgs.safeParse(args);
+			const parsed = addTrimArgs.safeParse(normalizeTimeItem(args, durationForNormalize(document)));
 			if (!parsed.success) return failure(parsed.error.message);
 			const assetId =
 				parsed.data.assetId ?? document.project.primaryAssetId ?? document.assets[0]?.id;
@@ -2642,7 +2723,9 @@ export function executeAgentTool(
 		}
 
 		case "addTrims": {
-			const parsed = addTrimsArgs.safeParse(args);
+			const parsed = addTrimsArgs.safeParse(
+				normalizeTimeBatchArgs(args, durationForNormalize(document)),
+			);
 			if (!parsed.success) return failure(parsed.error.message);
 			return applyBatch(document, "addTrim", parsed.data.ranges, options, "trim");
 		}

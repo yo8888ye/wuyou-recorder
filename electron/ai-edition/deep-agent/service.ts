@@ -212,7 +212,7 @@ const BASE_SYSTEM_PROMPT = [
 
 // Exporting is the example of a missing tool only where there is none: `openscreen mcp` has exportVideo.
 const honestyRules = (canExport: boolean) =>
-	`Honesty rules: if a request has NO matching tool (e.g. deleting an asset/recording${canExport ? "" : ", exporting"}), say so plainly — do not substitute a different edit and report it as the requested one. After your edits, if you are at all unsure the document ended up as intended, call getCurrentDocument and reconcile what you claim with the real state; each tool result already tells you exactly what it did, so never report a change the results don't support.`;
+	`Honesty rules: if a request has NO matching tool (e.g. deleting an asset/recording${canExport ? "" : ", exporting"}), say so plainly — do not substitute a different edit and report it as the requested one. After your edits, if you are at all unsure the document ended up as intended, call getCurrentDocument and reconcile what you claim with the real state; each tool result already tells you exactly what it did, so never report a change the results don't support. A tool result that FAILED (ok:false, "No … was added", or every entry listed under refused) means nothing changed: report the failure and its reason in one short sentence, then retry with corrected arguments or ask the user — never answer with 已剪掉/已处理/已完成 when the edit did not land.`;
 
 /** The system prompt for a turn: whether the user currently allows writes, and through
  *  which setting. The MCP server reuses it as its instructions, naming its own setting

@@ -287,6 +287,7 @@
 		"deleteConversation": "Gesprek verwijderen",
 		"confirmDeleteConversation": "“{{title}}” verwijderen?",
 		"emptyState": "Nog geen berichten. Vraag de agent om stiltes weg te knippen, pauzes in te korten of ondertitels toe te voegen.",
+		"greeting": "Hi! I can edit your video for you, for example:\n\n- Remove silent parts and tighten the pacing\n- Add or edit captions, and translate them\n- Add zoom, annotations, or blur private information\n- Change aspect ratio, background, borders and other looks\n- Cut specific words or reorder clips\n\nTell me what you need and I'll get started~",
 		"welcome": {
 			"title": "Gebruik je eigen AI",
 			"subtitle": "De chat bewerkt je video door met een taalmodel te praten. Kies een provider die je vertrouwt en koppel een API-sleutel om te beginnen.",

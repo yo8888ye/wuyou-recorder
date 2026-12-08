@@ -287,6 +287,7 @@
 		"deleteConversation": "Smazat konverzaci",
 		"confirmDeleteConversation": "Smazat „{{title}}”?",
 		"emptyState": "Zatím žádné zprávy. Požádejte agenta o vystřižení ticha, zkrácení pauz nebo přidání titulků.",
+		"greeting": "Hi! I can edit your video for you, for example:\n\n- Remove silent parts and tighten the pacing\n- Add or edit captions, and translate them\n- Add zoom, annotations, or blur private information\n- Change aspect ratio, background, borders and other looks\n- Cut specific words or reorder clips\n\nTell me what you need and I'll get started~",
 		"welcome": {
 			"title": "Přineste si vlastní AI",
 			"subtitle": "Chat upravuje vaše video prostřednictvím komunikace s jazykovým modelem. Vyberte poskytovatele, kterému důvěřujete, a připojte API klíč pro začátek.",

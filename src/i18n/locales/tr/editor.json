@@ -287,6 +287,7 @@
 		"deleteConversation": "Konuşmayı sil",
 		"confirmDeleteConversation": "\"{{title}}\" silinsin mi?",
 		"emptyState": "Henüz mesaj yok. Aracıdan sessizlikleri kesmesini, duraklamaları sıkılaştırmasını veya altyazı eklemesini isteyin.",
+		"greeting": "Hi! I can edit your video for you, for example:\n\n- Remove silent parts and tighten the pacing\n- Add or edit captions, and translate them\n- Add zoom, annotations, or blur private information\n- Change aspect ratio, background, borders and other looks\n- Cut specific words or reorder clips\n\nTell me what you need and I'll get started~",
 		"welcome": {
 			"title": "Kendi yapay zekanızı getirin",
 			"subtitle": "Sohbet, videonuzu bir dil modeliyle konuşarak düzenler. Güvendiğiniz sağlayıcıyı seçin ve başlamak için bir API anahtarı bağlayın.",
