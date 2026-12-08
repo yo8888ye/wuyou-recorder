@@ -24,9 +24,44 @@ jobs:
       - name: npm ci
         run: npm ci --no-audit --no-fund
 
+      # whisper-stt-server 是转录的真正执行体，缺了它点「立即转录」只会报
+      # "whisper-stt-server binary not found"。Windows 侧它默认走 Vulkan 后端，
+      # 需要 LunarG SDK 的 glslc + vcpkg 的 SPIRV-Headers，否则 CMake 配置阶段就挂。
+      - name: Install Vulkan SDK
+        uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          vulkan_version: 1.4.304.1
+          install_runtime: false
+          cache: true
+
+      - name: Put glslc on PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          for cand in "${VULKAN_SDK}/Bin" "${VULKAN_SDK}/bin"; do
+            if [[ -d "${cand}" ]]; then echo "${cand}" >> "$GITHUB_PATH"; fi
+          done
+
+      - name: Install SPIRV-Headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          VCPKG_ROOT_DIR="$(dirname "$(command -v vcpkg)")"
+          "${VCPKG_ROOT_DIR}/vcpkg" install spirv-headers:x64-windows
+          echo "CMAKE_PREFIX_PATH=${VCPKG_ROOT_DIR}/installed/x64-windows" >> "$GITHUB_ENV"
+
       - name: Build whisper.cpp speech-to-text helper
         shell: bash
-        run: bash scripts/build-whisper-stt.sh win32-x64 || echo "::warning::whisper build failed, transcribing will be disabled"
+        run: bash scripts/build-whisper-stt.sh
+
+      # 构建脚本失败此前被 `|| echo` 吞掉，产出的安装包缺 whisper-stt-server.exe，
+      # 用户点转录只看到 "binary not found"。这里直接断言产物存在，缺失就让构建红。
+      - name: Verify whisper helper exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -l electron/native/bin/win32-x64/ | head -20
+          test -f electron/native/bin/win32-x64/whisper-stt-server.exe
 
       - name: Build Windows installer
         run: npm run build:win -- --publish never

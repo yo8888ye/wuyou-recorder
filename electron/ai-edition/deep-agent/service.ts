@@ -225,7 +225,14 @@ export function buildSystemPrompt(options: {
 	/** The caller also has a tool that exports the video. */
 	canExport?: boolean;
 }): string {
-	const prompt = BASE_SYSTEM_PROMPT + honestyRules(options.canExport === true);
+	// 2026-12-08：模型默认跟着英文提示词用英文作答，用户看到整段英文。产品是中文的，
+	// 这里钉死语言：除非用户明确要求别的语言，一律简体中文（工具名/参数保持原样）。
+	const languageRule = [
+		"Language: reply in Simplified Chinese by default, even when the prompt above is English or the user's message is empty or terse.",
+		"Switch to another language only when the user explicitly asks for one. Tool names, JSON keys and code identifiers stay as they are.",
+		"Keep the reply short; no headings, no markdown tables, no emoji.",
+	].join(" ");
+	const prompt = BASE_SYSTEM_PROMPT + "\n\n" + languageRule + honestyRules(options.canExport === true);
 	return options.editsAllowed
 		? prompt
 		: prompt + consentPromptBlock(options.editsSetting ?? AGENT_EDITS_SETTING);
