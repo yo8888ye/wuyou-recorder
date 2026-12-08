@@ -287,7 +287,8 @@
 		"webcamFramingDrag": "Drag the frame to move it, or a corner to zoom.",
 		"shapes": {
 			"square": "Square",
-			"original": "Original"
+			"original": "Original",
+			"portrait": "Vertical 9:16"
 		},
 		"webcamPosition": "Position",
 		"anchors": {

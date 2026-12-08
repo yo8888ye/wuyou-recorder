@@ -1,5 +1,6 @@
 import { useScopedT } from "@/contexts/I18nContext";
 import type { ChatExecutionStep } from "@/lib/ai-edition/chatExecution";
+import { toolLabel } from "@/lib/ai-edition/toolLabels";
 import { ChatMarkdown } from "./ChatMarkdown";
 
 export function ChatExecutionSteps({ steps }: { steps?: ChatExecutionStep[] }) {
@@ -37,8 +38,7 @@ export function ChatExecutionSteps({ steps }: { steps?: ChatExecutionStep[] }) {
 												? "■"
 												: "…"}
 								</span>{" "}
-								<strong>{step.name}</strong>
-								{step.arguments ? ` · ${step.arguments}` : ""}
+								<strong>{toolLabel(step.name)}</strong>
 								{" · "}
 								{t(`chat.stepStatus.${step.status}`)}
 								{step.durationMs !== undefined ? ` · ${(step.durationMs / 1000).toFixed(1)}s` : ""}

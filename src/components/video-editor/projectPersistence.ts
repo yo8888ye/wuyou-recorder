@@ -574,7 +574,8 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 			editor.webcamMaskShape === "rectangle" ||
 			editor.webcamMaskShape === "circle" ||
 			editor.webcamMaskShape === "square" ||
-			editor.webcamMaskShape === "rounded"
+			editor.webcamMaskShape === "rounded" ||
+			editor.webcamMaskShape === "portrait"
 				? editor.webcamMaskShape
 				: DEFAULT_WEBCAM_SETTINGS.maskShape,
 		webcamMirrored:

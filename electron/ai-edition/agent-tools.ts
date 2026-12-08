@@ -15,6 +15,7 @@
 // deep-agent landed and stayed on the page for a whole release; the specs it
 // described are gone (see `MUTATING_TOOL_NAMES`).
 
+import { normalizeAspectRatioToken } from "./editor-settings-tool";
 import { z } from "zod";
 import { DEFAULT_TEXT_PLATE } from "../../src/lib/ai-edition/annotations/background";
 import {
@@ -762,6 +763,7 @@ export const addAutoZoomsArgs = z.object({});
 export const setAspectRatioArgs = z.object({
 	aspectRatio: z
 		.string()
+		.transform(normalizeAspectRatioToken)
 		.describe(
 			`"auto", one of ${ASPECT_RATIO_PRESETS.join(", ")}, or a token from getCurrentDocument's settingsContext.originalAspectRatios.`,
 		),

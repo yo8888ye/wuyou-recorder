@@ -867,6 +867,8 @@ async function downloadAndInstall(latestVersion: string) {
 		download: downloadSelfUpdate,
 		blocked: installBlock,
 		confirmRestart: async () => {
+			// 进度窗是置顶的，先收起来再弹「重启安装」，否则系统弹窗被它整块盖住。
+			closeUpdateProgressWindow();
 			const restart = await showMessageBox({
 				type: "info",
 				title: PRODUCT_NAME,

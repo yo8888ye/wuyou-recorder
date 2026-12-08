@@ -1844,6 +1844,8 @@ pub fn webcam_shape_code(shape: &str) -> u32 {
         "rectangle" => 0,
         "circle" => 1,
         "square" => 2,
+        // 9:16 竖屏人像框就是直角矩形，圆角由 app 下发的 radius 决定。
+        "portrait" => 0,
         _ => 3, // "rounded" (défaut)
     }
 }

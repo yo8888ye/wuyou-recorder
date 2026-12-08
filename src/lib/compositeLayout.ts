@@ -454,6 +454,8 @@ export function computeCompositeLayout(params: {
 	/** Picture-in-picture only: where the camera sits. The block layouts place their own. */
 	webcamAnchor?: WebcamAnchor;
 	webcamMaskShape?: import("@/components/video-editor/types").WebcamMaskShape;
+	/** Picture-in-picture only: a free centre (0..1 of the frame), from a dragged camera. */
+	webcamPosition?: { cx: number; cy: number } | null;
 	/** Picture-in-picture only: 0 square corners to 1 fully round. */
 	webcamRoundness?: number;
 	/**
@@ -472,6 +474,7 @@ export function computeCompositeLayout(params: {
 		webcamSizePreset = 40,
 		webcamAnchor = "bottom-right",
 		webcamMaskShape = "rectangle",
+		webcamPosition = null,
 		webcamRoundness = DEFAULT_WEBCAM_ROUNDNESS[
 			webcamMaskShape === "square" || webcamMaskShape === "circle" ? "square" : "rectangle"
 		],
@@ -654,13 +657,34 @@ export function computeCompositeLayout(params: {
 		const side = Math.min(width, height);
 		width = side;
 		height = side;
+	} else if (webcamMaskShape === "portrait") {
+		// 竖屏 9:16：长边取 size 预设的高度，宽按 9:16 收窄；不放大到超过画布。
+		height = Math.min(Math.round(referenceDim * MAX_STAGE_FRACTION), canvasHeight);
+		width = Math.max(1, Math.round((height * 9) / 16));
+		if (width > canvasWidth) {
+			width = canvasWidth;
+			height = Math.max(1, Math.round((width * 16) / 9));
+		}
 	}
 
-	// The anchor's corner or edge middle, the same margin from the border whatever the
-	// camera's size: the camera takes 0, a half or all of the room it leaves on each axis.
-	const [fx, fy] = webcamAnchorFractions(webcamAnchor);
-	const webcamX = Math.max(0, Math.round(margin + fx * (canvasWidth - 2 * margin - width)));
-	const webcamY = Math.max(0, Math.round(margin + fy * (canvasHeight - 2 * margin - height)));
+	// Free position (dragged anywhere) wins over the anchor; clamped so the box stays inside.
+	let webcamX: number;
+	let webcamY: number;
+	if (webcamPosition) {
+		const cx = Math.min(1, Math.max(0, webcamPosition.cx));
+		const cy = Math.min(1, Math.max(0, webcamPosition.cy));
+		webcamX = Math.min(canvasWidth - width, Math.max(0, Math.round(cx * canvasWidth - width / 2)));
+		webcamY = Math.min(
+			canvasHeight - height,
+			Math.max(0, Math.round(cy * canvasHeight - height / 2)),
+		);
+	} else {
+		// The anchor's corner or edge middle, the same margin from the border whatever the
+		// camera's size: the camera takes 0, a half or all of the room it leaves on each axis.
+		const [fx, fy] = webcamAnchorFractions(webcamAnchor);
+		webcamX = Math.max(0, Math.round(margin + fx * (canvasWidth - 2 * margin - width)));
+		webcamY = Math.max(0, Math.round(margin + fy * (canvasHeight - 2 * margin - height)));
+	}
 
 	// A fraction of half the short side, so the shape holds at any size and resolution:
 	// at 1 a square camera is a circle, a rectangular one a pill.

@@ -3,7 +3,7 @@ import {
 	DEFAULT_CROP_REGION,
 	DEFAULT_CURSOR_SIZE,
 	DEFAULT_WEBCAM_LAYOUT_PRESET,
-	DEFAULT_WEBCAM_MASK_SHAPE,
+
 } from "@/components/video-editor/types";
 import { DEFAULT_CURSOR_THEME_ID } from "@/lib/cursor/cursorThemes";
 import { SETTING_BOUNDS } from "@/lib/projectDefaults";
@@ -70,7 +70,8 @@ describe("getEditorSettings", () => {
 		expect(snap.shadowIntensity).toBe(DEFAULT_EDITOR_SETTINGS.shadowIntensity);
 		expect(snap.backgroundBlur).toBe(0);
 		expect(snap.webcamLayoutPreset).toBe(DEFAULT_WEBCAM_LAYOUT_PRESET);
-		expect(snap.webcamMaskShape).toBe(DEFAULT_WEBCAM_MASK_SHAPE);
+		// 新版默认是竖屏 9:16 人像框（9:16 + 直角），不再是正方形。
+		expect(snap.webcamMaskShape).toBe("portrait");
 		expect(snap.cursor.size).toBe(DEFAULT_CURSOR_SIZE);
 	});
 
@@ -290,10 +291,10 @@ describe("patchEditorSettings", () => {
 		expect(read({ webcamMaskShape: "square" })).toEqual(["square", 0.3]);
 		// A stored roundness wins over the one the shape implied, and stays in 0..1.
 		expect(read({ webcamMaskShape: "circle", webcamRoundness: 0.2 })).toEqual(["square", 0.2]);
-		expect(read({ webcamRoundness: 4 })).toEqual(["square", 1]);
+		expect(read({ webcamRoundness: 4 })).toEqual(["portrait", 1]);
 		// A stored rectangle keeps the rounding it drew; nothing stored is the factory square.
 		expect(read({ webcamMaskShape: "rectangle" })).toEqual(["rectangle", 0.3]);
-		expect(read({})).toEqual(["square", 0.7]);
+		expect(read({})).toEqual(["portrait", 0]);
 	});
 
 	it("reads a camera size outside the slider's 15–60% into it", () => {

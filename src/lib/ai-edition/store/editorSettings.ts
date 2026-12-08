@@ -119,6 +119,8 @@ export interface EditorSettingsSnapshot {
 	webcamShadowIntensity: number;
 	/** Where the picture-in-picture camera sits, at a constant distance from the border. */
 	webcamAnchor: WebcamAnchor;
+	/** A dragged camera's own centre (0..1 of the frame); when set it wins over `webcamAnchor`. */
+	webcamPosition: WebcamPosition | null;
 	webcamCropRegion: CropRegion;
 	/** Where the crop window sits in the room the zoom leaves it, 0..1 per axis.
 	 *  Authoritative: `webcamCropRegion.x/y` are rebuilt from it on read. */
@@ -149,7 +151,16 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettingsSnapshot = {
 	audioGainDb: 0,
 	recordingMuted: false,
 	formatFollowCursor: null,
+	webcamPosition: null,
 };
+
+/** A stored free camera centre, clamped to the frame; anything malformed reads as "no free position". */
+function readWebcamPosition(value: unknown): WebcamPosition | null {
+	const p = value as { cx?: unknown; cy?: unknown } | null | undefined;
+	if (!p || typeof p.cx !== "number" || typeof p.cy !== "number") return null;
+	if (!Number.isFinite(p.cx) || !Number.isFinite(p.cy)) return null;
+	return { cx: Math.min(1, Math.max(0, p.cx)), cy: Math.min(1, Math.max(0, p.cy)) };
+}
 
 interface LegacyShape {
 	wallpaper?: string;
@@ -261,6 +272,7 @@ export function getEditorSettings(doc: AxcutDocument | null | undefined): Editor
 	// frame, which is why nothing here clamps it.
 	// `circle` and `rounded` were a proportion and a rounding in one value; they split here.
 	const webcamMask = readWebcamMask(legacy?.webcamMaskShape, legacy?.webcamRoundness);
+	const webcamPosition = readWebcamPosition(legacy?.webcamPosition);
 
 	const storedCrop = normaliseCropRegion(legacy?.webcamCropRegion);
 	const webcamCropPan = normaliseCropPan(legacy?.webcamCropPan, storedCrop);
@@ -321,6 +333,8 @@ export function getEditorSettings(doc: AxcutDocument | null | undefined): Editor
 			defaults.webcamSizePreset,
 		),
 		webcamAnchor: readWebcamAnchor(legacy?.webcamAnchor, legacy?.webcamPosition),
+		// 老版本存过自由拖动的位置：保留它，不要再折叠成九宫格锚点，否则用户拖过的人像位置每次打开都跑回角落。
+		webcamPosition,
 		webcamCropRegion: webcamCrop,
 		webcamCropPan: webcamCropPan,
 		// Same bound the slider offers and the native `finish_audio` clamps to. Two
@@ -374,6 +388,7 @@ export interface EditorSettingsPatch {
 	webcamSizePreset?: WebcamSizePreset;
 	webcamShadowIntensity?: number;
 	webcamAnchor?: WebcamAnchor;
+	webcamPosition?: WebcamPosition | null;
 	webcamCropRegion?: CropRegion;
 	webcamCropPan?: CropPan;
 	audioGainDb?: number;

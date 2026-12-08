@@ -60,7 +60,7 @@ import {
 	resolveWebcamLayoutPreset,
 	type WebcamCompositeLayout,
 } from "@/lib/compositeLayout";
-import { webcamAnchorAt } from "@/lib/projectDefaults";
+import { WEBCAM_SIZE_MAX, WEBCAM_SIZE_MIN, webcamAnchorAt } from "@/lib/projectDefaults";
 import { wallpaperStyle } from "@/lib/wallpaper";
 import { getCssClipPath } from "@/lib/webcamMaskShapes";
 import { computeCameraFullscreenProgress } from "@/lib/zoomMath/cameraFullscreenUtils";
@@ -301,6 +301,7 @@ export function PreviewCanvas(props: PreviewCanvasProps) {
 				webcamSizePreset: settings.webcamSizePreset,
 				// Picture-in-picture only: the block layouts place and round their own camera.
 				webcamAnchor: settings.webcamAnchor,
+				webcamPosition: settings.webcamPosition,
 				webcamMaskShape: mask,
 				webcamRoundness: settings.webcamRoundness,
 				frame: settings.frame,
@@ -320,6 +321,7 @@ export function PreviewCanvas(props: PreviewCanvasProps) {
 		settings.webcamMaskShape,
 		settings.webcamSizePreset,
 		settings.webcamAnchor,
+		settings.webcamPosition,
 		settings.webcamRoundness,
 		settings.padding,
 		settings.aspectRatio,
@@ -422,19 +424,16 @@ export function PreviewCanvas(props: PreviewCanvasProps) {
 		const offsetY = event.clientY - (slotRect.top + slotRect.height / 2);
 		slot.setPointerCapture(event.pointerId);
 
-		// The camera snaps to the anchor nearest where it would sit if it followed the pointer,
-		// so it is always somewhere it can be left: a corner or an edge middle.
-		let anchor = settings.webcamAnchor;
+		// 自由拖动：人像跟着指针走，不再吸附九宫格。存的中心同时把 anchor 更新成最近的格子，
+		// 老字段（导出、AI 读文档）仍有合理值，但绘制以 webcamPosition 为准。
 		const handleMove = (e: PointerEvent) => {
 			const frameNow = frameRef.current?.getBoundingClientRect();
 			if (!frameNow) return;
-			const next = webcamAnchorAt(
-				(e.clientX - offsetX - frameNow.left) / frameNow.width,
-				(e.clientY - offsetY - frameNow.top) / frameNow.height,
-			);
-			if (next === anchor) return;
-			anchor = next;
-			setLive({ webcamAnchor: next });
+			const next = {
+				cx: Math.min(1, Math.max(0, (e.clientX - offsetX - frameNow.left) / frameNow.width)),
+				cy: Math.min(1, Math.max(0, (e.clientY - offsetY - frameNow.top) / frameNow.height)),
+			};
+			setLive({ webcamPosition: next, webcamAnchor: webcamAnchorAt(next.cx, next.cy) });
 		};
 		const handleUp = () => {
 			slot.removeEventListener("pointermove", handleMove);
@@ -450,6 +449,44 @@ export function PreviewCanvas(props: PreviewCanvasProps) {
 		slot.addEventListener("pointermove", handleMove);
 		slot.addEventListener("pointerup", handleUp);
 		slot.addEventListener("pointercancel", handleUp);
+	};
+
+
+	// 右下角小方块：拖它就改摄像头大小（写 webcamSizePreset，比例由 9:16 框自己维持）。
+	const handleWebcamResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+		if (activePreset !== "picture-in-picture" || isPlaying) return;
+		event.preventDefault();
+		event.stopPropagation();
+		const target = event.currentTarget;
+		const startX = event.clientX;
+		const startY = event.clientY;
+		const startPreset = settings.webcamSizePreset;
+		target.setPointerCapture(event.pointerId);
+		const handleMove = (e: PointerEvent) => {
+			const frameNow = frameRef.current?.getBoundingClientRect();
+			if (!frameNow) return;
+			// 往右下变大、往左上变小：按画布短边的百分比换算，1 个预设点 ≈ 1.5% 短边。
+			const delta = ((e.clientX - startX) + (e.clientY - startY)) / 2;
+			const span = Math.max(1, Math.min(frameNow.width, frameNow.height));
+			const next = Math.round(
+				Math.min(WEBCAM_SIZE_MAX, Math.max(WEBCAM_SIZE_MIN, startPreset + (delta / span) * 120)),
+			);
+			if (next !== settings.webcamSizePreset) setLive({ webcamSizePreset: next });
+		};
+		const handleUp = () => {
+			target.removeEventListener("pointermove", handleMove);
+			target.removeEventListener("pointerup", handleUp);
+			target.removeEventListener("pointercancel", handleUp);
+			try {
+				target.releasePointerCapture(event.pointerId);
+			} catch {
+				// already released
+			}
+			void commit();
+		};
+		target.addEventListener("pointermove", handleMove);
+		target.addEventListener("pointerup", handleUp);
+		target.addEventListener("pointercancel", handleUp);
 	};
 
 	const isPipGrab =
@@ -519,6 +556,27 @@ export function PreviewCanvas(props: PreviewCanvasProps) {
 					aria-label={te("preview.webcamPreview")}
 				>
 					<WebcamOverlay clips={props.clips} currentTimeSec={props.currentTimeSec} />
+					{isPipGrab ? (
+						<div
+							role="presentation"
+							aria-label={te("preview.webcamResize")}
+							onPointerDown={handleWebcamResizePointerDown}
+							style={{
+								position: "absolute",
+								right: 6,
+								bottom: 6,
+								width: 14,
+								height: 14,
+								borderRadius: 4,
+								background: "#2456E6",
+								border: "2px solid #fff",
+								boxShadow: "0 2px 6px rgba(18,39,94,.35)",
+								cursor: "nwse-resize",
+								touchAction: "none",
+								opacity: isPlaying ? 0 : 1,
+							}}
+						/>
+					) : null}
 				</div>
 			) : null}
 			{/* Last, so a selected annotation over the camera takes the pointer before the

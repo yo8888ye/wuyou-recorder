@@ -313,7 +313,7 @@ export interface SceneLayout {
 	 * chosen in PiP follow the user into "Side by side" and round the camera off into a
 	 * disc — see `computeCompositeLayout`, which is the one place that decides.
 	 */
-	webcamShape: "rectangle" | "circle" | "square" | "rounded";
+	webcamShape: "rectangle" | "circle" | "square" | "rounded" | "portrait";
 	webcamMirror: boolean;
 	/** Normalized position (0..1) for the webcam centre, or null to use the preset default. */
 	webcamPosition: { cx: number; cy: number } | null;
@@ -411,7 +411,7 @@ export interface ResolvedClipLayout {
 	webcamRect: SceneRect | null;
 	screenRadiusFrac: number | null;
 	webcamRadiusFrac: number | null;
-	webcamShape: "rectangle" | "circle" | "square" | "rounded";
+	webcamShape: "rectangle" | "circle" | "square" | "rounded" | "portrait";
 	screenCover: boolean;
 }
 
@@ -1349,6 +1349,7 @@ export function buildSceneDescription(
 			layoutPreset: preset,
 			webcamSizePreset: settings.webcamSizePreset,
 			webcamAnchor: settings.webcamAnchor,
+			webcamPosition: settings.webcamPosition,
 			webcamMaskShape: settings.webcamMaskShape,
 			webcamRoundness: settings.webcamRoundness,
 			frame: settings.frame,

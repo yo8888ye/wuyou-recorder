@@ -18,7 +18,7 @@ export const DEFAULT_WEBCAM_SIZE_PRESET: WebcamSizePreset = 40;
 
 export const DEFAULT_WEBCAM_LAYOUT_PRESET: WebcamLayoutPreset = "picture-in-picture";
 
-export type WebcamMaskShape = "rectangle" | "circle" | "square" | "rounded";
+export type WebcamMaskShape = "rectangle" | "circle" | "square" | "rounded" | "portrait";
 
 export const DEFAULT_WEBCAM_MASK_SHAPE: WebcamMaskShape = "square";
 

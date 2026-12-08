@@ -2692,6 +2692,8 @@ const NATIVE_WEBCAM_BASE_PCT = 16.7;
 const CAMERA_SHAPES = [
 	{ value: "square", labelKey: "layout.shapes.square", x: 4, y: 4, w: 16, h: 16 },
 	{ value: "rectangle", labelKey: "layout.shapes.original", x: 3, y: 6, w: 18, h: 12 },
+	// 竖屏 9:16：给竖版作业/短视频的人像框，默认直角。
+	{ value: "portrait", labelKey: "layout.shapes.portrait", x: 8, y: 2, w: 8, h: 20 },
 ] as const satisfies ReadonlyArray<{ value: WebcamMask } & Record<string, unknown>>;
 
 const ANCHOR_KEYS: Record<WebcamAnchor, string> = {
@@ -3052,7 +3054,8 @@ export function LayoutPane() {
 							)}
 							value={settings.webcamAnchor}
 							disabled={layoutControlsDisabled}
-							onChange={(anchor) => void set({ webcamAnchor: anchor })}
+							// 点九宫格＝放弃自由位置，回到锚点。
+							onChange={(anchor) => void set({ webcamAnchor: anchor, webcamPosition: null })}
 						/>
 					</div>
 				</>

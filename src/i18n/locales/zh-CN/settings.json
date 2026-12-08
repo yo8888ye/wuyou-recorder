@@ -287,7 +287,8 @@
 		"webcamFramingDrag": "拖动取景框可移动，拖动一角可缩放。",
 		"shapes": {
 			"square": "正方形",
-			"original": "原始"
+			"original": "原始",
+			"portrait": "竖屏 9:16"
 		},
 		"webcamPosition": "位置",
 		"anchors": {

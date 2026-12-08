@@ -5,6 +5,7 @@
 import type { SttTranscribeResponse } from "../../../../electron/stt/transcriptionContract";
 import type { CaptionSegment, CaptionTimestampGranularity } from "../../captioning/transcribe";
 import type { AxcutTranscript, AxcutTranscriptSegment, AxcutWord } from "../schema";
+import { toSimplified } from "./tradToSimp";
 
 /**
  * The engine's words as timed segments, one per word. When whisper dropped every word
@@ -42,11 +43,15 @@ export function transcriptFromSegments(
 	segments: readonly CaptionSegment[],
 	language: string | null | undefined,
 ): AxcutTranscript {
+	// whisper 的中文输出常是繁体（模型本身如此），而产品文案、AI 读写、字幕样式都按简体走：
+	// 在入轨前逐字转简体，下游（时间轴、AI、导出字幕）看到的就是一套字。
+	const isChinese = !language || language.startsWith("zh") || language === "auto";
+	const simp = isChinese ? (text: string) => toSimplified(text) : (text: string) => text;
 	const transcriptSegments: AxcutTranscriptSegment[] = [];
 	const words: AxcutWord[] = [];
 
 	for (const [index, seg] of segments.entries()) {
-		const tokens = seg.text.trim().split(/\s+/).filter(Boolean);
+		const tokens = simp(seg.text).trim().split(/\s+/).filter(Boolean);
 		if (tokens.length === 0) continue;
 		const segId = `seg_${index + 1}`;
 		const wordIds: string[] = [];
@@ -71,7 +76,7 @@ export function transcriptFromSegments(
 			kind: "speech" as const,
 			startSec: seg.startSec,
 			endSec: segEndSec,
-			text: seg.text,
+			text: simp(seg.text),
 			wordIds,
 		});
 	}

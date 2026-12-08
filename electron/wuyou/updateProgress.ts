@@ -88,13 +88,28 @@ export function createUpdateProgressWindow(version: string): BrowserWindow {
 	return win;
 }
 
+let closeTimer: NodeJS.Timeout | null = null;
+
 export function sendUpdateProgress(payload: UpdateProgressPayload): void {
 	const win = progressWindow;
 	if (!win || win.isDestroyed()) return;
 	win.webContents.send("upd-progress", payload);
+	// 100% 之后自动收起：这个窗口是置顶的，留着会盖住「重启安装」的系统弹窗，
+	// 用户只能看到一条满格的进度条，点什么都没反应。
+	if (payload.done) {
+		if (closeTimer) clearTimeout(closeTimer);
+		closeTimer = setTimeout(() => {
+			closeTimer = null;
+			closeUpdateProgressWindow();
+		}, 450);
+	}
 }
 
 export function closeUpdateProgressWindow(): void {
+	if (closeTimer) {
+		clearTimeout(closeTimer);
+		closeTimer = null;
+	}
 	const win = progressWindow;
 	progressWindow = null;
 	if (win && !win.isDestroyed()) win.destroy();

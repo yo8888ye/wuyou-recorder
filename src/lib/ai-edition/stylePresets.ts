@@ -110,6 +110,7 @@ const WEBCAM_MASK_SHAPES = [
 	"circle",
 	"square",
 	"rounded",
+	"portrait",
 ] as const satisfies readonly WebcamMaskShape[];
 const WEBCAM_BACKGROUND_MODES = [
 	"none",

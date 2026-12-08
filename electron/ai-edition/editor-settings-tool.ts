@@ -72,6 +72,59 @@ const WEBCAM_LAYOUT_PRESETS = LAYOUT_PRESETS;
 /** The tightest the camera framing goes: a third of the picture (the pane's `MIN_CROP_SIZE`). */
 const MIN_WEBCAM_CROP_SIZE = 1 / 3;
 
+/**
+ * 模型很爱把「1920*1080」这种分辨率当比例传进来，直接拒绝会让用户看到一次莫名的失败。
+ * 这里把常见写法先归一到预设比例；认不出的原样返回，仍由 `aspectRatioError` 拒绝。
+ */
+const RESOLUTION_TO_RATIO: Record<string, string> = {
+	"1920x1080": "16:9",
+	"1280x720": "16:9",
+	"2560x1440": "16:9",
+	"3840x2160": "16:9",
+	"1080x1920": "9:16",
+	"720x1280": "9:16",
+	"1440x2560": "9:16",
+	"2160x3840": "9:16",
+	"1080x1080": "1:1",
+	"1440x1080": "4:3",
+	"1080x1440": "4:5",
+	"1920x1200": "16:10",
+	"1200x1920": "10:16",
+};
+
+export function normalizeAspectRatioToken(raw: string): string {
+	const value = String(raw ?? "").trim();
+	if (!value) return value;
+	if (value === "auto" || value === "native") return value;
+	const squeezed = value
+		.replace(/：/g, ":")
+		.replace(/\s+/g, "")
+		.replace(/[×*]/g, "x")
+		.replace(/px/gi, "");
+	const lower = squeezed.toLowerCase();
+	if (RESOLUTION_TO_RATIO[lower]) return RESOLUTION_TO_RATIO[lower];
+	const pMatch = lower.match(/^(\d{3,4})p$/);
+	if (pMatch) {
+		const short = Number(pMatch[1]);
+		if (short === 720 || short === 1080 || short === 1440 || short === 2160) return "16:9";
+	}
+	if (/\d{3,4}x\d{3,4}/.test(lower)) {
+		const m = lower.match(/^(\d{2,5})x(\d{2,5})$/);
+		if (m) {
+			const w = Number(m[1]);
+			const h = Number(m[2]);
+			if (w > 0 && h > 0) {
+				const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+				const g = gcd(w, h);
+				return `${w / g}:${h / g}`;
+			}
+		}
+	}
+	const ratio = squeezed.match(/^(\d{1,3}):(\d{1,3})$/);
+	if (ratio) return `${Number(ratio[1])}:${Number(ratio[2])}`;
+	return value;
+}
+
 const bounded = (bound: SettingBound) =>
 	z.number().min(SETTING_BOUNDS[bound][0]).max(SETTING_BOUNDS[bound][1]);
 
@@ -103,8 +156,9 @@ export const setEditorSettingsArgs = z
 		frameTheme: z.enum(FRAME_THEMES),
 		aspectRatio: z
 			.string()
+			.transform(normalizeAspectRatioToken)
 			.describe(
-				'"auto", one of the presets, or a token from settingsContext.originalAspectRatios.',
+				'"auto", one of the presets, a W:H token, or a resolution such as 1920x1080 / 1080p (normalised to a preset).',
 			),
 		formatFollowCursor: z.boolean(),
 		shadowIntensity: bounded("shadowIntensity"),
@@ -114,7 +168,7 @@ export const setEditorSettingsArgs = z
 		borderRadius: bounded("borderRadius").describe("Corner radius in px at 1080p."),
 		padding: bounded("padding").describe("Percent."),
 		webcamLayoutPreset: z.enum(WEBCAM_LAYOUT_PRESETS),
-		webcamMaskShape: z.enum(["rectangle", "square"]),
+		webcamMaskShape: z.enum(["rectangle", "square", "portrait"]),
 		webcamRoundness: bounded("webcamRoundness"),
 		webcamMirrored: z.boolean(),
 		webcamReactiveZoom: z.boolean(),
@@ -122,6 +176,12 @@ export const setEditorSettingsArgs = z
 			"The camera's long side, in percent of the frame's short side.",
 		),
 		webcamAnchor: z.enum(WEBCAM_ANCHORS),
+		webcamPosition: z
+			.object({ cx: fraction, cy: fraction })
+			.strict()
+			.describe(
+				"自由位置：画中画摄像头的中心，0..1 的比例；设置后优先于 webcamAnchor（拖动人像就写这个）。",
+			),
 		webcamCropRegion: z
 			.object({
 				x: fraction,

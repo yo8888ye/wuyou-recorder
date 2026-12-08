@@ -133,7 +133,7 @@ export function readWebcamAnchor(anchor: unknown, legacyPosition: unknown): Webc
  * "Original": a portrait camera stays portrait). Its roundness is a setting of its own,
  * `webcamRoundness`.
  */
-export type WebcamMask = "rectangle" | "square";
+export type WebcamMask = "rectangle" | "square" | "portrait";
 
 /**
  * The camera's corner rounding, 0 square to 1 fully round, as a fraction of half the camera's
@@ -141,7 +141,15 @@ export type WebcamMask = "rectangle" | "square";
  * at 1 a square camera is a circle. Each proportion starts at its own: a square takes more
  * rounding than a wide camera before it reads as a blob.
  */
-export const DEFAULT_WEBCAM_ROUNDNESS: Record<WebcamMask, number> = { square: 0.7, rectangle: 0.4 };
+export const DEFAULT_WEBCAM_ROUNDNESS: Record<WebcamMask, number> = {
+	square: 0.7,
+	rectangle: 0.4,
+	// 竖屏人像框（9:16）默认直角：它是给竖版封面/短视频做的人物框，圆角会切脸。
+	portrait: 0,
+};
+
+/** 竖屏人像框的宽高比：9:16，作业/短视频默认。 */
+export const PORTRAIT_WEBCAM_ASPECT = 9 / 16;
 
 /** What a stored `rectangle` or `square` drew before the roundness was a setting. */
 const LEGACY_WEBCAM_ROUNDNESS = 0.3;
@@ -167,9 +175,11 @@ export function readWebcamMask(
 	const proportion: WebcamMask =
 		shape === "square" || shape === "circle"
 			? "square"
-			: shape === "rectangle" || shape === "rounded"
-				? "rectangle"
-				: DEFAULT_PROJECT_APPEARANCE.webcamMaskShape;
+			: shape === "portrait"
+				? "portrait"
+				: shape === "rectangle" || shape === "rounded"
+					? "rectangle"
+					: DEFAULT_PROJECT_APPEARANCE.webcamMaskShape;
 	const fromShape =
 		shape === "circle"
 			? 1
@@ -252,8 +262,8 @@ export const DEFAULT_PROJECT_APPEARANCE: ProjectAppearanceDefaults = {
 	borderRadius: 40,
 	padding: 50,
 	webcamLayoutPreset: "picture-in-picture",
-	webcamMaskShape: "square",
-	webcamRoundness: DEFAULT_WEBCAM_ROUNDNESS.square,
+	webcamMaskShape: "portrait",
+	webcamRoundness: DEFAULT_WEBCAM_ROUNDNESS.portrait,
 	webcamMirrored: false,
 	webcamReactiveZoom: true,
 	webcamSizePreset: 40,
