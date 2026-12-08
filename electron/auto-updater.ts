@@ -79,6 +79,21 @@ export async function checkForSelfUpdate(channel: InstallChannel): Promise<Updat
 	}
 }
 
+/** Stream electron-updater's download progress (percent/speed in bytes). Returns an unsubscribe. */
+export async function watchDownloadProgress(
+	cb: (p: { percent: number; transferred: number; total: number; bytesPerSecond: number }) => void,
+): Promise<() => void> {
+	const autoUpdater = await getUpdater();
+	const handler = (info: {
+		percent: number;
+		transferred: number;
+		total: number;
+		bytesPerSecond: number;
+	}) => cb(info);
+	autoUpdater.on("download-progress", handler);
+	return () => autoUpdater.off("download-progress", handler);
+}
+
 /** Download the pending update. Separate from the check so the user approves the transfer. */
 export async function downloadSelfUpdate(): Promise<UpdateOutcome> {
 	try {

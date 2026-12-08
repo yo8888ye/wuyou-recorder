@@ -16,6 +16,11 @@ import { ShortcutBinding } from "../src/lib/shortcuts";
 import { closeWuyouLogin, ensureWuyouAuth, registerWuyouAccountIpc } from "./wuyou/auth";
 import { syncWuyouCloudLlm } from "./wuyou/cloudLlm";
 import {
+	closeUpdateProgressWindow,
+	createUpdateProgressWindow,
+	sendUpdateProgress,
+} from "./wuyou/updateProgress";
+import {
 	type AboutFacts,
 	COPYRIGHT,
 	formatAboutDetail,
@@ -29,6 +34,7 @@ import {
 	checkForSelfUpdate,
 	downloadSelfUpdate,
 	installSelfUpdate,
+	watchDownloadProgress,
 	type UpdateOutcome,
 } from "./auto-updater";
 import {
@@ -840,7 +846,20 @@ function runUsagePing() {
 }
 
 async function downloadAndInstall(latestVersion: string) {
-	const result = await runUnblockedDownloadAndInstall({
+	// 下载期间给一个能看到进度的独立小窗：170MB 的包，只有一个「下载中」的模态框
+	// 会让人以为程序卡住了。
+	createUpdateProgressWindow(latestVersion);
+	const unwatch = await watchDownloadProgress((info) =>
+		sendUpdateProgress({
+			percent: info.percent,
+			transferred: info.transferred,
+			total: info.total,
+			bytesPerSecond: info.bytesPerSecond,
+		}),
+	).catch(() => () => {});
+	let result: Awaited<ReturnType<typeof runUnblockedDownloadAndInstall>> | undefined;
+	try {
+	result = await runUnblockedDownloadAndInstall({
 		download: downloadSelfUpdate,
 		blocked: installBlock,
 		confirmRestart: async () => {
@@ -859,6 +878,16 @@ async function downloadAndInstall(latestVersion: string) {
 		},
 		install: installWhenReady,
 	});
+	} finally {
+		unwatch();
+		if (result && result.status !== "failed") {
+			// 收尾停一下 100%：下载完直接弹「重启安装」会把进度条闪没，
+			// 用户看不到「已经下载完成」这一步。
+			sendUpdateProgress({ percent: 100, transferred: 0, total: 0, bytesPerSecond: 0, done: true });
+			await new Promise((r) => setTimeout(r, 700));
+		}
+		closeUpdateProgressWindow();
+	}
 	if (result.status === "failed") {
 		await showMessageBox({
 			type: "error",
