@@ -69,6 +69,7 @@ import {
 	addTrimArgs,
 	addTrimsArgs,
 	removeSilencesArgs,
+	removeFillerWordsArgs,
 	addZoomArgs,
 	addZoomsArgs,
 	type CursorTelemetryLoad,
@@ -194,6 +195,7 @@ const BASE_SYSTEM_PROMPT = [
 	// other than English. Say what the tool does; let the model do the matching.
 	"How the tools map to intent — pick the most specific one, and prefer the smallest edit that satisfies the request:",
 	"- Silences, pauses and dead stretches: call removeSilences FIRST and directly. It finds the pauses from the transcript, pads each end, attaches them to the covering clip and applies them as trims in one call — you do not read the transcript to compute ranges, and you do not send addTrims a list you derived yourself. Only when the user asks for a specific, non-silence cut (one known span) do you use addTrim / addTrims. The placed clip stays the canonical cut; it is not rebuilt to drop them.",
+	"- Filler words in general (口头禅, 语气词, 垫字, «嗯/呃/那个», 'delete the fillers') are removeFillerWords: it matches the lexicon locally and applies every hit in one call — do not read the transcript and hand-pick IDs for this. Only when the user names specific occurrences or words not in its lexicon do you use removeWords with the IDs getTranscriptWords returns.",
 	"- Cutting specific spoken words (fillers, a repeated or flubbed phrase, a false start, a duplicate take) is removeWords: read getTranscriptWords, choose the occurrences from their surrounding speech, then pass that assetId and ONLY those word IDs. Word IDs restart for each asset, so keep the read's assetId. Consecutive words become one cut. Do not cut every occurrence of a word just because its text matches one you were asked to remove.",
 	"- Changing where a clip starts or ends within its source is setClipRange — the clip's in/out, distinct from a trim. It also crops the clip (cropRegion).",
 	"- insertClip places footage of any video asset at a position on the timeline; duplicateClip copies a clip right after itself. addAutoZooms plans zooms on the recorded clicks, as the timeline's Automatic zooms does.",
@@ -270,6 +272,8 @@ export const TOOL_DESCRIPTIONS: Record<string, string> = {
 		CUT_TRANSITIONS_RESULT,
 	addTrim: `Add ONE trim range: a cut of a span inside a clip (this source-time span will not be played or exported) that does NOT split the clip. Times are in seconds of the asset's source time. This is the preferred (and for 'remove silences' requests, the only) way to handle silences; it preserves the user's placed clips and only adds a cut. When you have several cuts to make, use addTrims and send them together — this one is for a single cut or a later correction. A cut belongs to ONE clip: \`clipId\` is inferred when a single clip covers the range, but when several clips draw on the same asset over it the call FAILS and lists them — pass the \`clipId\` you mean (ids come from getCurrentDocument). ${ZOOM_TRANSITIONS_NOTE} ${CUT_TRANSITIONS_RESULT}`,
 	addTrims: `Add MANY trim ranges in one call: \`ranges\` is a list, each entry taking exactly the fields addTrim takes. Use this whenever you have more than one cut to make — 'remove the silences' on a half-hour recording is hundreds of cuts, and sending them one at a time costs one round trip each. Each range stands or falls ALONE: one that cannot be placed is refused by itself and listed in \`refused\` with its index and the reason, while every other range is still applied. Nothing is rolled back, so a single bad bound never costs you the rest. The result leads with requested / appliedCount / refusedCount so you can see a partial outcome without re-reading the document — report what was refused rather than claiming the whole list landed. ${ZOOM_TRANSITIONS_NOTE} Each applied entry carries the same \`cutTransitions\` warning addTrim reports.`,
+	removeFillerWords:
+		"Remove filler words (口头禅 / 语气词) in ONE call, without reading the transcript first and without choosing word IDs yourself. It scans the transcript words locally, matches them against a built-in lexicon (pure hesitation sounds: 嗯 呃 啊 哦 额 唉 诶 哎 唔 — set `aggressive: true` to also take 那个 这个 就是说 然后 就是 那么 其实), skips words already cut, and applies the cuts as trims in one go. This is THE tool when the user asks to delete 口头禅 / 语气词 / 垫字 / filler words / «嗯啊那» in general. Pass `words` to add tokens the user named explicitly. The result leads with fillerCount / removedSec and lists the matched words: report those numbers. If it finds none, say so and offer to remove the words the user names; do not claim silence was removed. addTrim is for a named span, removeWords for specific word IDs the user pointed at, removeSilences for pauses.",
 	removeSilences:
 		"Remove every silence in ONE call, without reading the transcript first and without assembling ranges yourself. The tool finds the pauses from the transcript (the gaps between speech), keeps those longer than minSilenceSec (default 0.6 s), attaches each to the clip that covers it, leaves keepPaddingSec (default 0.15 s) at both ends so no word is clipped, skips what is already cut, and applies them all as trims in one go. This is THE tool for a request to remove silences, cut pauses, trim dead time or tighten the pacing; addTrim/addTrims are for a specific span the user named, and removeWords is for cutting spoken words. It takes no arguments in the common case; assetId / clipId limit it to one recording or clip, and dryRun reports what it would cut without changing the project. The result leads with silenceCount / appliedCount / removedSec: report those numbers. If it refuses, say why in one short sentence — a recording with no transcript is the usual reason, and the user has to transcribe it first (右面板「立即转录」).",
 	setTrim: `Move or resize an existing trim range by id. Times are source-time seconds. The cut follows to whichever clip the new range lands in, when that clip is unambiguous. ${ZOOM_TRANSITIONS_NOTE} ${CUT_TRANSITIONS_RESULT}`,
@@ -664,6 +668,7 @@ export const TOOL_ARG_SCHEMAS: ReadonlyArray<readonly [string, z.ZodObject]> = [
 	["addTrim", addTrimArgs],
 	["addTrims", addTrimsArgs],
 	["removeSilences", removeSilencesArgs],
+	["removeFillerWords", removeFillerWordsArgs],
 	["setTrim", setTrimArgs],
 	["setClipRange", setClipRangeArgs],
 	["moveClip", moveClipArgs],

@@ -807,6 +807,18 @@ export const removeSilencesArgs = z.object({
 	dryRun: z.boolean().default(false),
 });
 
+export const removeFillerWordsArgs = z.object({
+	assetId: z.string().min(1).optional(),
+	/** 只处理这一个片段；不传则覆盖整个素材。 */
+	clipId: z.string().min(1).optional(),
+	/** true 时连「那个 / 这个 / 就是说 / 然后」这类接续垫字一起删；默认只删纯语气词。 */
+	aggressive: z.boolean().default(false),
+	/** 额外要点名删的字词（比如用户说「把『对不对』也删了」）。 */
+	words: z.array(z.string().min(1)).optional(),
+	/** 只报告会删哪几处，不改时间线。 */
+	dryRun: z.boolean().default(false),
+});
+
 export const removeWordsArgs = z.object({
 	assetId: z.string().min(1).optional(),
 	wordIds: z.array(z.string().min(1)).min(1),
@@ -1271,6 +1283,7 @@ export const OPENSCREEN_TOOL_NAMES = [
 	"addTrim",
 	"addTrims",
 	"removeSilences",
+	"removeFillerWords",
 	"setTrim",
 	"setClipRange",
 	"moveClip",
@@ -1357,6 +1370,7 @@ export const MUTATING_TOOL_NAMES: ReadonlySet<string> = new Set([
 	"addTrim",
 	"addTrims",
 	"removeSilences",
+	"removeFillerWords",
 	"addZooms",
 	"setTrim",
 	"setClipRange",
@@ -2001,6 +2015,141 @@ function planSilenceCuts(
 		speechSec: mergedSpeech.reduce((sum, span) => sum + (span.endSec - span.startSec), 0),
 		silenceSec,
 	};
+}
+
+/** 一处要剪掉的口头禅，已经贴到某个片段上（源时间秒）。 */
+interface PlannedFillerWord {
+	wordId: string;
+	text: string;
+	assetId: string;
+	clipId: string;
+	startSec: number;
+	endSec: number;
+}
+
+// 默认只认纯语气词：它们去掉不改语义，是口播里最没信息量的噪音。
+const HESITATION_FILLERS = new Set([
+	"嗯",
+	"呃",
+	"啊",
+	"哦",
+	"额",
+	"唉",
+	"诶",
+	"哎",
+	"唔",
+	"嗯嗯",
+	"呃呃",
+	"啊啊",
+]);
+// 只有 aggressive 才加：这些在口语里常是垫字，但也是正常连接词，默认不替用户决定。
+const HEDGE_FILLERS = new Set([
+	"那个",
+	"这个",
+	"就是说",
+	"然后",
+	"就是",
+	"那么",
+	"其实",
+	"反正",
+	"怎么说",
+	"对不对",
+	"是吧",
+	"对吧",
+]);
+
+function normalizeFillerText(text: string): string {
+	return text.replace(/[\s\p{P}\p{S}]/gu, "").toLowerCase();
+}
+
+/**
+ * 「哪些字是口头禅、能剪哪几处」——和静音一样在本地算，不问模型。
+ *
+ * 逐字稿的每个 word 带自己的 id 和时间，所以能直接把语气词翻译成 removeWords
+ * 要的 wordIds，按「连续的一串算一次剪」落成剪辑。已经剪过的、跨片段的对不上，
+ * 就跳过并计数，不让整件事因为一个边角失败。
+ */
+function planFillerWords(
+	document: AxcutDocument,
+	options: { assetId?: string; clipId?: string; aggressive: boolean; words?: string[] },
+):
+	| { assetId: string; hits: PlannedFillerWord[]; skipped: number; lexiconSize: number }
+	| { error: string } {
+	const assetId =
+		options.assetId ?? document.project.primaryAssetId ?? document.assets[0]?.id ?? undefined;
+	if (!assetId) return { error: "项目里没有素材，没有可删的口头禅。" };
+	const asset = document.assets.find((candidate) => candidate.id === assetId);
+	if (!asset) return { error: `未知素材：${assetId}` };
+	const transcript =
+		document.transcripts.find((candidate) => candidate.assetId === assetId) ??
+		(document.transcript?.assetId === assetId ? document.transcript : null);
+	if (!transcript) {
+		return {
+			error:
+				"这段素材还没有字幕，不知道哪里是口头禅。先在右侧转录面板点「立即转录」，转录完成后再让我删。",
+		};
+	}
+	const lexicon = new Set<string>(HESITATION_FILLERS);
+	if (options.aggressive) for (const token of HEDGE_FILLERS) lexicon.add(token);
+	for (const token of options.words ?? []) {
+		const normalized = normalizeFillerText(token);
+		if (normalized) lexicon.add(normalized);
+	}
+	if (transcript.words.length === 0) {
+		return {
+			error: "这份字幕没有逐字时间轴，分不出每个字的位置。请重新转录（勾选逐字时间）后再试。",
+		};
+	}
+
+	const clips = document.timeline.clips.filter(
+		(clip) => clip.assetId === assetId && (!options.clipId || clip.id === options.clipId),
+	);
+	if (clips.length === 0) {
+		return { error: "时间线上还没有这段素材的片段，先把它放到时间线再删。" };
+	}
+
+	const existingTrims = document.timeline.trimRanges.filter((trim) => trim.assetId === assetId);
+	const hits: PlannedFillerWord[] = [];
+	let skipped = 0;
+	for (const word of transcript.words) {
+		if (word.source === "synth") continue;
+		if (!lexicon.has(normalizeFillerText(word.text))) continue;
+		if (!Number.isFinite(word.startSec) || !Number.isFinite(word.endSec)) continue;
+		if (word.endSec <= word.startSec) continue;
+		const covering = clips.filter((clip) => {
+			const clipEnd = clip.sourceEndSec ?? asset.durationSec;
+			return (
+				clipEnd !== undefined &&
+				word.startSec >= clip.sourceStartSec &&
+				word.endSec <= clipEnd
+			);
+		});
+		if (covering.length !== 1) {
+			skipped += 1;
+			continue;
+		}
+		const clip = covering[0];
+		if (
+			existingTrims.some(
+				(trim) =>
+					trimAppliesToClip(trim, clip) &&
+					word.startSec < trim.endSec &&
+					word.endSec > trim.startSec,
+			)
+		) {
+			skipped += 1;
+			continue;
+		}
+		hits.push({
+			wordId: word.id,
+			text: word.text,
+			assetId,
+			clipId: clip.id,
+			startSec: word.startSec,
+			endSec: word.endSec,
+		});
+	}
+	return { assetId, hits, skipped, lexiconSize: lexicon.size };
 }
 
 /**
@@ -3003,6 +3152,75 @@ export function executeAgentTool(
 					results: batch.resultJson,
 				}),
 				summary: `剪掉 ${applied} 段静音，共 ${removedSec} 秒`,
+			};
+		}
+
+		// 2.6.5：「删口头禅」同样不让模型挑词。词表在本地匹配，一次落到时间线。
+		case "removeFillerWords": {
+			const parsed = removeFillerWordsArgs.safeParse(args ?? {});
+			if (!parsed.success) return failure(parsed.error.message);
+			const plan = planFillerWords(document, parsed.data);
+			if ("error" in plan) return failure(plan.error);
+			const removedSec =
+				Math.round(
+					plan.hits.reduce((sum, hit) => sum + (hit.endSec - hit.startSec), 0) * 1000,
+				) / 1000;
+			const payload = {
+				assetId: plan.assetId,
+				fillerCount: plan.hits.length,
+				removedSec,
+				aggressive: parsed.data.aggressive,
+				skippedAlreadyCut: plan.skipped,
+				words: plan.hits.map((hit) => ({
+					wordId: hit.wordId,
+					text: hit.text,
+					startSec: Math.round(hit.startSec * 1000) / 1000,
+					endSec: Math.round(hit.endSec * 1000) / 1000,
+				})),
+			};
+			if (plan.hits.length === 0) {
+				return {
+					ok: true,
+					document,
+					resultJson: JSON.stringify({
+						...payload,
+						appliedCount: 0,
+						note: `字幕里没有匹配到可删的口头禅（当前${
+							parsed.data.aggressive ? "含接续词" : "纯语气词"
+						}词表）。可以把想删的垫字再说一遍，我按你点的词删。`,
+					}),
+					summary: "字幕里没有可删的口头禅",
+				};
+			}
+			if (parsed.data.dryRun) {
+				return {
+					ok: true,
+					resultJson: JSON.stringify({ ...payload, dryRun: true }),
+					summary: `将剪掉 ${plan.hits.length} 处口头禅，共 ${removedSec} 秒`,
+				};
+			}
+			const execution = executeAgentTool(
+				document,
+				"removeWords",
+				JSON.stringify({
+					assetId: plan.assetId,
+					wordIds: plan.hits.map((hit) => hit.wordId),
+				}),
+				options,
+			);
+			if (!execution.ok || !execution.document) {
+				return failure(
+					`按词表选中了 ${plan.hits.length} 处口头禅，但落地失败：${execution.resultJson}`,
+				);
+			}
+			return {
+				...execution,
+				resultJson: JSON.stringify({
+					...payload,
+					appliedCount: plan.hits.length,
+					results: execution.resultJson,
+				}),
+				summary: `剪掉 ${plan.hits.length} 处口头禅，共 ${removedSec} 秒`,
 			};
 		}
 

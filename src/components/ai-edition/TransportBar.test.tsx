@@ -152,3 +152,34 @@ describe("TransportBar play button", () => {
 		expect(tooltip?.querySelector("kbd")).not.toHaveTextContent("Space");
 	});
 });
+
+describe("TransportBar shows what the cuts actually did", () => {
+	afterEach(() => {
+		cleanup();
+	});
+
+	// 剪掉的区间在标尺上占着位置，所以「总时长」剪完也不变；用户据此判断“没剪”。
+	// 这一行把段数和成片长度摆出来，判断依据不再靠猜。
+	it("reports the cut count and the effective length", () => {
+		useProjectStore.setState({
+			currentTimeSec: 0,
+			document: {
+				timeline: {
+					clips,
+					trimRanges: [
+						{ id: "trim_1", assetId: "asset_1", clipId: "clip_a", startSec: 5, endSec: 10 },
+						{ id: "trim_2", assetId: "asset_1", clipId: "clip_a", startSec: 20, endSec: 25 },
+					],
+				},
+			} as unknown as never,
+		});
+		render(
+			providers(
+				<TransportBar playing={false} overrideTimeSec={null} clips={clips} onTogglePlay={noop} />,
+			),
+		);
+		const cuts = screen.getByTestId("transport-cuts");
+		expect(cuts).toHaveTextContent("已剪 2 段");
+		expect(cuts).toHaveTextContent("有效 0:20.0");
+	});
+});

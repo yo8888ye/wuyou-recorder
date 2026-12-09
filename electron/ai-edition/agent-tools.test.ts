@@ -212,6 +212,7 @@ describe("the mutating-tool table", () => {
 				"removeClip",
 				"removeModifier",
 				"removeSilences",
+				"removeFillerWords",
 				"removeTrim",
 				"removeWords",
 				"replaceTimeline",

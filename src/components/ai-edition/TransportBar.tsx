@@ -1,10 +1,11 @@
 import { Pause, Play } from "lucide-react";
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useScopedT } from "@/contexts/I18nContext";
 import { useShortcuts } from "@/contexts/ShortcutsContext";
 import type { AxcutClip } from "@/lib/ai-edition/schema";
 import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
+import { resolvePlaybackSegments } from "@/lib/ai-edition/document/timeline";
 import { formatSec } from "@/lib/ai-edition/timeline/format";
 import { formatBinding } from "@/lib/shortcuts";
 import styles from "./NewEditorShell.module.css";
@@ -38,6 +39,19 @@ export const TransportBar = memo(function TransportBar({
 		(acc, c) => acc + (c.timelineEndSec - c.timelineStartSec),
 		0,
 	);
+	// ponytail: 标尺长度是原始几何——剪掉的区间以红色药丸留在原地，所以「总时长」在剪完之后
+	// 看起来一点没变，用户会以为没剪。真正会变的是播放/导出的成片长度，这里把它顺手算出来
+	// 显示在旁边：剪了几段、成片还剩多久，一眼可核对。
+	const trimRanges = useProjectStore((s) => s.document?.timeline.trimRanges);
+	const cutCount = trimRanges?.length ?? 0;
+	const effectiveSec = useMemo(
+		() =>
+			resolvePlaybackSegments(clips, trimRanges ?? []).reduce(
+				(acc, segment) => acc + (segment.timelineEndSec - segment.timelineStartSec),
+				0,
+			),
+		[clips, trimRanges],
+	);
 
 	// The icon swaps, so the name swaps with it: an action button, not a toggle (no aria-pressed).
 	const playLabel = playing ? te("transport.pause") : te("transport.play");
@@ -64,6 +78,11 @@ export const TransportBar = memo(function TransportBar({
 				<span className={styles.sep}>/</span>
 				<span className={styles.total}>{formatSec(virtualDurationSec)}</span>
 			</span>
+			{cutCount > 0 ? (
+				<span className={styles.cuts} data-testid="transport-cuts">
+					已剪 {cutCount} 段 · 有效 {formatSec(effectiveSec)}
+				</span>
+			) : null}
 		</div>
 	);
 });

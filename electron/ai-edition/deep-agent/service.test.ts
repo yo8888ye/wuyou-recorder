@@ -77,6 +77,8 @@ const ARGS: Record<string, unknown> = {
 	addTrims: { ranges: [{ startSec: 1, endSec: 2 }] },
 	// 无参数：区间由工具自己从字幕算（2.6.4）。
 	removeSilences: {},
+	// 无参数：口头禅由工具按本地词表匹配（2.6.5）。
+	removeFillerWords: {},
 	setTrim: { trimRangeId: "trim_1", startSec: 1, endSec: 2 },
 	setClipRange: { clipId: "clip_1", sourceStartSec: 0, sourceEndSec: 10 },
 	moveClip: { clipId: "clip_1", beforeClipId: null },

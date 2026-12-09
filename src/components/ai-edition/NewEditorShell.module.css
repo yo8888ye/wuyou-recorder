@@ -806,6 +806,17 @@
 }
 .transport .time .sep { color: var(--meta); margin-inline: 4px; }
 .transport .time .total { color: var(--muted); }
+/* 剪完之后标尺总长不变（剪掉的区间留在原位），成片多长在这里说清楚。 */
+.transport .cuts {
+	font: 500 12px/1 var(--font-body);
+	font-variant-numeric: tabular-nums;
+	color: var(--muted);
+	padding-inline: var(--sp-2);
+	border-inline-start: 1px solid var(--border);
+	margin-inline-start: var(--sp-1);
+	white-space: nowrap;
+	flex-shrink: 0;
+}
 .transport .spacer { flex: 1; }
 
 /* ─── right panel-stack (one pane visible at a time) ──────────── */

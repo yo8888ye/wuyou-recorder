@@ -67,15 +67,30 @@ export function createExecutionTracker(emit: (step: ChatExecutionStep) => void) 
 		},
 		finish(stopped: boolean) {
 			for (const step of steps) {
-				if (step.kind === "tool" && step.status === "running")
-					update({
-						...step,
-						status: stopped ? "stopped" : "failed",
-						durationMs: Math.max(0, Date.now() - step.startedAt),
-						...(stopped
-							? {}
-							: { summary: "这一轮结束了，但没有拿到这个工具的执行结果" }),
-					});
+				if (step.kind !== "tool" || step.status !== "running") continue;
+				// ponytail: 2.6.4 这里只把 running 改判成 failed，却不留任何痕迹——用户看到
+				// 「读取字幕 失败 · 0.0s」，日志里却一条都没有，只能回到猜。收尾判定同样是一条
+				// 失败，必须和真正抛错的路径走同一个日志入口，否则「日志为空」会被误读成
+				// 「工具没被调用过」。措辞也说清是哪一种失败：不是剪失败，是这一轮没跑完。
+				if (!stopped) {
+					logToolFailure(
+						step.name,
+						step.arguments,
+						"round-ended-before-result",
+						"步骤在回合结束时仍处于 running",
+					);
+				}
+				update({
+					...step,
+					status: stopped ? "stopped" : "failed",
+					durationMs: Math.max(0, Date.now() - step.startedAt),
+					...(stopped
+						? {}
+						: {
+								summary:
+									"这一步没有拿到执行结果：这一轮在工具跑完之前就结束了，时间线没有被改动",
+							}),
+				});
 			}
 			return steps;
 		},
