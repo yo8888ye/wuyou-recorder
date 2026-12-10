@@ -1,0 +1,62 @@
+// Module-level state shared between the phone-link panel (which owns the
+// WebRTC session) and the recorder (which consumes the resulting stream). It
+// lives outside React because `useScreenRecorder` opens the webcam inside an
+// effect and cannot be handed a stream through props.
+
+import type { PhoneLinkSettings } from "@/lib/phoneLink";
+import { DEFAULT_PHONE_LINK_SETTINGS } from "@/lib/phoneLink";
+
+const SETTINGS_KEY = "wuyou.phoneLink.settings";
+
+export function readPhoneLinkSettings(): PhoneLinkSettings {
+	try {
+		const raw = localStorage.getItem(SETTINGS_KEY);
+		if (!raw) return DEFAULT_PHONE_LINK_SETTINGS;
+		const parsed = JSON.parse(raw) as Partial<PhoneLinkSettings>;
+		return {
+			cameraMode: parsed.cameraMode === "dual" ? "dual" : "phone-only",
+			micMode: parsed.micMode === "mix" ? "mix" : "phone-only",
+			lastCode: typeof parsed.lastCode === "string" ? parsed.lastCode : undefined,
+		};
+	} catch {
+		return DEFAULT_PHONE_LINK_SETTINGS;
+	}
+}
+
+export function savePhoneLinkSettings(settings: PhoneLinkSettings) {
+	try {
+		localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+	} catch {
+		// Private mode / quota — the panel still works for this session.
+	}
+}
+
+// Module singleton: the live phone stream, so the recorder can read it from
+// outside React state. Subscribers get it on change and on subscribe.
+type StreamListener = (stream: MediaStream | null) => void;
+let phoneStream: MediaStream | null = null;
+let phoneAudioTrack: MediaStreamTrack | null = null;
+const listeners = new Set<StreamListener>();
+
+export function getPhoneCameraStream(): MediaStream | null {
+	if (!phoneStream) return null;
+	const live = phoneStream.getVideoTracks().some((track) => track.readyState === "live");
+	return live ? phoneStream : null;
+}
+
+export function getPhoneMicTrack(): MediaStreamTrack | null {
+	return phoneAudioTrack && phoneAudioTrack.readyState === "live" ? phoneAudioTrack : null;
+}
+
+export function subscribePhoneStream(listener: StreamListener): () => void {
+	listeners.add(listener);
+	listener(getPhoneCameraStream());
+	return () => listeners.delete(listener);
+}
+
+export function publishPhoneStream(stream: MediaStream | null) {
+	phoneStream = stream;
+	phoneAudioTrack = stream?.getAudioTracks()[0] ?? null;
+	for (const listener of listeners) listener(getPhoneCameraStream());
+}
+

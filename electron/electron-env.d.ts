@@ -65,6 +65,14 @@ interface Window {
 		prepareCameraPreviewCapture?: () => Promise<number | undefined>;
 		restoreCameraPreviewCapture?: (token: number) => Promise<void>;
 		onCameraPreviewAvailability?: (callback: (available: boolean) => void) => () => void;
+		/** 手机当摄像头：开/关局域网配对服务，返回手机要打开的地址与 4 位配对码。 */
+		phoneLinkStart?: () => Promise<import("../src/lib/phoneLink").PhoneLinkInfo | null>;
+		phoneLinkStop?: () => Promise<boolean>;
+		phoneLinkInfo?: () => Promise<import("../src/lib/phoneLink").PhoneLinkInfo | null>;
+		phoneLinkNewCode?: () => Promise<string | null>;
+		onPhoneLinkEvent?: (
+			callback: (event: import("../src/lib/phoneLink").PhoneLinkEvent) => void,
+		) => () => void;
 		configureCameraPreview?: (enabled: boolean, visible: boolean) => Promise<void>;
 		sendCameraPreviewFrame?: (jpeg: string, aspectRatio: number) => Promise<void>;
 		resizeCameraPreview?: (width: number) => Promise<void>;

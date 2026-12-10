@@ -22,6 +22,7 @@ import {
 	type NativeBridgeRequest,
 } from "../src/native/contracts";
 import type { UpdateBadge } from "./background-update";
+import type { PhoneLinkEvent } from "../src/lib/phoneLink";
 import type { RecordingPrefs } from "./ipc/handlers";
 import type {
 	SttStatusEvent,
@@ -180,6 +181,15 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 	getLastPickedSource: (): Promise<string | null> => {
 		return ipcRenderer.invoke("get-last-picked-source");
+	},
+	phoneLinkStart: () => ipcRenderer.invoke("phone-link:start"),
+	phoneLinkStop: () => ipcRenderer.invoke("phone-link:stop"),
+	phoneLinkInfo: () => ipcRenderer.invoke("phone-link:info"),
+	phoneLinkNewCode: () => ipcRenderer.invoke("phone-link:new-code"),
+	onPhoneLinkEvent: (callback: (event: import("../src/lib/phoneLink").PhoneLinkEvent) => void) => {
+		const listener = (_event: Electron.IpcRendererEvent, event: PhoneLinkEvent) => callback(event);
+		ipcRenderer.on("phone-link:event", listener);
+		return () => ipcRenderer.removeListener("phone-link:event", listener);
 	},
 	prepareCameraPreviewCapture: () =>
 		ipcRenderer.invoke("camera-preview:prepare-capture") as Promise<number | undefined>,

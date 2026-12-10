@@ -6,6 +6,7 @@ import { useCameraPreviewStream } from "../../hooks/useCameraPreviewStream";
 import type { MicrophoneDevice } from "../../hooks/useMicrophoneDevices";
 import { WEBCAM_QUALITY_IDS, type WebcamQualityId } from "../../hooks/webcamCaptureTarget";
 import { Tooltip } from "../ui/tooltip";
+import { PhoneLinkCard } from "./PhoneLinkCard";
 import styles from "./LaunchWindow.module.css";
 
 const LEVEL_SEGMENTS = 12;
@@ -242,6 +243,9 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 			    version am I running?" is an app whose bug reports arrive without one. The
 			    update button is absent — not disabled — where a package manager owns the
 			    update; see electron/install-channel.ts. */}
+			{/* 手机当摄像头：不依赖任何 props，只跟 phone-link IPC 打交道。 */}
+			<PhoneLinkCard />
+
 			{versionLabel ? (
 				<>
 					<div className={styles.hudMenuSectionLabel}>{labels.about}</div>

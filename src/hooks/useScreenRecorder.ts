@@ -5,6 +5,7 @@ import { useScopedT } from "@/contexts/I18nContext";
 import { mixAudioTracks, nativeMicrophoneGain } from "@/lib/audioMix";
 import { canTurnCameraOn } from "@/lib/cameraAvailability";
 import { shouldRecordMicrophone } from "@/lib/microphoneAvailability";
+import { getPhoneCameraStream, readPhoneLinkSettings } from "@/lib/phoneLinkStream";
 import {
 	type NativeLinuxRecordingRequest,
 	portalOwnsSourceSelection,
@@ -581,12 +582,20 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 		const thisAcquireId = ++webcamAcquireId.current;
 		webcamReady.current = false;
 
+		let fromPhone = false;
 		const acquire = async () => {
 			try {
-				const stream = await navigator.mediaDevices.getUserMedia({
-					audio: false,
-					video: webcamVideoConstraints(webcamDeviceId, webcamQuality),
-				});
+				// 「手机当摄像头」：单机位模式下，手机回传的 MediaStream 直接顶替
+				// getUserMedia 的画面，后续录制/合成路径不用再区分来源。
+				const phoneStream =
+					readPhoneLinkSettings().cameraMode === "phone-only" ? getPhoneCameraStream() : null;
+				const stream =
+					phoneStream ??
+					(await navigator.mediaDevices.getUserMedia({
+						audio: false,
+						video: webcamVideoConstraints(webcamDeviceId, webcamQuality),
+					}));
+				fromPhone = phoneStream != null;
 
 				if (cancelled || thisAcquireId !== webcamAcquireId.current) {
 					stream.getTracks().forEach((track) => {
@@ -645,7 +654,9 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			if (acquiredStream) {
 				acquiredStream.getTracks().forEach((track) => {
 					track.onended = null;
-					track.stop();
+					// The phone's tracks belong to the open WebRTC session: stopping them
+					// here would kill the panel's own preview too. Detaching is enough.
+					if (!fromPhone) track.stop();
 				});
 				webcamStream.current = null;
 				setWebcamPreviewStream(null);

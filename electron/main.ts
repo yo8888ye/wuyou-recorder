@@ -70,6 +70,7 @@ import {
 	getSelectedDesktopSource,
 	registerIpcHandlers,
 } from "./ipc/handlers";
+import { registerPhoneLinkIpc } from "./phone-link";
 import { isOnlyLingeringOverlay } from "./lingeringOverlay";
 import { installMainProcessErrorGuards } from "./main-process-errors";
 import { serveAppChannel } from "./mcp/app-channel";
@@ -1711,6 +1712,8 @@ appReady?.then(async () => {
 
 	// Native STT (whisper.cpp + forced alignment) — single instance per app.
 	registerSttIpc(ipcMain);
+	// 手机当摄像头：局域网 HTTPS + WebRTC 信令，按需启动（见 electron/phone-link）。
+	registerPhoneLinkIpc(ipcMain);
 
 	await loadAndRegisterGlobalShortcut(showMainWindow);
 
