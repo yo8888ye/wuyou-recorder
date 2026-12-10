@@ -453,6 +453,10 @@
   "nsis": {
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
+    // 默认安装到 C:\Program Files\WuyouBeike\Recorder：录课是备课通的一件工具，
+    // 根目录 WuyouBeike 留给将来的备课通桌面版，两者互为同级子目录。升级安装沿用
+    // 原目录（见 build/installer.nsh 里的判断），不改 productName/appId。
+    "include": "build/installer.nsh",
     // 安装向导的四处图形全部换成无忧备课品牌：标题栏图标、欢迎/完成页左侧 164×314 竖图、
     // 页头 150×57 横图、卸载程序图标。不指定时 electron-builder 会退回通用占位图（蓝底笔记本+箭头），
     // 图标则沿用 win.icon。
