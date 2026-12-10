@@ -722,6 +722,9 @@ function runSaveDiagnostics(parent: BrowserWindow | null = dialogParent()) {
  *  install directory and NSIS cannot overwrite a running .exe. */
 let isRecording = false;
 let recordingStartPending = false;
+/** 刚结束的这一段录制的时间戳：HUD 的 X 在这之后一段时间里是「回工作台」而不是退出。 */
+const TAKE_ENDED_EDITOR_GRACE_MS = 3 * 60 * 1000;
+let lastTakeEndedAt = 0;
 let backgroundUpdateTimer: ReturnType<typeof setInterval> | null = null;
 /** The update button, shown by the HUD, the editor and the tray; null hides it. Only a background
  *  check and the downloads it leads to set it: the manual check keeps its own dialogs. */
@@ -1188,6 +1191,24 @@ let editorHasUnsavedChanges = false;
 let isForceClosing = false;
 let isCloseConfirmInFlight = false;
 
+/**
+ * 录制条（HUD）与编辑器之间是「关了再开」的交接：先关旧的、再开新的，中间必然有一瞬间
+ * 一个窗口都没有，而 `window-all-closed` 会把那一刻当成「用户关了最后一个窗口」直接
+ * app.quit()。录完一按结束整个程序就没了、只能重新点桌面快捷方式，就是这么来的。
+ *
+ * 两道防线：交接期间先建新窗口、后关旧窗口（零窗口那一帧根本不会出现）；
+ * 万一建窗口抛错或仍有一帧空窗，`window-all-closed` 看到交接未落定就先挂起 400ms 再判，
+ * 只有真的一个窗口都没回来才退出。
+ */
+const WINDOW_HANDOFF_GRACE_MS = 4000;
+let windowHandoffUntil = 0;
+function beginWindowHandoff() {
+	windowHandoffUntil = Date.now() + WINDOW_HANDOFF_GRACE_MS;
+}
+function windowHandoffPending() {
+	return Date.now() < windowHandoffUntil;
+}
+
 ipcMain.on("set-has-unsaved-changes", (_, hasChanges: boolean) => {
 	editorHasUnsavedChanges = hasChanges;
 });
@@ -1213,14 +1234,28 @@ function forceCloseEditorWindow(windowToClose: BrowserWindow | null) {
 	});
 }
 
-function createEditorWindowWrapper() {
-	if (mainWindow) {
-		isForceClosing = true;
-		mainWindow.close();
+/** 关掉上一扇窗。调用点已经先建好了新的那扇，所以这里不会再出现零窗口。 */
+function closePreviousWindow(previous: BrowserWindow | null) {
+	if (!previous || previous.isDestroyed()) return;
+	isForceClosing = true;
+	try {
+		previous.close();
+	} finally {
 		isForceClosing = false;
-		mainWindow = null;
 	}
-	mainWindow = createEditorWindow();
+}
+
+function createEditorWindowWrapper() {
+	const previous = mainWindow;
+	beginWindowHandoff();
+	let created: BrowserWindow | null = null;
+	try {
+		created = createEditorWindow();
+	} catch (error) {
+		console.error("[wuyou] 打开编辑器窗口失败，退回录制条而不是让程序退出", error);
+	}
+	// 绝不能「一个窗口都没有」：那会让 window-all-closed 把程序关掉，用户看到的就是界面凭空消失。
+	mainWindow = created && !created.isDestroyed() ? created : createHudOverlayWindow();
 	editorHasUnsavedChanges = false;
 
 	mainWindow.on("close", (event) => {
@@ -1254,6 +1289,8 @@ function createEditorWindowWrapper() {
 			// "cancel": flag reset, window stays open
 		});
 	});
+
+	closePreviousWindow(previous);
 }
 
 function createSourceSelectorWindowWrapper() {
@@ -1300,6 +1337,18 @@ if (!cliCommand) {
 		// 登录/退出时的窗口切换是「关了再开」：中间会短暂没有任何窗口，
 		// 这时不能当成用户退出，否则登录成功瞬间整个进程就没了（表现为窗口一闪消失）。
 		if (authTransition) return;
+		// 编辑器与录制条正在交接：这一刻的空窗是过程，不是用户关掉了最后一个窗口。
+		if (windowHandoffPending()) {
+			console.info("[app] zero windows during a HUD/editor handoff; re-checking in 400ms");
+			setTimeout(() => {
+				if (authTransition || windowHandoffPending()) return;
+				if (BrowserWindow.getAllWindows().length === 0) {
+					console.info("[app] the last window closed; quitting");
+					app.quit();
+				}
+			}, 400);
+			return;
+		}
 		// Only when it is what starts the quit: a quit already under way closes every window too.
 		if (!sttShutdownPromise) {
 			console.info("[app] the last window closed; quitting");
@@ -1472,6 +1521,13 @@ appReady?.then(async () => {
 	registerPermissionsIpc();
 
 	ipcMain.on("hud-overlay-close", () => {
+		// 录制条上的 X 曾经=退出整个程序。用户录完一按结束，界面就整片消失、要重新点桌面
+		// 快捷方式才回来。刚录完这一小段时间里，X 只当「回工作台」；真要退出走托盘/菜单。
+		if (lastTakeEndedAt && Date.now() - lastTakeEndedAt < TAKE_ENDED_EDITOR_GRACE_MS) {
+			lastTakeEndedAt = 0;
+			createEditorWindowWrapper();
+			return;
+		}
 		app.quit();
 	});
 	ipcMain.handle("set-locale", (_, locale: string) => {
@@ -1615,13 +1671,13 @@ appReady?.then(async () => {
 
 	function switchToHudWrapper() {
 		if (isWindowsUpdatePending()) return;
-		if (mainWindow) {
-			isForceClosing = true;
-			mainWindow.close();
-			isForceClosing = false;
-			mainWindow = null;
-		}
-		showMainWindow();
+		const previous = mainWindow;
+		beginWindowHandoff();
+		// 先建录制条，再关编辑器：反过来会有一帧零窗口，window-all-closed 就当成退出了。
+		mainWindow = null;
+		createWindow();
+		if (!mainWindow) mainWindow = createHudOverlayWindow();
+		closePreviousWindow(previous);
 	}
 
 	const { mcpController, mcpAppChannel } = registerIpcHandlers(
@@ -1636,7 +1692,9 @@ appReady?.then(async () => {
 		(recording: boolean, sourceName: string, preparing = false) => {
 			selectedSourceName = sourceName;
 			recordingStartPending = recording && preparing;
+			const wasRecording = isRecording;
 			isRecording = recording && !preparing;
+			if (wasRecording && !recording) lastTakeEndedAt = Date.now();
 			setDisplaySleepBlocked(recording);
 			if (!tray) createTray();
 			updateTrayMenu(isRecording);

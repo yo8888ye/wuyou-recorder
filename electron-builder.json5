@@ -466,8 +466,8 @@
     "installerHeader": "build/installerHeader.bmp",
     "installerSidebar": "build/installerSidebar.bmp",
     "uninstallerSidebar": "build/installerSidebar.bmp",
-    "shortcutName": "无忧备课",
-    "uninstallDisplayName": "无忧备课"
+    "shortcutName": "无忧备课 · 录课",
+    "uninstallDisplayName": "无忧备课 · 录课"
   },
   // Microsoft Store packaging identity, from Partner Center's "Product identity" page
   // (Applications et jeux > OpenScreen > Product identity).

@@ -17,3 +17,11 @@
     ${EndIf}
   ${EndIf}
 !macroend
+
+; 快捷方式从「无忧备课」改名为「无忧备课 · 录课」（录课只是备课通的一件工具，名字要带功能名）。
+; 升级安装时旧名的 .lnk 不会被 NSIS 自动清掉，会与新名并存成两个图标，这里顺手删掉旧的。
+!macro customInstall
+  Delete "$DESKTOP\无忧备课.lnk"
+  Delete "$SMPROGRAMS\无忧备课.lnk"
+  Delete "$SMPROGRAMS\无忧备课\无忧备课.lnk"
+!macroend
