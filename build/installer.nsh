@@ -7,21 +7,24 @@
 ; appId 决定卸载注册表 GUID，两者一动，已在用的客户端就会装出第二份、更新链也断。
 
 !macro customInit
-  ; 升级安装沿用原目录：老版本装在 C:\Program Files\WuyouBeike 根下，
-  ; 若这里无条件改成子目录，升级会把程序“搬”到新路径，旧目录的 180MB 残留无人清理。
-  ${IfNot} ${FileExists} "$INSTDIR\WuyouBeike.exe"
-    ${If} ${RunningX64}
-      StrCpy $INSTDIR "$PROGRAMFILES64\WuyouBeike\Recorder"
-    ${Else}
-      StrCpy $INSTDIR "$PROGRAMFILES\WuyouBeike\Recorder"
-    ${EndIf}
+  ; 默认目录无条件指向新路径。2.6.7 时这里带了一个「$INSTDIR\WuyouBeike.exe 存在就沿用
+  ; 旧目录」的判断，结果老机器升级永远回到 C:\Program Files\WuyouBeike，用户看不到新路径。
+  ; 现在直接覆盖注册表还原出来的旧路径：安装节的 uninstallOldVersion 会先跑旧卸载程序
+  ; 把旧目录清干净，再装进新目录，等于升级时顺手搬家；工程数据在 %APPDATA%\WuyouBeike，
+  ; 卸载程序不碰它，录像和工程都还在。
+  ${If} ${RunningX64}
+    StrCpy $INSTDIR "$PROGRAMFILES64\WuyouBeike\Recorder"
+  ${Else}
+    StrCpy $INSTDIR "$PROGRAMFILES\WuyouBeike\Recorder"
   ${EndIf}
 !macroend
 
 ; 快捷方式从「无忧备课」改名为「无忧备课 · 录课」（录课只是备课通的一件工具，名字要带功能名）。
-; 升级安装时旧名的 .lnk 不会被 NSIS 自动清掉，会与新名并存成两个图标，这里顺手删掉旧的。
+; 旧卸载程序会按自己的清单删旧 .lnk，但万一它没跑到（换了安装模式、旧目录已手删），
+; 这里再兜一次，避免桌面同时躺着「无忧备课」和「无忧备课 · 录课」两个图标。
 !macro customInstall
   Delete "$DESKTOP\无忧备课.lnk"
   Delete "$SMPROGRAMS\无忧备课.lnk"
   Delete "$SMPROGRAMS\无忧备课\无忧备课.lnk"
+  RMDir "$SMPROGRAMS\无忧备课"
 !macroend
