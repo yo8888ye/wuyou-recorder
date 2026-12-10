@@ -5,7 +5,11 @@ import { useScopedT } from "@/contexts/I18nContext";
 import { mixAudioTracks, nativeMicrophoneGain } from "@/lib/audioMix";
 import { canTurnCameraOn } from "@/lib/cameraAvailability";
 import { shouldRecordMicrophone } from "@/lib/microphoneAvailability";
-import { getPhoneCameraStream, readPhoneLinkSettings } from "@/lib/phoneLinkStream";
+import {
+	getPhoneCameraStream,
+	readPhoneLinkSettings,
+	resolvePhoneMicTrack,
+} from "@/lib/phoneLinkStream";
 import {
 	type NativeLinuxRecordingRequest,
 	portalOwnsSourceSelection,
@@ -2191,7 +2195,13 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			stream.current.addTrack(videoTrack);
 
 			const systemAudioTrack = screenMediaStream.getAudioTracks()[0];
-			const micAudioTrack = microphoneStream.current?.getAudioTracks()[0];
+			// 「手机当麦克风」：手机那一路也是真实轨道，用它换掉/叠上电脑麦克风，
+			// 后面的混音与录制不再区分来源。
+			const { track: micAudioTrack, context: phoneMicCtx } = resolvePhoneMicTrack(
+				microphoneStream.current?.getAudioTracks()[0],
+				readPhoneLinkSettings().micMode,
+			);
+			if (phoneMicCtx) mixingContext.current = phoneMicCtx;
 
 			const { context: mixingCtx, track: mixedTrack } = mixAudioTracks({
 				systemAudioTrack,

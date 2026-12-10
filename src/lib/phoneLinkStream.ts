@@ -60,3 +60,25 @@ export function publishPhoneStream(stream: MediaStream | null) {
 	for (const listener of listeners) listener(getPhoneCameraStream());
 }
 
+
+/**
+ * 手机麦克风接进录制：`phone-only` 直接换掉电脑麦克风的轨道，`mix` 把两路叠成
+ * 一路再交给录制器。返回的 context 由调用方持有并负责 close，和 mixAudioTracks
+ * 的做法一致（两路麦克风都关掉，混出来的那一轨才是声源）。
+ */
+export function resolvePhoneMicTrack(
+	computerTrack: MediaStreamTrack | null | undefined,
+	mode: PhoneLinkSettings["micMode"],
+): { track: MediaStreamTrack | null | undefined; context: AudioContext | null } {
+	const phoneTrack = getPhoneMicTrack();
+	if (!phoneTrack) return { track: computerTrack, context: null };
+	if (mode === "phone-only" || !computerTrack) return { track: phoneTrack, context: null };
+
+	const context = new AudioContext();
+	const destination = context.createMediaStreamDestination();
+	for (const source of [computerTrack, phoneTrack]) {
+		const node = context.createMediaStreamSource(new MediaStream([source]));
+		node.connect(destination);
+	}
+	return { track: destination.stream.getAudioTracks()[0], context };
+}

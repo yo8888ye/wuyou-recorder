@@ -1,4 +1,4 @@
-import { Copy, Phone, RefreshCw, Square } from "lucide-react";
+import { Copy, Mic, MicOff, Phone, RefreshCw, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { usePhoneLink } from "../../hooks/usePhoneLink";
@@ -65,7 +65,10 @@ export function PhoneLinkCard() {
 					<span style={{ fontSize: 13, fontWeight: 600 }}>手机当摄像头</span>
 					{link.status !== "idle" ? (
 						<span style={{ fontSize: 11.5, color: statusColor }}>
-							{link.status === "streaming" ? "已连接" : link.status === "error" ? "异常" : "等待手机"}
+							{link.status === "streaming" ? "已连接" : link.status === "error" ? "异常" : link.retrying ? "重连中" : "等待手机"}
+							{link.stats && link.status === "streaming"
+								? ` · ${link.stats.width}×${link.stats.height} ${link.stats.fps}fps · ${link.stats.rtt}ms`
+								: ""}
 						</span>
 					) : null}
 				</div>
@@ -165,6 +168,11 @@ export function PhoneLinkCard() {
 					)}
 
 					<div style={{ marginTop: 8, opacity: 0.85 }}>{link.message}</div>
+					{link.stats && link.stats.packetsLost > 20 ? (
+						<div style={{ marginTop: 4, color: "#fbbf24", fontSize: 11.5 }}>
+							丢包 {link.stats.packetsLost}：手机离电脑远/信号差时会掉帧，靠近一点或换 5G 频段热点。
+						</div>
+					) : null}
 
 					<div style={{ marginTop: 10 }}>
 						<div style={{ marginBottom: 4, opacity: 0.7 }}>机位</div>
@@ -193,7 +201,29 @@ export function PhoneLinkCard() {
 						</div>
 					</div>
 
-					<div style={{ marginTop: 10, display: "flex", gap: 8 }}>
+					<div style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center" }}>
+						{link.stream?.getAudioTracks().length ? (
+							<button
+								type="button"
+								onClick={link.toggleMicMuted}
+								title={link.micMuted ? "手机麦克风已静音，点击恢复" : "静音手机麦克风"}
+								style={{
+									border: "1px solid rgba(255,255,255,0.14)",
+									background: link.micMuted ? "rgba(239,68,68,0.18)" : "rgba(255,255,255,0.04)",
+									color: "#fff",
+									borderRadius: 8,
+									padding: "6px 10px",
+									cursor: "pointer",
+									display: "flex",
+									alignItems: "center",
+									gap: 4,
+									fontSize: 12,
+								}}
+							>
+								{link.micMuted ? <MicOff size={12} /> : <Mic size={12} />}
+								{link.micMuted ? "手机麦已静音" : "手机麦开"}
+							</button>
+						) : null}
 						<button
 							type="button"
 							onClick={() => void link.stop().then(() => setOpen(false))}

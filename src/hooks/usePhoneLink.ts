@@ -18,12 +18,25 @@ import {
 
 export type PhoneLinkStatus = "idle" | "waiting" | "streaming" | "error";
 
+export interface PhoneLinkStats {
+	width: number;
+	height: number;
+	fps: number;
+	/** Round-trip time in ms from the selected ICE candidate pair. */
+	rtt: number;
+	packetsLost: number;
+}
+
 export interface PhoneLinkState {
 	info: PhoneLinkInfo | null;
 	status: PhoneLinkStatus;
 	message: string | null;
 	stream: MediaStream | null;
 	settings: PhoneLinkSettings;
+	stats: PhoneLinkStats | null;
+	/** 手机麦克风是否被静音（只影响录制，手机端仍在采集）。 */
+	micMuted: boolean;
+	retrying: boolean;
 }
 
 /** Signalling payloads we exchange with the phone (see the phone page's script). */
@@ -44,10 +57,35 @@ export function usePhoneLink() {
 		message: null,
 		stream: null,
 		settings: readPhoneLinkSettings(),
+		stats: null,
+		micMuted: false,
+		retrying: false,
 	});
 	const peerRef = useRef<RTCPeerConnection | null>(null);
 	const socketRef = useRef<WebSocket | null>(null);
 	const remoteStreamRef = useRef<MediaStream | null>(null);
+
+	const retriesRef = useRef(0);
+	const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const connectRef = useRef<((info: PhoneLinkInfo) => void) | null>(null);
+
+	const scheduleReconnect = useCallback((info: PhoneLinkInfo | null) => {
+		if (!info || reconnectTimerRef.current) return;
+		if (retriesRef.current >= 5) {
+			setState((previous) => ({ ...previous, retrying: false, status: "error", message: "手机反复断开，请检查网络/热点后点「重新配对」" }));
+			return;
+		}
+		retriesRef.current += 1;
+		setState((previous) => ({
+			...previous,
+			retrying: true,
+			message: `手机断线，正在重连（第 ${retriesRef.current}/5 次）`,
+		}));
+		reconnectTimerRef.current = setTimeout(() => {
+			reconnectTimerRef.current = null;
+			connectRef.current?.(info);
+		}, 2500);
+	}, []);
 
 	const patch = useCallback((next: Partial<PhoneLinkState>) => {
 		setState((previous) => ({ ...previous, ...next }));
@@ -68,7 +106,12 @@ export function usePhoneLink() {
 		peer.ontrack = (event) => {
 			remote.addTrack(event.track);
 			publishPhoneStream(remote);
-			patch({ stream: remote, status: "streaming", message: null });
+			retriesRef.current = 0;
+			if (reconnectTimerRef.current) {
+				clearTimeout(reconnectTimerRef.current);
+				reconnectTimerRef.current = null;
+			}
+			patch({ stream: remote, status: "streaming", message: null, retrying: false });
 		};
 		peer.onicecandidate = (event) => {
 			if (event.candidate) send({ type: "ice", candidate: event.candidate.toJSON() });
@@ -145,8 +188,62 @@ export function usePhoneLink() {
 				}
 			};
 			socket.onerror = () => patch({ status: "error", message: "本机连接服务无响应" });
+			socket.onclose = () => {
+				if (socketRef.current !== socket) return;
+				if (retriesRef.current < 5) {
+					scheduleReconnect(info);
+				}
+			};
 		},
-		[offer, patch],
+		[offer, patch, scheduleReconnect],
+	);
+
+	useEffect(() => {
+		if (state.status !== "streaming") return;
+		const timer = setInterval(() => {
+			const peer = peerRef.current;
+			if (!peer) return;
+			void peer.getStats().then((report) => {
+				let width = 0;
+				let height = 0;
+				let fps = 0;
+				let packetsLost = 0;
+				let rtt = 0;
+				report.forEach((entry) => {
+					const stat = entry as unknown as Record<string, number> & { kind?: string; type: string };
+					if (stat.type === "inbound-rtp" && stat.kind === "video") {
+						width = stat.frameWidth ?? 0;
+						height = stat.frameHeight ?? 0;
+						fps = Math.round(stat.framesPerSecond ?? 0);
+						packetsLost = stat.packetsLost ?? 0;
+					}
+					if (stat.type === "candidate-pair") {
+						const roundTrip = (stat.currentRoundTripTime ?? 0) as number;
+						if (roundTrip > 0) rtt = Math.round(roundTrip * 1000);
+					}
+				});
+				if (width > 0) setState((previous) => ({ ...previous, stats: { width, height, fps, rtt, packetsLost } }));
+			});
+		}, 1200);
+		return () => clearInterval(timer);
+	}, [state.status]);
+
+	const toggleMicMuted = useCallback(() => {
+		setState((previous) => {
+			const muted = !previous.micMuted;
+			previous.stream?.getAudioTracks().forEach((track) => {
+				track.enabled = !muted;
+			});
+			return { ...previous, micMuted: muted };
+		});
+	}, []);
+
+	const rememberConnect = useCallback(
+		(info: PhoneLinkInfo) => {
+			connectRef.current = (next) => connectSocket(next);
+			connectSocket(info);
+		},
+		[connectSocket],
 	);
 
 	const start = useCallback(async () => {
@@ -156,14 +253,22 @@ export function usePhoneLink() {
 			patch({ status: "error", message: "手机连接服务启动失败" });
 			return null;
 		}
-		connectSocket(info);
+		retriesRef.current = 0;
+		rememberConnect(info);
 		patch({ info, status: "waiting", message: `等待手机连接：打开下面地址，输入配对码 ${info.code}` });
 		return info;
-	}, [connectSocket, patch]);
+	}, [patch, rememberConnect]);
 
 	const stop = useCallback(async () => {
-		socketRef.current?.close();
+		// stop() is the user saying "断开": closing the socket must not schedule a retry.
+		if (reconnectTimerRef.current) {
+			clearTimeout(reconnectTimerRef.current);
+			reconnectTimerRef.current = null;
+		}
+		retriesRef.current = 5;
+		const socket = socketRef.current;
 		socketRef.current = null;
+		socket?.close();
 		await window.electronAPI.phoneLinkStop?.();
 		peerRef.current?.close();
 		peerRef.current = null;
@@ -209,5 +314,5 @@ export function usePhoneLink() {
 		[],
 	);
 
-	return { ...state, start, stop, regenerateCode, updateSettings };
+	return { ...state, start, stop, regenerateCode, updateSettings, toggleMicMuted };
 }
