@@ -842,6 +842,7 @@ export function TranscriptPane({
 	onRemoveTrimRanges,
 	onSetWordText,
 	onSetWordFlag,
+	onMarkFillers,
 	onInsertWord,
 	onRemoveWords,
 	onTranscribe,
@@ -875,8 +876,10 @@ export function TranscriptPane({
 	 *  `ClipWord.id`: the transcript belongs to the asset, so a correction lands on the
 	 *  media and shows on every clip that plays it — which is the point. */
 	onSetWordText: (assetId: string, wordId: string, text: string) => void;
-	/** 打/取消「口头禅」标记：只改 word.flagged，不产生 trim —— 标记只是给人看的。 */
+	/** 打/取消「口头禅」标记：只改 word.flag，不产生 trim —— 标记只是给人看的。 */
 	onSetWordFlag: (assetId: string, wordId: string, flag: "filler" | "hedge" | false) => void;
+	/** 给一段已有转写补标口头禅（升级前转录的工程没有标过）。 */
+	onMarkFillers: (assetId: string) => void;
 	/** Add a word nobody said, beside the word the caret was resting on. Bare id, as above. */
 	onInsertWord: (assetId: string, anchorWordId: string, side: InsertSide, text: string) => void;
 	/** Delete inserted words. Only ever called with `source: "synth"` ids — a transcribed
@@ -1057,6 +1060,7 @@ export function TranscriptPane({
 					onRemoveTrimRanges={onRemoveTrimRanges}
 					onSetWordText={onSetWordText}
 					onSetWordFlag={onSetWordFlag}
+					onMarkFillers={onMarkFillers}
 					onInsertWord={onInsertWord}
 					onRemoveWords={onRemoveWords}
 				/>
@@ -1088,6 +1092,7 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 	onRemoveTrimRanges,
 	onSetWordText,
 	onSetWordFlag,
+	onMarkFillers,
 	onInsertWord,
 	onRemoveWords,
 }: {
@@ -1101,6 +1106,8 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 	onRemoveTrimRanges: (trimIds: string[]) => void;
 	onSetWordText: (assetId: string, wordId: string, text: string) => void;
 	onSetWordFlag: (assetId: string, wordId: string, flag: "filler" | "hedge" | false) => void;
+	/** 给一段已有转写补标口头禅（旧工程升级后没有标过）。 */
+	onMarkFillers: (assetId: string) => void;
 	onInsertWord: (assetId: string, anchorWordId: string, side: InsertSide, text: string) => void;
 	onRemoveWords: (assetId: string, wordIds: string[]) => void;
 }) {
@@ -1271,32 +1278,34 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 		[skipWordRange, words],
 	);
 
-	/** 把一组 word 在 DOM 里选成一段原生选区，随后的 Enter/按钮走既有的 cutNativeSelection。 */
-	const selectWordsByIds = useCallback((ids: readonly string[]) => {
-		const editor = editorRef.current;
-		if (!editor || ids.length === 0) return;
-		const wanted = new Set(ids);
-		const nodes = Array.from(editor.querySelectorAll<HTMLElement>("[data-word-id]")).filter(
-			(el) => el.dataset.wordId !== undefined && wanted.has(el.dataset.wordId),
-		);
-		if (nodes.length === 0) return;
-		const range = globalThis.document.createRange();
-		range.setStartBefore(nodes[0]);
-		range.setEndAfter(nodes[nodes.length - 1]);
-		const selection = globalThis.getSelection();
-		if (!selection) return;
-		selection.removeAllRanges();
-		selection.addRange(range);
-		editor.focus();
+	// 「一键选择」不用原生选区：语气词/静音在整段里是**分散**的，用 Range 从第一个选到最后一个
+	// 会把中间正常内容一起选进来（旧实现就是这样变成全选的）。这里维护一组词 id，逐个高亮，
+	// 剪的时候按「连续段」分别剪，各成一段 trim。
+	const [picked, setPicked] = useState<readonly string[]>([]);
+	const pickedSet = useMemo(() => new Set(picked), [picked]);
+
+	const pickWords = useCallback((ids: readonly string[]) => {
+		setPicked([...ids]);
 	}, []);
 
-	/** 剪掉当前选区（转录面板的「剪掉所选」按钮）。 */
-	const cutSelected = useCallback(() => {
-		const selection = globalThis.getSelection();
-		if (!selection || selection.isCollapsed) return;
-		cutNativeSelection("backward");
-		selection.removeAllRanges();
-	}, [cutNativeSelection]);
+	/** 剪掉当前「选中」的词：按连续段分别调用 skipWordRange，空段跳过。 */
+	const cutPicked = useCallback(() => {
+		if (busy || picked.length === 0) return;
+		const wanted = new Set(picked);
+		const runs: ClipWord[][] = [];
+		let current: ClipWord[] = [];
+		for (const cw of words) {
+			if (wanted.has(cw.id) && cw.kept) {
+				current.push(cw);
+			} else if (current.length > 0) {
+				runs.push(current);
+				current = [];
+			}
+		}
+		if (current.length > 0) runs.push(current);
+		for (const run of runs) skipWordRange(run);
+		setPicked([]);
+	}, [busy, picked, words, skipWordRange]);
 
 	const fillerWords = words.filter((cw) => cw.kept && cw.word.flag === "filler");
 	const hedgeWords = words.filter((cw) => cw.kept && cw.word.flag === "hedge");
@@ -1524,13 +1533,13 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 					<span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
 						<PaneQuickButton
 							label={`全选（${words.length} 词）`}
-							onPress={() => selectWordsByIds(words.map((cw) => cw.id))}
+							onPress={() => pickWords(words.map((cw) => cw.id))}
 						>
 							全选
 						</PaneQuickButton>
 						<PaneQuickButton
 							label={`选中口头禅（${fillerWords.length}）`}
-							onPress={() => selectWordsByIds(fillerWords.map((cw) => cw.id))}
+							onPress={() => pickWords(fillerWords.map((cw) => cw.id))}
 							disabled={fillerWords.length === 0}
 							tone="var(--warn)"
 						>
@@ -1538,7 +1547,7 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 						</PaneQuickButton>
 						<PaneQuickButton
 							label={`选中犹豫词（${hedgeWords.length}）`}
-							onPress={() => selectWordsByIds(hedgeWords.map((cw) => cw.id))}
+							onPress={() => pickWords(hedgeWords.map((cw) => cw.id))}
 							disabled={hedgeWords.length === 0}
 							tone="var(--warn)"
 						>
@@ -1546,17 +1555,24 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 						</PaneQuickButton>
 						<PaneQuickButton
 							label={`选中静音（${silenceWords.length}）`}
-							onPress={() => selectWordsByIds(silenceWords.map((cw) => cw.id))}
+							onPress={() => pickWords(silenceWords.map((cw) => cw.id))}
 							disabled={silenceWords.length === 0}
 						>
 							静音 {silenceWords.length}
 						</PaneQuickButton>
 						<PaneQuickButton
-							label="剪掉转录面板里选中的词"
-							onPress={cutSelected}
+							label="先给这段转写标一次口头禅（旧的工程没有标过）"
+							onPress={() => onMarkFillers(clip.assetId)}
+						>
+							标口头禅
+						</PaneQuickButton>
+						<PaneQuickButton
+							label={`剪掉选中的 ${picked.length} 个词（连续段分别剪）`}
+							onPress={cutPicked}
+							disabled={picked.length === 0}
 							tone="var(--danger)"
 						>
-							剪掉所选
+							剪掉所选{picked.length > 0 ? ` ${picked.length}` : ""}
 						</PaneQuickButton>
 					</span>
 				) : null}
@@ -1637,6 +1653,7 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 								{insertion?.side === "before" ? field : null}
 								<TranscriptWord
 									cw={cw}
+									picked={pickedSet.has(cw.id)}
 									isCue={cw.id === cueWordId}
 									editable={!busy}
 									assetId={clip.assetId}
@@ -1679,6 +1696,7 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 // `useMemo`, and both callbacks from `useCallback`s that do not depend on time.
 const TranscriptWord = memo(function TranscriptWord({
 	cw,
+	picked,
 	isCue,
 	editable,
 	assetId,
@@ -1691,6 +1709,8 @@ const TranscriptWord = memo(function TranscriptWord({
 	onRemoveWords,
 }: {
 	cw: ClipWord;
+	/** 面板里被「一键选择」选中的词：只画一圈描边，不代表已剪。 */
+	picked: boolean;
 	isCue: boolean;
 	/** False while this clip's transcript is being regenerated — the words on screen are
 	 *  about to be replaced, so an edit typed into them would be thrown away. */
@@ -2017,6 +2037,7 @@ const TranscriptWord = memo(function TranscriptWord({
 				opacity: removed ? 0.9 : 1,
 				borderBottom: isCue ? "2px solid var(--accent)" : "none",
 				paddingBottom: isCue ? 1 : 0,
+				boxShadow: picked ? "inset 0 0 0 1.5px var(--accent)" : undefined,
 			}}
 			onMouseEnter={() => setHover(true)}
 			onMouseLeave={() => setHover(false)}

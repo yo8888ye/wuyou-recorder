@@ -28,7 +28,7 @@ const FILLER_WORDS = new Set([
 	"哦哦",
 ]);
 
-const HEDGE_WORDS = new Set(["然后", "就是", "就是说", "那个", "那么", "其实"]);
+const HEDGE_WORDS = new Set(["然后", "就是", "就是说", "那个", "那么", "其实", "接下来", "所以说"]);
 
 /** 去掉标点、空白与符号再比对：ASR 常把 「嗯，」/「呃…」带上标点。 */
 export function normalizeFillerToken(text: string): string {

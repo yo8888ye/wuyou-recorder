@@ -13,6 +13,7 @@ import {
 	documentAfterProbedDuration,
 	PLACEHOLDER_DURATION_SEC,
 } from "@/lib/ai-edition/document/timeline";
+import { markHesitationWords as markFillersInDocument } from "@/lib/ai-edition/document/fillerWords";
 import {
 	type InsertSide,
 	insertDocumentWord,
@@ -888,6 +889,32 @@ export function NewEditorShell() {
 
 	// Deleting inserted words. One save for the whole set, so a Backspace over several of
 	// them is one Ctrl+Z, and the document layer refuses anything that was actually spoken.
+	const handleMarkFillers = useCallback(
+		(assetId: string) => {
+			void enqueueTimelineWrite(async () => {
+				const doc = useProjectStore.getState().document;
+				if (!doc) return;
+				const marked = markFillersInDocument(doc, assetId);
+				if (marked.filler + marked.hedge === 0) {
+					toast.info("这段没有识别到口头禅");
+					return;
+				}
+				try {
+					await saveDocument(marked.document, { history: true });
+					const parts = [];
+					if (marked.filler > 0) parts.push(`语气词 ${marked.filler}`);
+					if (marked.hedge > 0) parts.push(`犹豫词 ${marked.hedge}`);
+					toast.success(`已标出 ${parts.join(" / ")}`);
+				} catch (err) {
+					toast.error("标口头禅失败", {
+						description: err instanceof Error ? err.message : String(err),
+					});
+				}
+			});
+		},
+		[enqueueTimelineWrite, saveDocument],
+	);
+
 	const handleSetWordFlag = useCallback(
 		(assetId: string, wordId: string, flag: "filler" | "hedge" | false) => {
 			void enqueueTimelineWrite(async () => {
@@ -1730,6 +1757,7 @@ export function NewEditorShell() {
 		onInsertWord: handleInsertWord,
 		onRemoveWords: handleRemoveWords,
 		onSetWordFlag: handleSetWordFlag,
+		onMarkFillers: handleMarkFillers,
 		onTranscribe: handleTranscribe,
 		canTranscribe: hasAsset,
 		isTranscribing: transcriptGate.state === "pending",
