@@ -167,6 +167,26 @@ export function setDocumentWordText(
 	return withTranscript(document, setWordText(transcript, wordId, text));
 }
 
+/** 给一个词打/取消「口头禅」标记。只写 word 的 flagged 字段，不产生 trim：
+ *  标记是给人看的（面板里橙虚线 + 删除线预览），剪不剪由用户决定。 */
+export function setDocumentWordFlag(
+	document: AxcutDocument,
+	assetId: string,
+	wordId: string,
+	flag: "filler" | "hedge" | false,
+): AxcutDocument {
+	const transcript = document.transcripts.find((t) => t.assetId === assetId);
+	if (!transcript) {
+		throw new Error(`Cannot flag a word of asset "${assetId}": it has no transcript`);
+	}
+	const words = transcript.words.map((word) => {
+		if (word.id !== wordId) return word;
+		const { flag: _drop, ...rest } = word;
+		return flag ? { ...rest, flag } : rest;
+	});
+	return withTranscript(document, { ...transcript, words });
+}
+
 export type { InsertSide } from "./insertion";
 
 /** Add a word nobody said. It becomes a CLIP — see `insertion.ts`, which is the whole of

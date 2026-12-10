@@ -21,6 +21,7 @@ import {
 	MousePointerClick,
 	Music,
 	RotateCcw,
+	Scissors,
 	Sliders,
 	Smartphone,
 	SquareDashed,
@@ -840,6 +841,7 @@ export function TranscriptPane({
 	onTrimTimelineSpan,
 	onRemoveTrimRanges,
 	onSetWordText,
+	onSetWordFlag,
 	onInsertWord,
 	onRemoveWords,
 	onTranscribe,
@@ -873,6 +875,8 @@ export function TranscriptPane({
 	 *  `ClipWord.id`: the transcript belongs to the asset, so a correction lands on the
 	 *  media and shows on every clip that plays it — which is the point. */
 	onSetWordText: (assetId: string, wordId: string, text: string) => void;
+	/** 打/取消「口头禅」标记：只改 word.flagged，不产生 trim —— 标记只是给人看的。 */
+	onSetWordFlag: (assetId: string, wordId: string, flag: "filler" | "hedge" | false) => void;
 	/** Add a word nobody said, beside the word the caret was resting on. Bare id, as above. */
 	onInsertWord: (assetId: string, anchorWordId: string, side: InsertSide, text: string) => void;
 	/** Delete inserted words. Only ever called with `source: "synth"` ids — a transcribed
@@ -1052,6 +1056,7 @@ export function TranscriptPane({
 					onTrimTimelineSpan={onTrimTimelineSpan}
 					onRemoveTrimRanges={onRemoveTrimRanges}
 					onSetWordText={onSetWordText}
+					onSetWordFlag={onSetWordFlag}
 					onInsertWord={onInsertWord}
 					onRemoveWords={onRemoveWords}
 				/>
@@ -1082,6 +1087,7 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 	onTrimTimelineSpan,
 	onRemoveTrimRanges,
 	onSetWordText,
+	onSetWordFlag,
 	onInsertWord,
 	onRemoveWords,
 }: {
@@ -1094,6 +1100,7 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 	onTrimTimelineSpan: (startSec: number, endSec: number, reason: string) => void;
 	onRemoveTrimRanges: (trimIds: string[]) => void;
 	onSetWordText: (assetId: string, wordId: string, text: string) => void;
+	onSetWordFlag: (assetId: string, wordId: string, flag: "filler" | "hedge" | false) => void;
 	onInsertWord: (assetId: string, anchorWordId: string, side: InsertSide, text: string) => void;
 	onRemoveWords: (assetId: string, wordIds: string[]) => void;
 }) {
@@ -1264,6 +1271,37 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 		[skipWordRange, words],
 	);
 
+	/** 把一组 word 在 DOM 里选成一段原生选区，随后的 Enter/按钮走既有的 cutNativeSelection。 */
+	const selectWordsByIds = useCallback((ids: readonly string[]) => {
+		const editor = editorRef.current;
+		if (!editor || ids.length === 0) return;
+		const wanted = new Set(ids);
+		const nodes = Array.from(editor.querySelectorAll<HTMLElement>("[data-word-id]")).filter(
+			(el) => el.dataset.wordId !== undefined && wanted.has(el.dataset.wordId),
+		);
+		if (nodes.length === 0) return;
+		const range = globalThis.document.createRange();
+		range.setStartBefore(nodes[0]);
+		range.setEndAfter(nodes[nodes.length - 1]);
+		const selection = globalThis.getSelection();
+		if (!selection) return;
+		selection.removeAllRanges();
+		selection.addRange(range);
+		editor.focus();
+	}, []);
+
+	/** 剪掉当前选区（转录面板的「剪掉所选」按钮）。 */
+	const cutSelected = useCallback(() => {
+		const selection = globalThis.getSelection();
+		if (!selection || selection.isCollapsed) return;
+		cutNativeSelection("backward");
+		selection.removeAllRanges();
+	}, [cutNativeSelection]);
+
+	const fillerWords = words.filter((cw) => cw.kept && cw.word.flag === "filler");
+	const hedgeWords = words.filter((cw) => cw.kept && cw.word.flag === "hedge");
+	const silenceWords = words.filter((cw) => cw.kept && isSilenceWord(cw.word));
+
 	const handleKeyDown = useCallback(
 		(event: ReactKeyboardEvent<HTMLDivElement>) => {
 			if (event.key !== "Backspace" && event.key !== "Delete") return;
@@ -1416,7 +1454,8 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 				style={{
 					display: "flex",
 					alignItems: "center",
-					gap: 10,
+					flexWrap: "wrap",
+					gap: 8,
 					padding: "0 4px 4px",
 					borderBottom: "1px solid var(--border-soft)",
 					marginBottom: 6,
@@ -1479,6 +1518,46 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 					>
 						<Loader2 size={12} className="animate-spin" />
 						{busyLabel ?? ts("transcript.transcribing")}
+					</span>
+				) : null}
+				{!busy && words.length > 0 ? (
+					<span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+						<PaneQuickButton
+							label={`全选（${words.length} 词）`}
+							onPress={() => selectWordsByIds(words.map((cw) => cw.id))}
+						>
+							全选
+						</PaneQuickButton>
+						<PaneQuickButton
+							label={`选中口头禅（${fillerWords.length}）`}
+							onPress={() => selectWordsByIds(fillerWords.map((cw) => cw.id))}
+							disabled={fillerWords.length === 0}
+							tone="var(--warn)"
+						>
+							口头禅 {fillerWords.length}
+						</PaneQuickButton>
+						<PaneQuickButton
+							label={`选中犹豫词（${hedgeWords.length}）`}
+							onPress={() => selectWordsByIds(hedgeWords.map((cw) => cw.id))}
+							disabled={hedgeWords.length === 0}
+							tone="var(--warn)"
+						>
+							犹豫 {hedgeWords.length}
+						</PaneQuickButton>
+						<PaneQuickButton
+							label={`选中静音（${silenceWords.length}）`}
+							onPress={() => selectWordsByIds(silenceWords.map((cw) => cw.id))}
+							disabled={silenceWords.length === 0}
+						>
+							静音 {silenceWords.length}
+						</PaneQuickButton>
+						<PaneQuickButton
+							label="剪掉转录面板里选中的词"
+							onPress={cutSelected}
+							tone="var(--danger)"
+						>
+							剪掉所选
+						</PaneQuickButton>
 					</span>
 				) : null}
 			</span>
@@ -1565,6 +1644,8 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 									onRestore={removeTrimRun}
 									onTrimTimelineSpan={onTrimTimelineSpan}
 									onSetWordText={onSetWordText}
+						onSetWordFlag={onSetWordFlag}
+						onSkipWord={() => skipWordRange([cw])}
 									onRemoveWords={onRemoveWords}
 								/>
 								{insertion?.side === "after" ? field : null}
@@ -1605,6 +1686,8 @@ const TranscriptWord = memo(function TranscriptWord({
 	onRestore,
 	onTrimTimelineSpan,
 	onSetWordText,
+	onSetWordFlag,
+	onSkipWord,
 	onRemoveWords,
 }: {
 	cw: ClipWord;
@@ -1618,10 +1701,16 @@ const TranscriptWord = memo(function TranscriptWord({
 	onRestore: (run: TrimRun) => void;
 	onTrimTimelineSpan: (startSec: number, endSec: number, reason: string) => void;
 	onSetWordText: (assetId: string, wordId: string, text: string) => void;
+	onSetWordFlag: (assetId: string, wordId: string, flag: "filler" | "hedge" | false) => void;
+	onSkipWord: () => void;
 	onRemoveWords: (assetId: string, wordIds: string[]) => void;
 }) {
 	const ts = useScopedT("settings");
 	const [hover, setHover] = useState(false);
+	// 「口头禅」标记：只标记不剪掉。候选词（尚未进 film）用橙色虚线框和淡橙底，
+	// 和真正被剪掉的红色删除线区分开；hover 上的 chip 是「取消标记」。
+	const flag = cw.kept ? cw.word.flag : undefined;
+	const flagged = flag !== undefined;
 	// The text being typed, or null when the word is not under edit.
 	const [draft, setDraft] = useState<string | null>(null);
 	// Escape unmounts the field, and an abandoned field's blur must not commit what the
@@ -1909,9 +1998,18 @@ const TranscriptWord = memo(function TranscriptWord({
 				position: hover ? "relative" : undefined,
 				// A cut word stays the loudest thing about itself: when a word is both cut and
 				// corrected, the strike-through wins and the correction mark steps aside.
+				// 标记只做高亮预览，不画删除线：橙色底 = 纯语气词，淡黄底 = 犹豫词；
+				// 真正被剪掉的词仍是红色删除线，两者一眼能分开。
 				color: removed ? "var(--danger)" : corrected ? "var(--accent)" : "var(--fg)",
 				fontWeight: removed ? 600 : 400,
 				textDecoration: removed ? "line-through" : corrected ? "underline" : "none",
+				background: flagged
+					? flag === "hedge"
+						? "color-mix(in srgb, var(--warn-soft) 45%, transparent)"
+						: "var(--warn-soft)"
+					: undefined,
+				borderRadius: flagged ? 3 : undefined,
+				padding: flagged ? "0 2px" : undefined,
 				textDecorationStyle: !removed && corrected ? "dotted" : undefined,
 				textDecorationThickness: !removed && corrected ? 2 : undefined,
 				textUnderlineOffset: !removed && corrected ? 3 : undefined,
@@ -1953,6 +2051,22 @@ const TranscriptWord = memo(function TranscriptWord({
 					<Trash2 size={12} strokeWidth={1.9} aria-hidden="true" />
 				</WordChipButton>
 			) : null}
+			{/* 被标记的口头禅：hover 给一个「取消标记」，一句话就能驳回自动标注。 */}
+			{!removed && flagged && hover ? (
+				<>
+					<WordChipButton label={`剪掉这个口头禅「${cw.word.text}」`} tone="var(--warn)" onPress={onSkipWord}>
+						<Scissors size={12} strokeWidth={1.9} aria-hidden="true" />
+					</WordChipButton>
+					<WordChipButton
+						label={`取消高亮「${cw.word.text}」`}
+						tone="var(--muted)"
+						onPress={() => onSetWordFlag(assetId, cw.word.id, false)}
+						offset={22}
+					>
+						<X size={12} strokeWidth={1.9} aria-hidden="true" />
+					</WordChipButton>
+				</>
+			) : null}
 			{/* A cut word's bin already restores it — showing the revert beside it would put
 			    two undos for two different things one pixel apart. */}
 			{!removed && corrected && hover ? (
@@ -1988,11 +2102,14 @@ function WordChipButton({
 	tone,
 	onPress,
 	children,
+	offset = 0,
 }: {
 	label: string;
 	tone: string;
 	onPress: () => void;
 	children: ReactNode;
+	/** 与词尾再多留几像素，两个 chip 并列时不叠在一起。 */
+	offset?: number;
 }) {
 	return (
 		<Tooltip content={label}>
@@ -2006,7 +2123,7 @@ function WordChipButton({
 				}}
 				style={{
 					position: "absolute",
-					left: "100%",
+					left: `calc(100% + ${offset}px)`,
 					top: "50%",
 					transform: "translateY(-50%)",
 					display: "flex",
@@ -2030,6 +2147,50 @@ function WordChipButton({
 				>
 					{children}
 				</span>
+			</button>
+		</Tooltip>
+	);
+}
+
+/** 转录面板每条片头的一键工具：全选 / 口头禅 / 静音 / 剪掉所选。 */
+function PaneQuickButton({
+	label,
+	onPress,
+	children,
+	disabled,
+	tone,
+}: {
+	label: string;
+	onPress: () => void;
+	children: ReactNode;
+	disabled?: boolean;
+	tone?: string;
+}) {
+	return (
+		<Tooltip content={label}>
+			<button
+				type="button"
+				contentEditable={false}
+				aria-label={label}
+				disabled={disabled}
+				onClick={(event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					onPress();
+				}}
+				style={{
+					padding: "2px 7px",
+					border: `1px solid ${tone ? tone : "var(--border-hi)"}`,
+					borderRadius: 999,
+					background: "transparent",
+					color: tone ?? "var(--muted)",
+					font: "500 11px/1.4 var(--font-body)",
+					cursor: disabled ? "not-allowed" : "pointer",
+					opacity: disabled ? 0.45 : 1,
+					whiteSpace: "nowrap",
+				}}
+			>
+				{children}
 			</button>
 		</Tooltip>
 	);

@@ -88,6 +88,12 @@ export const wordSchema = z
 		// future TTS pass will read to know which words it has to speak.
 		originalText: z.string().optional(),
 		source: z.enum(["asr", "user", "synth"]).optional(),
+		// 「口头禅」标记：转录落地时自动打在高亮上，但**不进 film**——不加 trim、不跳过画面，
+		// 只是让人一眼看见、点一下就能剪。
+		//   "filler" = 纯语气词（嗯/呃/啊…），大部分是噪声，高亮偏橙；
+		//   "hedge"  = 犹豫词（然后/就是/那个…），常是正常句子成分，高亮更淡，只提示不主张剪。
+		// 和 originalText 一样是增量字段：老构建读到会丢掉，不影响文档本身。
+		flag: z.enum(["filler", "hedge"]).optional(),
 	})
 	.refine((data) => data.endSec >= data.startSec, {
 		message: "endSec must be greater than or equal to startSec",

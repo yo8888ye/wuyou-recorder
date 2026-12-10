@@ -17,6 +17,7 @@ import {
 	type InsertSide,
 	insertDocumentWord,
 	removeDocumentWords,
+	setDocumentWordFlag,
 	setDocumentWordText,
 } from "@/lib/ai-edition/document/transcript";
 import { isModalOpen } from "@/lib/ai-edition/modalGuard";
@@ -887,6 +888,23 @@ export function NewEditorShell() {
 
 	// Deleting inserted words. One save for the whole set, so a Backspace over several of
 	// them is one Ctrl+Z, and the document layer refuses anything that was actually spoken.
+	const handleSetWordFlag = useCallback(
+		(assetId: string, wordId: string, flag: "filler" | "hedge" | false) => {
+			void enqueueTimelineWrite(async () => {
+				const doc = useProjectStore.getState().document;
+				if (!doc) return;
+				try {
+					await saveDocument(setDocumentWordFlag(doc, assetId, wordId, flag), { history: true });
+				} catch (err) {
+					toast.error("标记口头禅失败", {
+						description: err instanceof Error ? err.message : String(err),
+					});
+				}
+			});
+		},
+		[enqueueTimelineWrite, saveDocument],
+	);
+
 	const handleRemoveWords = useCallback(
 		(assetId: string, wordIds: string[]) => {
 			void enqueueTimelineWrite(async () => {
@@ -1711,6 +1729,7 @@ export function NewEditorShell() {
 		onSetWordText: handleSetWordText,
 		onInsertWord: handleInsertWord,
 		onRemoveWords: handleRemoveWords,
+		onSetWordFlag: handleSetWordFlag,
 		onTranscribe: handleTranscribe,
 		canTranscribe: hasAsset,
 		isTranscribing: transcriptGate.state === "pending",

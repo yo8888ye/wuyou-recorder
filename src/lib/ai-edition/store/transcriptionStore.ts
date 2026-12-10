@@ -33,6 +33,7 @@ import { toastText as translateToast } from "@/i18n/toastText";
 import { loadUserPreferences, saveUserPreferences } from "@/lib/userPreferences";
 import { transcribeAsset } from "../document/transcribe";
 import { applyTranscriptionResult } from "../document/transcript";
+import { markHesitationWords } from "../document/fillerWords";
 import type { AxcutDocument } from "../schema";
 import {
 	type AssetTranscriptionView,
@@ -473,6 +474,23 @@ async function runJob(assetId: string, job: TranscriptionJob): Promise<void> {
 		// the user made, and making it the target of the next Ctrl+Z would both surprise
 		// them and throw the transcript away.
 		await useProjectStore.getState().saveDocument(landed.document, { history: false });
+		// 转录落地就把口头禅标出来（嗯/呃/啊/哦/额这类纯语气词）：用户不必每次去 AI 面板
+		// 说「帮我删口头禅」。走删字路径 = 字幕面板画删除线、时间线与导出同步跳过；
+		// history:true，Ctrl+Z 能一次撤回这批自动标注。
+		try {
+			// 只标记、不剪掉：flagged 词在转录面板里画橙虚线+删除线预览，时间线与导出不受影响。
+			// 用户确认后按字剪掉才真的删。
+			const marked = markHesitationWords(landed.document, assetId);
+			if (marked.filler + marked.hedge > 0) {
+				await useProjectStore.getState().saveDocument(marked.document, { history: false });
+				const parts = [];
+				if (marked.filler > 0) parts.push(`语气词 ${marked.filler}`);
+				if (marked.hedge > 0) parts.push(`犹豫词 ${marked.hedge}`);
+				toast.success(`已高亮 ${parts.join(" / ")}，点词可剪掉`);
+			}
+		} catch (error) {
+			console.warn("[transcription] auto marking filler words failed:", error);
+		}
 		dropJob(assetId, runId);
 		if (job.manual) toast.success(toastText("mediaStage.transcriptReady"));
 	} catch (error) {
