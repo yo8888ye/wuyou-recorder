@@ -56,6 +56,7 @@ import {
 	totalVirtualDuration,
 } from "@/lib/ai-edition/timeline/virtual-preview";
 import { firstTimelineBusyView } from "@/lib/ai-edition/transcription/status";
+import { subscribePhoneStream } from "@/lib/phoneLinkStream";
 import { matchesShortcut } from "@/lib/shortcuts";
 import { nativeBridgeClient } from "@/native";
 import type { AiEditionProjectSummary, AiEditionRecordingsDisposal } from "@/native/contracts";
@@ -64,6 +65,7 @@ import { useNativePlaybackSync } from "@/native/useNativePlaybackSync";
 import { ExportDialog } from "./ExportDialog";
 import { importProjectFile } from "./importProjectFile";
 import { insertionsEnabled } from "./insertionsEnabled";
+import { PhoneLinkPanel } from "../phone/PhoneLinkPanel";
 import { ChatStripPanel } from "./LeftPanel";
 import { ManageRecordingsModal } from "./ManageRecordingsModal";
 import {
@@ -235,6 +237,19 @@ export function NewEditorShell() {
 	// column, and a floating facet inspector over the stage.
 	const [mode, setMode] = useState<EditorMode>("edit");
 	const [chatOpen, setChatOpen] = useState(false);
+	// 顶栏「手机」那一格的浮层。全应用只挂一份面板（HUD 那边打开时这一份不在）。
+	const [phoneLinkOpen, setPhoneLinkOpen] = useState(false);
+	const [phoneLinkLive, setPhoneLinkLive] = useState(false);
+	useEffect(() => subscribePhoneStream((stream) => setPhoneLinkLive(stream !== null)), []);
+
+	useEffect(() => {
+		if (!phoneLinkOpen) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setPhoneLinkOpen(false);
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [phoneLinkOpen]);
 	const pendingChatPrompt = useChatPromptBus((s) => s.pending);
 	useEffect(() => {
 		if (pendingChatPrompt && !chatOpen) {
@@ -1788,6 +1803,9 @@ export function NewEditorShell() {
 				canUndo={undoStack.length > 0}
 				canRedo={redoStack.length > 0}
 				chatOpen={chatOpen}
+				phoneLinkOpen={phoneLinkOpen}
+				phoneLinkLive={phoneLinkLive}
+				onTogglePhoneLink={() => setPhoneLinkOpen((v) => !v)}
 				actions={{
 					openProject: () => void requestProjectDialog("open"),
 					manageRecordings: () => setManageRecordingsOpen(true),
@@ -1804,6 +1822,14 @@ export function NewEditorShell() {
 					redo: runRedo,
 				}}
 			/>
+
+			{phoneLinkOpen ? (
+				<div className={v4.phonePopover} onMouseDown={() => setPhoneLinkOpen(false)}>
+					<div onMouseDown={(event) => event.stopPropagation()}>
+						<PhoneLinkPanel onClose={() => setPhoneLinkOpen(false)} />
+					</div>
+				</div>
+			) : null}
 
 			<div className={v4.body} style={{ gridTemplateColumns: bodyColumns }}>
 				{mode === "edit" && chatOpen ? (

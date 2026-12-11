@@ -1,0 +1,410 @@
+/* 手机连接面板 —— 主站蓝 / 浅蓝底 / 橙色动作，毛玻璃质感。
+   同一个面板在 HUD 悬浮窗和编辑器顶栏下拉里都用这一份，只换宽度。 */
+
+.panel {
+	--navy-a: #14386f;
+	--navy-b: #0b1e3b;
+	--ink: #0e2340;
+	--ink-soft: #5b6b85;
+	--sky: #f3f7fe;
+	--line: #dfe8f9;
+	--blue: #2f6bff;
+	--blue-soft: #e9f0ff;
+	--orange: #ff7a1a;
+	--orange-b: #ff9840;
+	--green: #12b981;
+	--red: #e5484d;
+
+	width: 328px;
+	max-width: calc(100vw - 32px);
+	border-radius: 18px;
+	overflow: hidden;
+	background: var(--sky);
+	color: var(--ink);
+	box-shadow: 0 18px 48px rgba(8, 24, 52, 0.34), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+	animation: panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+	display: flex;
+	flex-direction: column;
+}
+
+@keyframes panel-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px) scale(0.98);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+/* 顶部：深蓝毛玻璃条 */
+.header {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 13px 14px 12px;
+	background: linear-gradient(135deg, var(--navy-a) 0%, var(--navy-b) 88%);
+	color: #fff;
+}
+.header::after {
+	content: "";
+	position: absolute;
+	inset: auto 0 0 0;
+	height: 1px;
+	background: rgba(255, 255, 255, 0.14);
+}
+.headerGlow {
+	position: absolute;
+	inset: -40% -10% auto auto;
+	width: 180px;
+	height: 140px;
+	background: radial-gradient(circle at 70% 40%, rgba(47, 107, 255, 0.55), transparent 62%);
+	pointer-events: none;
+}
+.titleRow {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	min-width: 0;
+}
+.phoneGlyph {
+	display: grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 9px;
+	background: rgba(255, 255, 255, 0.12);
+	border: 1px solid rgba(255, 255, 255, 0.18);
+	color: #cfdfff;
+	flex-shrink: 0;
+}
+.title {
+	font-size: 14.5px;
+	font-weight: 650;
+	letter-spacing: 0.2px;
+	white-space: nowrap;
+}
+.subtitle {
+	font-size: 11.5px;
+	color: #a9c2ea;
+	margin-top: 1px;
+	white-space: nowrap;
+}
+.status {
+	font-size: 11px;
+	font-weight: 600;
+	padding: 3px 9px;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.1);
+	border: 1px solid rgba(255, 255, 255, 0.16);
+	white-space: nowrap;
+}
+.status[data-tone="live"] {
+	color: #7ff0c4;
+	border-color: rgba(18, 185, 129, 0.5);
+	background: rgba(18, 185, 129, 0.18);
+}
+.status[data-tone="error"] {
+	color: #ffb4b6;
+	border-color: rgba(229, 72, 77, 0.45);
+	background: rgba(229, 72, 77, 0.2);
+}
+.status[data-tone="wait"] {
+	color: #ffd9b0;
+	border-color: rgba(255, 122, 26, 0.4);
+	background: rgba(255, 122, 26, 0.18);
+}
+.closeBtn {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border: 1px solid rgba(255, 255, 255, 0.16);
+	border-radius: 8px;
+	background: rgba(255, 255, 255, 0.06);
+	color: #dbe6fb;
+	cursor: pointer;
+	transition: background 140ms ease, transform 140ms ease;
+}
+.closeBtn:hover {
+	background: rgba(255, 255, 255, 0.16);
+	transform: scale(1.06);
+}
+
+/* 预览：16:9 的取景框，没画面时是一台手机的剪影 */
+.stage {
+	position: relative;
+	margin: 12px 12px 0;
+	border-radius: 14px;
+	overflow: hidden;
+	background: linear-gradient(160deg, #0f2549 0%, #0a1730 100%);
+	aspect-ratio: 5 / 2;
+	display: grid;
+	place-items: center;
+	border: 1px solid rgba(47, 107, 255, 0.35);
+}
+.stage video {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.stagePlaceholder {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 7px;
+	color: #8fa6c8;
+	font-size: 11.5px;
+}
+.stagePlaceholder svg {
+	opacity: 0.75;
+}
+.stageBadge {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 3px 8px;
+	border-radius: 999px;
+	font-size: 10.5px;
+	font-weight: 600;
+	letter-spacing: 0.2px;
+	color: #cfe0ff;
+	background: rgba(6, 18, 38, 0.72);
+	backdrop-filter: blur(10px);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.stageBadge[data-live="true"] {
+	color: #8ff0c8;
+	border-color: rgba(18, 185, 129, 0.45);
+}
+.dot {
+	width: 5px;
+	height: 5px;
+	border-radius: 999px;
+	background: currentColor;
+	box-shadow: 0 0 6px currentColor;
+}
+
+/* 配对卡 */
+.pairCard {
+	margin: 9px 12px 0;
+	padding: 8px 11px;
+	border-radius: 13px;
+	background: #fff;
+	border: 1px solid var(--line);
+	display: grid;
+	gap: 7px;
+	box-shadow: 0 1px 2px rgba(16, 40, 80, 0.05);
+}
+.pairRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}
+.pairLabel {
+	font-size: 11.5px;
+	color: var(--ink-soft);
+}
+.pairCode {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	font-size: 22px;
+	font-weight: 750;
+	letter-spacing: 4px;
+	color: var(--navy-b);
+	font-variant-numeric: tabular-nums;
+}
+.urlRow {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	background: var(--sky);
+	border: 1px solid var(--line);
+	border-radius: 9px;
+	padding: 6px 8px;
+	font-size: 11.5px;
+	color: #26456f;
+	min-width: 0;
+}
+.urlRow code {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+	margin: 0;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.urlRow:hover {
+	border-color: #bfd3f8;
+	background: #ecf3ff;
+	cursor: pointer;
+}
+.iconBtn {
+	display: inline-grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border: 1px solid var(--line);
+	border-radius: 7px;
+	background: #fff;
+	color: #4a648c;
+	cursor: pointer;
+	transition: background 140ms ease, transform 140ms ease;
+}
+.iconBtn:hover {
+	background: var(--blue-soft);
+	color: var(--blue);
+	transform: rotate(-12deg);
+}
+.copied {
+	color: var(--green);
+	font-size: 11px;
+	white-space: nowrap;
+}
+
+/* 分段 chips */
+.segGroup {
+	margin: 9px 12px 0;
+	display: grid;
+	gap: 5px;
+}
+.segTitle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-size: 11.5px;
+	color: var(--ink-soft);
+}
+.segTrack {
+	display: flex;
+	gap: 4px;
+	padding: 3px;
+	border-radius: 11px;
+	background: #fff;
+	border: 1px solid var(--line);
+}
+.segBtn {
+	flex: 1 1 0;
+	min-width: 0;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--ink-soft);
+	font-size: 11.5px;
+	font-weight: 500;
+	cursor: pointer;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+.segBtn:hover {
+	background: var(--blue-soft);
+	color: var(--blue);
+	transform: translateY(-1px);
+}
+.segBtn[data-on="true"] {
+	background: linear-gradient(180deg, #2f6bff, #2357e6);
+	color: #fff;
+	font-weight: 600;
+	box-shadow: 0 2px 6px rgba(35, 87, 230, 0.28);
+}
+
+/* 提示 */
+.hint {
+	margin: 8px 12px 0;
+	padding: 7px 10px;
+	border-radius: 10px;
+	background: #fff7ef;
+	border: 1px solid #ffe1c7;
+	color: #8a5326;
+	font-size: 11px;
+	line-height: 1.6;
+}
+.hint[data-tone="warn"] {
+	background: #fff4f4;
+	border-color: #ffd3d4;
+	color: #a13f42;
+}
+.hintFine {
+	margin-top: 4px;
+	color: #9a6b3d;
+	opacity: 0.9;
+	font-size: 10.5px;
+}
+.hint b {
+	color: #c2610f;
+}
+
+/* 底部动作条 */
+.footer {
+	margin-top: 9px;
+	padding: 9px 12px 10px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	background: linear-gradient(180deg, rgba(255, 255, 255, 0), #fff 55%);
+	border-top: 1px solid var(--line);
+}
+.cta {
+	flex: 1 1 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	height: 33px;
+	border: 0;
+	border-radius: 10px;
+	background: linear-gradient(180deg, var(--orange-b), var(--orange));
+	color: #fff;
+	font-size: 13px;
+	font-weight: 650;
+	cursor: pointer;
+	box-shadow: 0 6px 16px rgba(255, 122, 26, 0.34);
+	transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+}
+.cta:hover {
+	transform: translateY(-1px);
+	box-shadow: 0 9px 20px rgba(255, 122, 26, 0.42);
+	filter: saturate(1.05);
+}
+.cta[data-on="true"] {
+	background: #fff;
+	color: #b4441f;
+	border: 1px solid #ffd3b5;
+	box-shadow: none;
+}
+.cta[data-on="true"]:hover {
+	background: #fff4ec;
+}
+.ghost {
+	height: 34px;
+	padding: 0 12px;
+	border-radius: 10px;
+	border: 1px solid var(--line);
+	background: #fff;
+	color: #33507a;
+	font-size: 12px;
+	cursor: pointer;
+	transition: background 140ms ease;
+}
+.ghost:hover {
+	background: var(--blue-soft);
+	color: var(--blue);
+}
+.ghost[data-on="true"] {
+	background: #ffefef;
+	border-color: #ffd3d4;
+	color: #c24046;
+}

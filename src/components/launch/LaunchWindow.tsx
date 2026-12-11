@@ -55,7 +55,7 @@ import {
 } from "./HudControls";
 import { subscribePhoneStream } from "@/lib/phoneLinkStream";
 import { HudDeviceSettings, type HudDeviceSettingsLabels } from "./HudDeviceSettings";
-import { PhoneLinkCard } from "./PhoneLinkCard";
+import { PhoneLinkPanel } from "../phone/PhoneLinkPanel";
 import {
 	addHudToastsToStack,
 	computeHudAvailableHeight,
@@ -1380,30 +1380,8 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 	) : null;
 
 	const phoneLinkPanel = isPhoneLinkOpen ? (
-		<div
-			ref={setPopoverEl}
-			className={styles.hudModal}
-			data-testid="hud-phone-link-panel"
-			style={{ padding: 14 }}
-		>
-			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-				<span style={{ fontSize: 14, fontWeight: 600 }}>手机当摄像头</span>
-				<button
-					type="button"
-					onClick={closePhoneLink}
-					style={{
-						border: "none",
-						background: "none",
-						color: "inherit",
-						opacity: 0.7,
-						cursor: "pointer",
-						fontSize: 12.5,
-					}}
-				>
-					关闭
-				</button>
-			</div>
-			<PhoneLinkCard />
+		<div ref={setPopoverEl} data-testid="hud-phone-link-panel">
+			<PhoneLinkPanel onClose={closePhoneLink} />
 		</div>
 	) : null;
 

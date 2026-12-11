@@ -15,6 +15,7 @@ import {
 	RefreshCw,
 	Save,
 	Sparkles,
+	Smartphone,
 	Sun,
 	Undo2,
 } from "lucide-react";
@@ -60,6 +61,10 @@ interface EditorTopBarProps {
 	canRedo: boolean;
 	chatOpen: boolean;
 	actions: TopBarActions;
+	/** 手机当摄像头：这一格和三个模式并列，点开是面板而不是切换模式。 */
+	phoneLinkOpen?: boolean;
+	onTogglePhoneLink?: () => void;
+	phoneLinkLive?: boolean;
 }
 
 /** The update button's click. The main process answers at once; the dialogs or the restart that
@@ -86,6 +91,9 @@ export function EditorTopBar({
 	canRedo,
 	chatOpen,
 	actions,
+	phoneLinkOpen = false,
+	onTogglePhoneLink,
+	phoneLinkLive = false,
 }: EditorTopBarProps) {
 	const t = useScopedT("editor");
 	const tShortcuts = useScopedT("shortcuts");
@@ -149,6 +157,22 @@ export function EditorTopBar({
 						<span className={styles.modeLabel}>{t(m.labelKey)}</span>
 					</button>
 				))}
+				{/* 手机连接：和三个模式并排的第四格，但它不切模式 —— 打开的是手机摄像头面板。
+				    用一条橙色描边把它和模式区分开，回传画面时点一颗绿点。 */}
+				<button
+					type="button"
+					className={styles.phoneTab}
+					data-open={phoneLinkOpen}
+					data-live={phoneLinkLive}
+					aria-label="手机当摄像头"
+					aria-expanded={phoneLinkOpen}
+					aria-haspopup="dialog"
+					onClick={onTogglePhoneLink}
+				>
+					<Smartphone size={13} />
+					<span className={styles.modeLabel}>手机</span>
+					{phoneLinkLive ? <span className={styles.phoneTabDot} aria-hidden /> : null}
+				</button>
 			</div>
 
 			{/* A preset is the whole look the right panel's panes edit — Composition, camera,

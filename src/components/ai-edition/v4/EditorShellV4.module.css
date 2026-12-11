@@ -355,7 +355,7 @@
 .modeSwitch {
 	margin: 0 auto;
 	display: inline-grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
 	align-items: center;
 	gap: 2px;
 	padding: 3px;
@@ -414,6 +414,58 @@
 	font-weight: 600;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
+/* 手机连接那一格：读起来是模式条的一部分，但描边用品牌橙，提示它是动作不是模式。 */
+.phoneTab {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	padding: 5px 12px;
+	border: 1px solid rgba(255, 122, 26, 0.42) !important;
+	border-radius: 9px;
+	background: rgba(255, 122, 26, 0.1);
+	color: #ff9a4d !important;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+	position: relative;
+	transition: background var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease),
+		transform var(--motion-fast) var(--ease);
+}
+.phoneTab:hover {
+	background: rgba(255, 122, 26, 0.18);
+	border-color: rgba(255, 122, 26, 0.7) !important;
+	transform: translateY(-1px);
+}
+.phoneTab[data-open="true"] {
+	background: linear-gradient(180deg, #ff9840, #ff7a1a);
+	border-color: #ff7a1a !important;
+	color: #fff !important;
+	box-shadow: 0 3px 10px rgba(255, 122, 26, 0.32);
+}
+.phoneTabDot {
+	position: absolute;
+	top: 3px;
+	right: 3px;
+	width: 5px;
+	height: 5px;
+	border-radius: 999px;
+	background: #12b981;
+	box-shadow: 0 0 6px #12b981;
+}
+/* 手机面板：从顶栏下方浮出来，点面板以外的地方就收起来。 */
+.phonePopover {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	display: grid;
+	justify-items: center;
+	align-items: start;
+	padding-top: 66px;
+	background: rgba(6, 16, 34, 0.18);
+	backdrop-filter: blur(1.5px);
+}
+
 .exportBtn {
 	display: inline-flex;
 	align-items: center;
@@ -492,7 +544,17 @@
 		font-size: 12px;
 		max-width: 90px;
 	}
-	.exportBtn {
+.phoneTabDot {
+	position: absolute;
+	top: 3px;
+	right: 3px;
+	width: 5px;
+	height: 5px;
+	border-radius: 999px;
+	background: #12b981;
+	box-shadow: 0 0 6px #12b981;
+}
+.exportBtn {
 		padding: 0 10px;
 		gap: 5px;
 		font-size: 12px;
