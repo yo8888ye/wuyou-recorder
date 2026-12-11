@@ -152,7 +152,13 @@ export function usePhoneLink() {
 	const connectSocket = useCallback(
 		(info: PhoneLinkInfo) => {
 			socketRef.current?.close();
-			const socket = new WebSocket(`wss://127.0.0.1:${info.port}/ws?role=desk&code=${info.code}`);
+			// Loopback plain HTTP: a self-signed cert on the TLS port is at the mercy of
+			// Chromium's app-wide trust verdict, which other parts of this app veto.
+			const socket = new WebSocket(
+				info.loopbackPort
+					? `ws://127.0.0.1:${info.loopbackPort}/ws?role=desk&code=${info.code}`
+					: `wss://127.0.0.1:${info.port}/ws?role=desk&code=${info.code}`,
+			);
 			socketRef.current = socket;
 			socket.onmessage = (event) => {
 				let message: SignalMessage;

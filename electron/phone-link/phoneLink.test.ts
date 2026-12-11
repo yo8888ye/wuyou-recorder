@@ -1,3 +1,4 @@
+import net from "node:net";
 import { request } from "node:https";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,6 +23,47 @@ function fetchInsecure(url: string): Promise<{ status: number; body: string }> {
 		);
 		req.on("error", reject);
 		req.end();
+	});
+}
+
+/** 最小 WebSocket 客户端：只够读一条服务端文本帧。 */
+function connectDesk(port: number, code: string): Promise<{ first: string; close: () => void }> {
+	return new Promise((resolve, reject) => {
+		const key = "dGhlIHNhbXBsZSBub25jZQ==";
+		const socket = net.connect(port, "127.0.0.1", () => {
+			socket.write(
+				[
+					`GET /ws?role=desk&code=${code} HTTP/1.1`,
+					"Host: 127.0.0.1",
+					"Upgrade: websocket",
+					"Connection: Upgrade",
+					`Sec-WebSocket-Key: ${key}`,
+					"Sec-WebSocket-Version: 13",
+					"",
+					"",
+				].join("\r\n"),
+			);
+		});
+		let buffer = Buffer.alloc(0);
+		socket.on("data", (chunk) => {
+			buffer = Buffer.concat([buffer, chunk]);
+			if (buffer.includes("\r\n\r\n") && buffer.length > buffer.indexOf("\r\n\r\n") + 4) {
+				const headerEnd = buffer.indexOf("\r\n\r\n") + 4;
+				if (!buffer.subarray(0, headerEnd).toString().includes("101")) {
+					reject(new Error("handshake refused"));
+					return;
+				}
+				const frame = buffer.subarray(headerEnd);
+				if (frame.length < 2) return;
+				const length = frame[1] & 0x7f;
+				if (frame.length < 2 + length) return;
+				resolve({
+					first: frame.subarray(2, 2 + length).toString("utf8"),
+					close: () => socket.destroy(),
+				});
+			}
+		});
+		socket.on("error", reject);
 	});
 }
 
@@ -51,6 +93,11 @@ describe("phone link server", () => {
 			expect(page.status).toBe(200);
 			expect(page.body).toContain("无忧备课 · 手机摄像头");
 			expect(page.body).toContain("getUserMedia");
+			// 编辑端的信令走这条回环明文通道，不经过证书判定。
+			expect(server.info.loopbackPort).toBeGreaterThan(0);
+			const desk = await connectDesk(server.info.loopbackPort, server.info.code);
+			expect(desk.first).toContain('"ready"');
+			desk.close();
 			const regenerated = server.regenerateCode();
 			expect(regenerated).toMatch(/^\d{4}$/);
 		} finally {

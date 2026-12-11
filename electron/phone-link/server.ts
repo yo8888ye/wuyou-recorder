@@ -5,7 +5,7 @@
 // router: no STUN/TURN is configured, so ICE only produces host candidates.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import type { Server as HttpServer } from "node:http";
+import { createServer as createHttpServer, type Server as HttpServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
@@ -20,6 +20,13 @@ export interface PhoneLinkInfo {
 	urls: string[];
 	/** Every IPv4 LAN address on this machine — the UI lists them for hotspot setups. */
 	lanIps: string[];
+	/**
+	 * Plain-HTTP port on 127.0.0.1 carrying only the signalling WebSocket.
+	 * The editor dials this instead of the TLS port: Chromium's trust verdict for a
+	 * self-signed certificate is app-global and was being denied elsewhere in the
+	 * app, which turned every pairing into "本机连接服务无响应".
+	 */
+	loopbackPort: number;
 }
 
 export interface PhoneLinkEvents {
@@ -68,6 +75,7 @@ function randomCode(): string {
 
 export class PhoneLinkServer {
 	private http: HttpServer | null = null;
+	private loopback: HttpServer | null = null;
 	readonly info: PhoneLinkInfo;
 	private phone: WsConnection | null = null;
 	private desk: WsConnection | null = null;
@@ -89,17 +97,33 @@ export class PhoneLinkServer {
 		const urls = (lanIps.length > 0 ? lanIps : ["127.0.0.1"]).map(
 			(ip) => `https://${ip}:${port}${PHONE_PATH}`,
 		);
+		// Loopback signalling: no TLS, so no certificate verdict is involved.
+		const loopback = createHttpServer((_request, response) => {
+			response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+			response.end("not found");
+		});
+		const loopbackPort = await new Promise<number>((resolve, reject) => {
+			loopback.once("error", reject);
+			loopback.listen(0, "127.0.0.1", () => {
+				resolve((loopback.address() as { port: number }).port);
+			});
+		});
+
 		const instance = new PhoneLinkServer({
 			port,
 			code: randomCode(),
 			urls,
 			lanIps,
+			loopbackPort,
 		});
 		instance.http = server;
+		instance.loopback = loopback;
 		instance.attach(server, options.events ?? {});
+		instance.attach(loopback, options.events ?? {});
 		return instance;
 	}
 
+	/** Both servers share the same relay: the phone arrives over TLS, the desk on loopback. */
 	private attach(server: HttpServer, events: PhoneLinkEvents) {
 		attachWebSocketServer(server, (connection, url) => {
 			this.onSocket(connection, events, {
@@ -172,6 +196,8 @@ export class PhoneLinkServer {
 		this.desk = null;
 		this.http?.close();
 		this.http = null;
+		this.loopback?.close();
+		this.loopback = null;
 	}
 }
 

@@ -11,6 +11,8 @@ export interface PhoneLinkInfo {
 	urls: string[];
 	/** Every IPv4 LAN address on this machine — the UI lists them for hotspot setups. */
 	lanIps: string[];
+	/** Plain-HTTP port on 127.0.0.1 that carries only the editor's signalling socket. */
+	loopbackPort: number;
 }
 
 export interface PhoneLinkEvent {

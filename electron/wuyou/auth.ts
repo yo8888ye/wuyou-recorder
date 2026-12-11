@@ -40,7 +40,9 @@ try {
 
 app.on("certificate-error", (event, _wc, url, _error, _cert, callback) => {
 	try {
-		if (new URL(url).hostname === "117.72.113.2") {
+		const hostname = new URL(url).hostname;
+		// 我们的自签证书服务器与「手机连接」的回环服务：只放宽这两个，其余照系统校验。
+		if (hostname === "117.72.113.2" || hostname === "127.0.0.1" || hostname === "localhost") {
 			event.preventDefault();
 			callback(true);
 			return;
@@ -55,7 +57,7 @@ function trustOurServer() {
 	// 只对我们自己的服务器放宽证书校验（自签证书），其它域名照系统校验
 	try {
 		session.defaultSession.setCertificateVerifyProc((req, callback) => {
-			if (req.hostname === "117.72.113.2") {
+			if (req.hostname === "117.72.113.2" || req.hostname === "127.0.0.1" || req.hostname === "localhost") {
 				callback(0);
 				return;
 			}
