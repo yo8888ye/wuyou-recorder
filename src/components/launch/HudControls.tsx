@@ -6,6 +6,7 @@ import {
 	Languages,
 	NotepadText,
 	Settings,
+	Smartphone,
 } from "lucide-react";
 import {
 	cloneElement,
@@ -394,6 +395,56 @@ export const HudCameraButton = memo(function HudCameraButton({
 				onClick={locked ? undefined : onClick}
 			>
 				<CameraIcon off={!enabled} className={enabled ? "text-[#10b981]" : ""} />
+			</button>
+		</HudTooltip>
+	);
+});
+
+/**
+ * 「手机当摄像头」的入口。它比旁边的齿轮显眼一档：手机是录制里最常用的一路机位，
+ * 埋进设备设置需要先想到「去设置里找」才找得到。`live` 亮绿点表示手机画面已经回来了。
+ */
+export const HudPhoneButton = memo(function HudPhoneButton({
+	live,
+	expanded,
+	label,
+	onClick,
+}: {
+	live: boolean;
+	expanded: boolean;
+	label: string;
+	onClick: () => void;
+}) {
+	return (
+		<HudTooltip content={label}>
+			<button
+				type="button"
+				data-testid="launch-phone-link-button"
+				aria-label={label}
+				aria-expanded={expanded}
+				aria-haspopup="dialog"
+				className={`${hudIconBtnClasses} relative`}
+				onClick={onClick}
+			>
+				<Smartphone
+					size={17}
+					className={live || expanded ? "text-[#10b981]" : "text-[#7cc4a8]"}
+				/>
+				{live ? (
+					<span
+						aria-hidden
+						style={{
+							position: "absolute",
+							top: 2,
+							right: 2,
+							width: 5,
+							height: 5,
+							borderRadius: 3,
+							background: "#10b981",
+							boxShadow: "0 0 6px #10b981",
+						}}
+					/>
+				) : null}
 			</button>
 		</HudTooltip>
 	);

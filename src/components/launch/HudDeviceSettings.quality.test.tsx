@@ -67,6 +67,20 @@ function renderPanel(overrides: Partial<Parameters<typeof HudDeviceSettings>[0]>
 	return { onSelectCameraQuality };
 }
 
+describe("HudDeviceSettings 手机入口", () => {
+	it("面板第一行给出跳转，点了就走 onOpenPhoneLink", () => {
+		const onOpenPhoneLink = vi.fn();
+		renderPanel({ onOpenPhoneLink });
+		fireEvent.click(screen.getByTestId("device-settings-open-phone-link"));
+		expect(onOpenPhoneLink).toHaveBeenCalledTimes(1);
+	});
+
+	it("没有回调时不渲染这条入口", () => {
+		renderPanel();
+		expect(screen.queryByTestId("device-settings-open-phone-link")).toBeNull();
+	});
+});
+
 describe("HudDeviceSettings camera quality", () => {
 	it("offers every preset the capture pipeline knows about", () => {
 		renderPanel();

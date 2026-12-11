@@ -6,7 +6,6 @@ import { useCameraPreviewStream } from "../../hooks/useCameraPreviewStream";
 import type { MicrophoneDevice } from "../../hooks/useMicrophoneDevices";
 import { WEBCAM_QUALITY_IDS, type WebcamQualityId } from "../../hooks/webcamCaptureTarget";
 import { Tooltip } from "../ui/tooltip";
-import { PhoneLinkCard } from "./PhoneLinkCard";
 import styles from "./LaunchWindow.module.css";
 
 const LEVEL_SEGMENTS = 12;
@@ -108,6 +107,7 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 	onSelectCamera,
 	onCheckForUpdates,
 	onClose,
+	onOpenPhoneLink,
 	panelRef,
 }: {
 	detached?: boolean;
@@ -131,6 +131,8 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 	onSelectCamera: (device: CameraDevice) => void;
 	onCheckForUpdates: () => void;
 	onClose: () => void;
+	/** 手机连接现在是工具栏上的独立入口；这里只留一条跳转，不再重复挂面板。 */
+	onOpenPhoneLink?: () => void;
 	panelRef: (el: HTMLDivElement | null) => void;
 }) {
 	// Only reach for hardware that is actually there — otherwise opening the panel
@@ -147,6 +149,33 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 
 	const controls = (
 		<>
+			{/* 手机当摄像头是录制里最常用的一路机位，所以在面板第一行给入口，而不是
+			    让用户一路滚到底去发现。真正的面板由工具栏按钮打开（HudPhoneButton）。 */}
+			{onOpenPhoneLink ? (
+				<button
+					type="button"
+					data-testid="device-settings-open-phone-link"
+					onClick={onOpenPhoneLink}
+					style={{
+						display: "flex",
+						alignItems: "center",
+						justifyContent: "space-between",
+						gap: 10,
+						width: "100%",
+						marginBottom: 10,
+						padding: "9px 12px",
+						borderRadius: 10,
+						border: "1px solid rgba(16,185,129,0.45)",
+						background: "rgba(16,185,129,0.10)",
+						color: "#eaf7f1",
+						cursor: "pointer",
+						fontSize: 12.5,
+					}}
+				>
+					<span>📱 手机当摄像头 · 用手机拍人像、收声</span>
+					<span style={{ color: "#10b981", fontWeight: 600 }}>打开 ›</span>
+				</button>
+			) : null}
 			{showMicrophone ? (
 				<>
 					<div className={styles.hudMenuSectionLabel}>{labels.microphone}</div>
@@ -243,9 +272,6 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 			    version am I running?" is an app whose bug reports arrive without one. The
 			    update button is absent — not disabled — where a package manager owns the
 			    update; see electron/install-channel.ts. */}
-			{/* 手机当摄像头：不依赖任何 props，只跟 phone-link IPC 打交道。 */}
-			<PhoneLinkCard />
-
 			{versionLabel ? (
 				<>
 					<div className={styles.hudMenuSectionLabel}>{labels.about}</div>

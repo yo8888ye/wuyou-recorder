@@ -42,6 +42,7 @@ import {
 	HudMicButton,
 	HudNotesButton,
 	HudNotice,
+	HudPhoneButton,
 	HudRecordButton,
 	HudRecordingControls,
 	HudSettingsButton,
@@ -52,7 +53,9 @@ import {
 	HudUpdateButton,
 	HudWindowControls,
 } from "./HudControls";
+import { subscribePhoneStream } from "@/lib/phoneLinkStream";
 import { HudDeviceSettings, type HudDeviceSettingsLabels } from "./HudDeviceSettings";
+import { PhoneLinkCard } from "./PhoneLinkCard";
 import {
 	addHudToastsToStack,
 	computeHudAvailableHeight,
@@ -173,6 +176,9 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 	// settings panel. Overloading one button with both jobs is what made turning a
 	// camera on take two clicks.
 	const [deviceSettingsHost, setDeviceSettingsHost] = useState<Window | "inline" | null>(null);
+	// 手机连接有自己的入口和浮层：它是录制里最常用的一路机位，不该藏在设备设置底部。
+	// 「inline」= 挂在 HUD 上方，Window = 紧凑 HUD 下开的独立小窗。
+	const [phoneLinkHost, setPhoneLinkHost] = useState<Window | "inline" | null>(null);
 	const [isLanguageMenuOpen, setIsLanguageMenuOpen] = useState(false);
 	const [nativeLanguageMenuOpen, setNativeLanguageMenuOpen] = useState(false);
 	const [notificationWindow, setNotificationWindow] = useState<Window | null>(null);
@@ -192,12 +198,16 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 		null,
 	);
 	const [isCheckingForUpdates, setIsCheckingForUpdates] = useState(false);
+	// 手机画面是否已经回来了 —— 只用来点亮工具栏按钮上的绿点，状态本身由面板持有。
+	const [phoneLive, setPhoneLive] = useState(false);
 	/**
 	 * Narrower than [`isLinuxHud`] on purpose: without the helper the recorder
 	 * falls back to Chromium's capture, which DOES take a source id, so the
 	 * in-app picker has to stay for that case.
 	 */
 	const portalOwnsSource = usePortalOwnsSource();
+
+	useEffect(() => subscribePhoneStream((stream) => setPhoneLive(stream !== null)), []);
 
 	const isVertical = trayLayout === "vertical";
 	const hudLayout = useMemo(
@@ -206,7 +216,9 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 	);
 	const isDeviceSettingsOpen = deviceSettingsHost !== null;
 	const settingsPopup = deviceSettingsHost === "inline" ? null : deviceSettingsHost;
-	const isPopoverOpen = isLanguageMenuOpen || isDeviceSettingsOpen;
+	const isPhoneLinkOpen = phoneLinkHost !== null;
+	const phoneLinkPopup = phoneLinkHost === "inline" ? null : phoneLinkHost;
+	const isPopoverOpen = isLanguageMenuOpen || isDeviceSettingsOpen || isPhoneLinkOpen;
 	const controlsLocked = recording || saving;
 
 	const settingsTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -369,10 +381,15 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 		setDeviceSettingsHost(null);
 		if (settingsPopup && !settingsPopup.closed) settingsPopup.close();
 	}, [settingsPopup]);
+	const closePhoneLink = useCallback(() => {
+		setPhoneLinkHost(null);
+		if (phoneLinkPopup && !phoneLinkPopup.closed) phoneLinkPopup.close();
+	}, [phoneLinkPopup]);
 	const closePopovers = useCallback(() => {
 		closeDeviceSettings();
+		closePhoneLink();
 		setIsLanguageMenuOpen(false);
-	}, [closeDeviceSettings]);
+	}, [closeDeviceSettings, closePhoneLink]);
 
 	useEffect(() => {
 		if (!isPopoverOpen || isCompactHud) return;
@@ -1125,8 +1142,25 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 			: "inline";
 		if (!host) return;
 		setIsLanguageMenuOpen(false);
+		closePhoneLink();
 		setDeviceSettingsHost(host);
-	}, [closeDeviceSettings, controlsLocked, isCompactHud, isDeviceSettingsOpen]);
+	}, [closeDeviceSettings, closePhoneLink, controlsLocked, isCompactHud, isDeviceSettingsOpen]);
+
+	const togglePhoneLink = useCallback(() => {
+		// 录制中锁住：换摄像头流会让正在录的那一路断掉（见 handleSelectCameraQuality 的注释）。
+		if (controlsLocked) return;
+		if (isPhoneLinkOpen) {
+			closePhoneLink();
+			return;
+		}
+		const host = isCompactHud
+			? window.open("about:blank", "openscreen-hud-phone", "popup")
+			: "inline";
+		if (!host) return;
+		closeDeviceSettings();
+		setIsLanguageMenuOpen(false);
+		setPhoneLinkHost(host);
+	}, [closeDeviceSettings, closePhoneLink, controlsLocked, isCompactHud, isPhoneLinkOpen]);
 
 	const handleSelectLocale = useCallback(
 		(nextLocale: string) => {
@@ -1345,6 +1379,34 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 		</div>
 	) : null;
 
+	const phoneLinkPanel = isPhoneLinkOpen ? (
+		<div
+			ref={setPopoverEl}
+			className={styles.hudModal}
+			data-testid="hud-phone-link-panel"
+			style={{ padding: 14 }}
+		>
+			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+				<span style={{ fontSize: 14, fontWeight: 600 }}>手机当摄像头</span>
+				<button
+					type="button"
+					onClick={closePhoneLink}
+					style={{
+						border: "none",
+						background: "none",
+						color: "inherit",
+						opacity: 0.7,
+						cursor: "pointer",
+						fontSize: 12.5,
+					}}
+				>
+					关闭
+				</button>
+			</div>
+			<PhoneLinkCard />
+		</div>
+	) : null;
+
 	const deviceSettings = isDeviceSettingsOpen ? (
 		<HudDeviceSettings
 			detached={settingsPopup !== null}
@@ -1369,6 +1431,7 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 			onSelectCamera={handleSelectCameraDevice}
 			onCheckForUpdates={handleCheckForUpdates}
 			onClose={closeDeviceSettings}
+			onOpenPhoneLink={togglePhoneLink}
 			panelRef={setPopoverEl}
 		/>
 	) : null;
@@ -1388,6 +1451,11 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 			onPointerMove={handleRootPointerMove}
 			onPointerLeave={handlePointerLeave}
 		>
+			{phoneLinkPopup && phoneLinkPanel && (
+				<HudDetachedWindow popup={phoneLinkPopup} title="手机当摄像头" onClose={closePhoneLink}>
+					{phoneLinkPanel}
+				</HudDetachedWindow>
+			)}
 			{settingsPopup && deviceSettings && (
 				<HudDetachedWindow
 					popup={settingsPopup}
@@ -1494,6 +1562,12 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 									onClick={cameraPreview.toggle}
 								/>
 							)}
+							<HudPhoneButton
+								live={phoneLive}
+								expanded={isPhoneLinkOpen}
+								label="手机当摄像头（连接手机）"
+								onClick={togglePhoneLink}
+							/>
 							<HudSettingsButton
 								buttonRef={settingsTriggerRef}
 								locked={controlsLocked}
@@ -1595,6 +1669,7 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 				{!isCompactHud && (isPopoverOpen || hasNotices) && (
 					// column-reverse: first child sits closest to the bar.
 					<div className={styles.hudAbove}>
+						{phoneLinkPanel}
 						{deviceSettings}
 
 						{isLanguageMenuOpen && (
