@@ -415,16 +415,18 @@
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 /* 手机连接那一格：读起来是模式条的一部分，但描边用品牌橙，提示它是动作不是模式。 */
+/* 浅色主题下橙色要压深一档：默认主题是浅底（--surface-1 #f1f5f9），
+   #ff9a4d 压在上面对比度只有 2:1 出头，13px 的字直接糊掉。 */
 .phoneTab {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	gap: 5px;
 	padding: 5px 12px;
-	border: 1px solid rgba(255, 122, 26, 0.42) !important;
+	border: 1px solid rgba(217, 96, 12, 0.45) !important;
 	border-radius: 9px;
-	background: rgba(255, 122, 26, 0.1);
-	color: #ff9a4d !important;
+	background: rgba(255, 122, 26, 0.12);
+	color: #c2410c !important;
 	font-size: 13px;
 	font-weight: 600;
 	cursor: pointer;
@@ -433,9 +435,17 @@
 		transform var(--motion-fast) var(--ease);
 }
 .phoneTab:hover {
-	background: rgba(255, 122, 26, 0.18);
-	border-color: rgba(255, 122, 26, 0.7) !important;
+	background: rgba(255, 122, 26, 0.2);
+	border-color: rgba(217, 96, 12, 0.72) !important;
 	transform: translateY(-1px);
+}
+/* 深色主题回到原来的亮橙，深场上浅橙才够亮。 */
+:global(:root[data-theme="dark"]) .phoneTab {
+	border-color: rgba(255, 122, 26, 0.42) !important;
+	color: #ff9a4d !important;
+}
+:global(:root[data-theme="dark"]) .phoneTab:hover {
+	border-color: rgba(255, 122, 26, 0.7) !important;
 }
 .phoneTab[data-open="true"] {
 	background: linear-gradient(180deg, #ff9840, #ff7a1a);
@@ -544,17 +554,7 @@
 		font-size: 12px;
 		max-width: 90px;
 	}
-.phoneTabDot {
-	position: absolute;
-	top: 3px;
-	right: 3px;
-	width: 5px;
-	height: 5px;
-	border-radius: 999px;
-	background: #12b981;
-	box-shadow: 0 0 6px #12b981;
-}
-.exportBtn {
+	.exportBtn {
 		padding: 0 10px;
 		gap: 5px;
 		font-size: 12px;
