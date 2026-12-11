@@ -4,7 +4,11 @@ import { useAudioLevelMeter } from "../../hooks/useAudioLevelMeter";
 import type { CameraDevice } from "../../hooks/useCameraDevices";
 import { useCameraPreviewStream } from "../../hooks/useCameraPreviewStream";
 import type { MicrophoneDevice } from "../../hooks/useMicrophoneDevices";
-import { WEBCAM_QUALITY_IDS, type WebcamQualityId } from "../../hooks/webcamCaptureTarget";
+import {
+	WEBCAM_QUALITY_IDS,
+	WEBCAM_QUALITY_PRESETS,
+	type WebcamQualityId,
+} from "../../hooks/webcamCaptureTarget";
 import { Tooltip } from "../ui/tooltip";
 import styles from "./LaunchWindow.module.css";
 
@@ -108,6 +112,7 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 	onCheckForUpdates,
 	onClose,
 	onOpenPhoneLink,
+	captureActive = false,
 	panelRef,
 }: {
 	detached?: boolean;
@@ -133,6 +138,12 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 	onClose: () => void;
 	/** 手机连接现在是工具栏上的独立入口；这里只留一条跳转，不再重复挂面板。 */
 	onOpenPhoneLink?: () => void;
+	/**
+	 * 录制进行中。Windows 原生采集由 helper 独占摄像头，这里的自检预览必须让位：
+	 * 面板开着预览同时录制，Chromium 会先把设备抓在手里，helper 打开成功却一帧
+	 * 都拿不到，最后落一个 0 字节的 webcam 文件（`the webcam file is empty`）。
+	 */
+	captureActive?: boolean;
 	panelRef: (el: HTMLDivElement | null) => void;
 }) {
 	// Only reach for hardware that is actually there — otherwise opening the panel
@@ -143,9 +154,14 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 		deviceId: activeMicId && activeMicId !== "default" ? activeMicId : undefined,
 	});
 	const { stream, error: previewError } = useCameraPreviewStream({
-		enabled: hasCamera,
+		enabled: hasCamera && !captureActive,
 		deviceId: activeCameraId,
 	});
+	// 摄像头真实上限：预设高于它的那几档选中也只是「请求」，用来提前说清楚。
+	const cameraMax = stream?.getVideoTracks()[0]?.getCapabilities?.() as
+		| { width?: { max?: number } }
+		| undefined;
+	const cameraMaxWidth = typeof cameraMax?.width?.max === "number" ? cameraMax.width.max : undefined;
 
 	const controls = (
 		<>
@@ -252,7 +268,15 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 								onClick={() => onSelectCameraQuality(quality)}
 								className={`${styles.languageMenuItem} ${isActive ? styles.languageMenuItemActive : ""}`}
 							>
-								<span className="truncate">{labels.cameraQualityOptions[quality]}</span>
+								<span className="truncate">
+									{labels.cameraQualityOptions[quality]}
+									{cameraMaxWidth !== undefined &&
+										WEBCAM_QUALITY_PRESETS[quality].width > cameraMaxWidth ? (
+										<span style={{ opacity: 0.6, fontSize: 11 }}>
+											（本机摄像头不支持）
+										</span>
+									) : null}
+								</span>
 								{isActive ? <Check size={11} className="text-white/85" /> : null}
 							</button>
 						);
@@ -260,11 +284,17 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 					<div className={styles.hudModalMeterRow}>
 						<span className={styles.hudModalMeterLabel}>{labels.preview}</span>
 					</div>
-					<CameraPreview
-						stream={stream}
-						error={previewError}
-						unavailableLabel={labels.previewUnavailable}
-					/>
+					{captureActive ? (
+						<div style={{ fontSize: 12, opacity: 0.75, lineHeight: 1.6 }}>
+							录制进行中：摄像头已交给采集端独占，这里暂停自检预览（否则采集端会拿不到画面）。
+						</div>
+					) : (
+						<CameraPreview
+							stream={stream}
+							error={previewError}
+							unavailableLabel={labels.previewUnavailable}
+						/>
+					)}
 				</>
 			) : null}
 

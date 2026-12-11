@@ -67,6 +67,23 @@ function renderPanel(overrides: Partial<Parameters<typeof HudDeviceSettings>[0]>
 	return { onSelectCameraQuality };
 }
 
+describe("HudDeviceSettings 录制中让位", () => {
+	it("录制时不打开自检预览，并说明原因", () => {
+		const gum = vi.fn();
+		const original = navigator.mediaDevices;
+		// @ts-expect-error jsdom 没有 mediaDevices，挂个探针就够断言「有没有去抢摄像头」。
+		navigator.mediaDevices = { getUserMedia: gum };
+		try {
+			renderPanel({ captureActive: true });
+			expect(gum).not.toHaveBeenCalled();
+			expect(screen.getByText(/录制进行中/)).toBeTruthy();
+		} finally {
+			// @ts-expect-error 还原
+			navigator.mediaDevices = original;
+		}
+	});
+});
+
 describe("HudDeviceSettings 手机入口", () => {
 	it("面板第一行给出跳转，点了就走 onOpenPhoneLink", () => {
 		const onOpenPhoneLink = vi.fn();

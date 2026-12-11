@@ -1432,6 +1432,7 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 			onCheckForUpdates={handleCheckForUpdates}
 			onClose={closeDeviceSettings}
 			onOpenPhoneLink={togglePhoneLink}
+			captureActive={recording}
 			panelRef={setPopoverEl}
 		/>
 	) : null;
