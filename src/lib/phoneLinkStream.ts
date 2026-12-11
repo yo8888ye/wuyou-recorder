@@ -15,6 +15,7 @@ export function readPhoneLinkSettings(): PhoneLinkSettings {
 		const parsed = JSON.parse(raw) as Partial<PhoneLinkSettings>;
 		return {
 			cameraMode: parsed.cameraMode === "dual" ? "dual" : "phone-only",
+			cameraLayout: parsed.cameraLayout === "pip" ? "pip" : "side-by-side",
 			micMode: parsed.micMode === "mix" ? "mix" : "phone-only",
 			lastCode: typeof parsed.lastCode === "string" ? parsed.lastCode : undefined,
 		};

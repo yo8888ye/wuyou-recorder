@@ -20,10 +20,16 @@ export interface PhoneLinkEvent {
 
 /**
  * 机位方案：`phone-only` 只用手机（笔记本自带摄像头关掉），`dual` 电脑 + 手机
- * 两路同时录。两路合成要 native 合成器支持第二路 webcam，2.7.0 先落地单机位，
- * dual 的开关先存下来，由 2.7.1 接通。
+ * 两路同时录。合成在渲染进程的 canvas 上完成（见 `cameraComposite.ts`），
+ * 录制链路拿到的仍是一路摄像头流；Windows 原生路径由主进程把这份合成流补挂进会话。
  */
 export type PhoneCameraMode = "phone-only" | "dual";
+
+/**
+ * 双机位的排布：并排（电脑在左、手机在右）或画中画（电脑铺满、手机在左下角）。
+ * 合成发生在渲染进程的 canvas 上，所以这一项只影响那张画布，不牵动合成器。
+ */
+export type PhoneCameraLayout = "side-by-side" | "pip";
 
 /**
  * 麦克风方案：`phone-only` 只用手机麦（笔记本麦克风关掉），`mix` 两路混音。
@@ -34,6 +40,7 @@ export type PhoneMicMode = "phone-only" | "mix";
 
 export interface PhoneLinkSettings {
 	cameraMode: PhoneCameraMode;
+	cameraLayout: PhoneCameraLayout;
 	micMode: PhoneMicMode;
 	/** Remembered so a re-pair does not require retyping the code on the phone. */
 	lastCode?: string;
@@ -41,5 +48,6 @@ export interface PhoneLinkSettings {
 
 export const DEFAULT_PHONE_LINK_SETTINGS: PhoneLinkSettings = {
 	cameraMode: "phone-only",
+	cameraLayout: "side-by-side",
 	micMode: "phone-only",
 };

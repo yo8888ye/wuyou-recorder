@@ -10,6 +10,7 @@ import {
 	readPhoneLinkSettings,
 	resolvePhoneMicTrack,
 } from "@/lib/phoneLinkStream";
+import { type CameraCompositeHandle, createCameraComposite } from "@/lib/cameraComposite";
 import {
 	type NativeLinuxRecordingRequest,
 	portalOwnsSourceSelection,
@@ -134,6 +135,11 @@ type NativeWindowsRecordingHandle = {
 	recordingId: number;
 	finalizing: boolean;
 	paused: boolean;
+	/**
+	 * 双机位的合成画面由渲染端录，比原生开始早一点点——与 macOS 的
+	 * `webcamOffsetMs` 同义（负数）。没有合成时缺省。
+	 */
+	webcamOffsetMs?: number;
 };
 
 type NativeMacRecordingHandle = {
@@ -413,6 +419,12 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 
 	const screenRecorder = useRef<RecorderHandle | null>(null);
 	const webcamRecorder = useRef<RecorderHandle | null>(null);
+	/**
+	 * 双机位那张 canvas 的把手：acquire 期间持有，teardown 时停掉它的 capture 轨道。
+	 * 同时用来判断「当前摄像头流是不是合成出来的」——Windows 原生路径要据此
+	 * 让 helper 别去开电脑摄像头（设备独占），改由渲染端录这份合成画面。
+	 */
+	const cameraComposite = useRef<CameraCompositeHandle | null>(null);
 	const nativeWindowsRecording = useRef<NativeWindowsRecordingHandle | null>(null);
 	const nativeMacRecording = useRef<NativeMacRecordingHandle | null>(null);
 	const startingNativeMacRecordingId = useRef<number | null>(null);
@@ -591,15 +603,35 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			try {
 				// 「手机当摄像头」：单机位模式下，手机回传的 MediaStream 直接顶替
 				// getUserMedia 的画面，后续录制/合成路径不用再区分来源。
-				const phoneStream =
-					readPhoneLinkSettings().cameraMode === "phone-only" ? getPhoneCameraStream() : null;
-				const stream =
-					phoneStream ??
-					(await navigator.mediaDevices.getUserMedia({
-						audio: false,
-						video: webcamVideoConstraints(webcamDeviceId, webcamQuality),
-					}));
-				fromPhone = phoneStream != null;
+				const settings = readPhoneLinkSettings();
+				const phoneStream = getPhoneCameraStream();
+				const wantsPhoneOnly = settings.cameraMode === "phone-only" && phoneStream != null;
+				const wantsDual = settings.cameraMode === "dual" && phoneStream != null;
+				const computerStream = wantsPhoneOnly
+					? null
+					: await navigator.mediaDevices.getUserMedia({
+							audio: false,
+							video: webcamVideoConstraints(webcamDeviceId, webcamQuality),
+						});
+				// 双机位：两路都画进一张 canvas，上层当一路摄像头用。
+				if (wantsDual && computerStream && phoneStream) {
+					const composite = createCameraComposite(computerStream, phoneStream, settings.cameraLayout);
+					cameraComposite.current = composite;
+					const stream = composite.stream;
+					if (cancelled || thisAcquireId !== webcamAcquireId.current) {
+						composite.stop();
+						cameraComposite.current = null;
+						computerStream.getTracks().forEach((track) => track.stop());
+						return;
+					}
+					acquiredStream = stream;
+					webcamStream.current = stream;
+					setWebcamPreviewStream(stream);
+					webcamReady.current = true;
+					return;
+				}
+				const stream: MediaStream = wantsPhoneOnly && phoneStream ? phoneStream : (computerStream as MediaStream);
+				fromPhone = stream === phoneStream;
 
 				if (cancelled || thisAcquireId !== webcamAcquireId.current) {
 					stream.getTracks().forEach((track) => {
@@ -655,6 +687,10 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 		return () => {
 			cancelled = true;
 			webcamReady.current = false;
+			if (cameraComposite.current) {
+				cameraComposite.current.stop();
+				cameraComposite.current = null;
+			}
 			if (acquiredStream) {
 				acquiredStream.getTracks().forEach((track) => {
 					track.onended = null;
@@ -831,6 +867,11 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 		};
 
 		let handedOver = false;
+		// 双机位的 sidecar 在原生录制开始时就在录，停止时它还开着。
+		const activeWebcamRecorder = webcamRecorder.current;
+		const durationMs = getRecordingDurationMs();
+		const webcamHeadStartMs = Math.max(0, -(activeNativeRecording.webcamOffsetMs ?? 0));
+		if (activeWebcamRecorder) webcamRecorder.current = null;
 		try {
 			const result = await window.electronAPI.stopNativeWindowsRecording(discard);
 			if (discard || result.discarded) {
@@ -863,8 +904,41 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			if (result.webcamDropped) {
 				toast.error(tRef.current("recording.cameraCaptureUnavailable"));
 			}
-			if (result.session) {
-				await window.electronAPI.setCurrentRecordingSession(result.session);
+			let session = result.session ?? null;
+			if (activeWebcamRecorder && result.path && !discard) {
+				try {
+					const fileName = `${RECORDING_FILE_PREFIX}${activeNativeRecording.recordingId}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`;
+					const asset = await finalizeWebcamAsset(
+						activeWebcamRecorder,
+						fileName,
+						durationMs + webcamHeadStartMs,
+						"Windows",
+					);
+					if (asset.asset) {
+						const attached = await window.electronAPI.attachNativeWinWebcamRecording({
+							screenVideoPath: result.path,
+							recordingId: activeNativeRecording.recordingId,
+							webcam: asset.asset,
+							durationMs: durationMs + webcamHeadStartMs,
+							...(activeNativeRecording.webcamOffsetMs !== undefined
+								? { webcamOffsetMs: activeNativeRecording.webcamOffsetMs }
+								: {}),
+						});
+						if (attached.success && attached.session) {
+							session = attached.session;
+						} else {
+							console.error("Failed to attach dual-camera webcam:", attached.error);
+							toast.error(tRef.current("recording.cameraCaptureUnavailable"));
+						}
+					} else if (asset.error) {
+						console.error("Dual-camera webcam was empty:", asset.error);
+					}
+				} catch (error) {
+					console.error("Failed to save dual-camera webcam:", error);
+				}
+			}
+			if (session) {
+				await window.electronAPI.setCurrentRecordingSession(session);
 			} else if (result.path) {
 				await window.electronAPI.setCurrentVideoPath(result.path);
 			}
@@ -886,7 +960,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			}
 			setSaving(false);
 		}
-	}, []);
+	}, [getRecordingDurationMs]);
 
 	const finalizeNativeMacRecording = useCallback(
 		async (discard = false) => {
@@ -1310,6 +1384,9 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 		countdownRunToken?: number,
 	) => {
 		let releasedCamera = false;
+		// Out here so the `finally` sees it: a composite sidecar that never reached a take
+		// must be thrown away instead of holding an encoder open.
+		let dualWebcamRecorder: RecorderHandle | null = null;
 		try {
 			const platform = window.electronAPI.getPlatform();
 			if (platform !== "win32") {
@@ -1338,23 +1415,37 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			const sourceType = selectedSource.id.startsWith("window:") ? "window" : "display";
 			const windowHandle = parseWindowHandleFromSourceId(selectedSource.id);
 			let webcamIdentity = { deviceId: webcamDeviceId, deviceName: webcamDeviceName };
+			// 双机位：cameraComposite 已经把电脑摄像头和手机画在一张 canvas 上，这一路
+			// 只能由渲染端录（helper 要开设备就得独占电脑摄像头，手机那路它又看不见）。
+			// 所以这里让 helper 关掉 webcam，合成画面录成 sidecar，停止后再挂进会话。
+			const dualCapture = webcamEnabled && cameraComposite.current != null;
+			let dualWebcamStartedAtMs = 0;
 			if (webcamEnabled) {
 				await waitForWebcamReady();
 				if (!isCountdownRunActive(countdownRunToken)) {
 					return true;
 				}
-				// Read the device off the live track before letting go of it: this is
-				// the only moment where the id and the name are known to describe the
-				// same camera (see readWebcamDeviceIdentity).
-				webcamIdentity = readWebcamDeviceIdentity();
-				// Release the renderer-side validation stream before asking the native
-				// helper to open the same device: most webcams only allow one exclusive
-				// capture session, and native (Media Foundation/DirectShow) now owns
-				// webcam capture directly, sharing the same recording-start clock as
-				// screen video and audio instead of racing a separately-started browser
-				// MediaRecorder against the helper's own process-spawn/WGC-init latency.
-				stopWebcamPreviewStream();
-				releasedCamera = true;
+				if (dualCapture && webcamStream.current) {
+					dualWebcamStartedAtMs = performance.now();
+					dualWebcamRecorder = createRecorderHandle(
+						webcamStream.current,
+						webcamRecorderOptions(webcamStream.current),
+						`${RECORDING_FILE_PREFIX}${activeRecordingId}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`,
+					);
+				} else {
+					// Read the device off the live track before letting go of it: this is
+					// the only moment where the id and the name are known to describe the
+					// same camera (see readWebcamDeviceIdentity).
+					webcamIdentity = readWebcamDeviceIdentity();
+					// Release the renderer-side validation stream before asking the native
+					// helper to open the same device: most webcams only allow one exclusive
+					// capture session, and native (Media Foundation/DirectShow) now owns
+					// webcam capture directly, sharing the same recording-start clock as
+					// screen video and audio instead of racing a separately-started browser
+					// MediaRecorder against the helper's own process-spawn/WGC-init latency.
+					stopWebcamPreviewStream();
+					releasedCamera = true;
+				}
 			}
 			const request: NativeWindowsRecordingRequest = {
 				recordingId: activeRecordingId,
@@ -1383,7 +1474,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 					},
 				},
 				webcam: {
-					enabled: webcamEnabled,
+					enabled: webcamEnabled && !dualCapture,
 					deviceId: webcamIdentity.deviceId,
 					deviceName: webcamIdentity.deviceName,
 					width: webcamPresetFor(webcamQuality).width,
@@ -1422,7 +1513,12 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 				recordingId: result.recordingId,
 				finalizing: false,
 				paused: false,
+				...(dualWebcamRecorder
+					? { webcamOffsetMs: -Math.round(performance.now() - dualWebcamStartedAtMs) }
+					: {}),
 			};
+			if (dualWebcamRecorder) webcamRecorder.current = dualWebcamRecorder;
+			dualWebcamRecorder = null;
 			accumulatedDurationMs.current = 0;
 			segmentStartedAt.current = Date.now();
 			allowAutoFinalize.current = true;
@@ -1435,6 +1531,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			// The main process answers only once the failed helper is gone, so the camera is free.
 			if (releasedCamera) setWebcamPreviewGeneration((generation) => generation + 1);
 			throw error;
+		} finally {
+			if (dualWebcamRecorder) discardUnstartedRecorder(dualWebcamRecorder);
 		}
 	};
 

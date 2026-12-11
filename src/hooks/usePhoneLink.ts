@@ -134,7 +134,7 @@ export function usePhoneLink() {
 
 	// One listener for the whole session: signalling is a single stream of JSON.
 	useEffect(() => {
-		const dispose = window.electronAPI.onPhoneLinkEvent?.((event: PhoneLinkEvent) => {
+		const dispose = window.electronAPI?.onPhoneLinkEvent?.((event: PhoneLinkEvent) => {
 			if (event.type === "phone-connected") {
 				patch({ status: "waiting", message: "手机已接入，正在建立画面连接" });
 				void offer();
@@ -248,7 +248,7 @@ export function usePhoneLink() {
 
 	const start = useCallback(async () => {
 		patch({ status: "waiting", message: "正在启动手机连接服务…" });
-		const info = await window.electronAPI.phoneLinkStart?.();
+		const info = await window.electronAPI?.phoneLinkStart?.();
 		if (!info) {
 			patch({ status: "error", message: "手机连接服务启动失败" });
 			return null;
@@ -269,7 +269,7 @@ export function usePhoneLink() {
 		const socket = socketRef.current;
 		socketRef.current = null;
 		socket?.close();
-		await window.electronAPI.phoneLinkStop?.();
+		await window.electronAPI?.phoneLinkStop?.();
 		peerRef.current?.close();
 		peerRef.current = null;
 		publishPhoneStream(null);
@@ -277,12 +277,12 @@ export function usePhoneLink() {
 	}, [patch]);
 
 	const regenerateCode = useCallback(async () => {
-		const code = await window.electronAPI.phoneLinkNewCode?.();
+		const code = await window.electronAPI?.phoneLinkNewCode?.();
 		if (!code) return null;
 		peerRef.current?.close();
 		peerRef.current = null;
 		publishPhoneStream(null);
-		const current = await window.electronAPI.phoneLinkInfo?.();
+		const current = await window.electronAPI?.phoneLinkInfo?.();
 		setState((previous) =>
 			previous.info
 				? {

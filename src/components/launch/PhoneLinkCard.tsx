@@ -2,7 +2,7 @@ import { Copy, Mic, MicOff, Phone, RefreshCw, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { usePhoneLink } from "../../hooks/usePhoneLink";
-import type { PhoneCameraMode, PhoneMicMode } from "../../lib/phoneLink";
+import type { PhoneCameraLayout, PhoneCameraMode, PhoneMicMode } from "../../lib/phoneLink";
 
 /**
  * "手机当摄像头" — 打开一个局域网配对服务，手机扫码/输码连上来之后，手机的前后摄
@@ -39,11 +39,15 @@ export function PhoneLinkCard() {
 
 	const cameraOptions: { id: PhoneCameraMode; label: string; hint: string }[] = [
 		{ id: "phone-only", label: "单机位（仅手机）", hint: "录制只取手机画面" },
-		{ id: "dual", label: "两机位（电脑+手机）", hint: "合成第二路，2.7.1 接通" },
+		{ id: "dual", label: "两机位（电脑+手机）", hint: "两路合成一张画面：电脑在左、手机在右（或画中画）" },
+	];
+	const layoutOptions: { id: PhoneCameraLayout; label: string; hint: string }[] = [
+		{ id: "side-by-side", label: "并排（左电脑右手机）", hint: "两格等宽，适合板书特写＋讲解全景" },
+		{ id: "pip", label: "画中画（手机在左下角）", hint: "电脑画面铺满，手机作为小窗叠上去" },
 	];
 	const micOptions: { id: PhoneMicMode; label: string; hint: string }[] = [
 		{ id: "phone-only", label: "单麦克风（用手机麦）", hint: "笔记本麦关掉" },
-		{ id: "mix", label: "两路混音（电脑+手机）", hint: "叠成一路，2.7.1 接通" },
+		{ id: "mix", label: "两路混音（电脑+手机）", hint: "两路叠成一路交给录制" },
 	];
 
 	return (
@@ -187,6 +191,22 @@ export function PhoneLinkCard() {
 								/>
 							))}
 						</div>
+						{link.settings.cameraMode === "dual" ? (
+							<>
+								<div style={{ margin: "8px 0 4px", opacity: 0.7 }}>排布</div>
+								<div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+									{layoutOptions.map((option) => (
+										<Chip
+											key={option.id}
+											active={link.settings.cameraLayout === option.id}
+											label={option.label}
+											title={option.hint}
+											onClick={() => link.updateSettings({ cameraLayout: option.id })}
+										/>
+									))}
+								</div>
+							</>
+						) : null}
 						<div style={{ margin: "8px 0 4px", opacity: 0.7 }}>麦克风</div>
 						<div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
 							{micOptions.map((option) => (

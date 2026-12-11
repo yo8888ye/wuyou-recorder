@@ -4267,6 +4267,21 @@ export function registerIpcHandlers(
 		},
 	);
 
+	/**
+	 * Windows 双机位：helper 不开摄像头（设备独占会跟渲染端的合成画布打架），
+	 * 合成画面由渲染端录成 sidecar，停止原生录制后在这里挂进同一个会话。
+	 * 函数体与 macOS/Linux 完全相同，只有平台守卫不同。
+	 */
+	ipcMain.handle(
+		"attach-native-win-webcam-recording",
+		async (_, payload: AttachNativeMacWebcamRecordingInput) => {
+			if (process.platform !== "win32") {
+				return { success: false, error: "Native Windows webcam attachment requires Windows." };
+			}
+			return attachNativeWebcamRecording("Windows", payload);
+		},
+	);
+
 	ipcMain.handle("store-recorded-session", async (_, payload: StoreRecordedSessionInput) => {
 		try {
 			return await storeRecordedSessionFiles(payload);

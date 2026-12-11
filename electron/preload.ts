@@ -338,6 +338,16 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	}) => {
 		return ipcRenderer.invoke("attach-native-linux-webcam-recording", payload);
 	},
+	attachNativeWinWebcamRecording: (payload: {
+		screenVideoPath: string;
+		recordingId: number;
+		webcam: import("../src/lib/recordingSession").RecordedVideoAssetInput;
+		cursorCaptureMode?: import("../src/lib/recordingSession").CursorCaptureMode;
+		durationMs?: number;
+		webcamOffsetMs?: number;
+	}) => {
+		return ipcRenderer.invoke("attach-native-win-webcam-recording", payload);
+	},
 	startNativeWindowsRecording: (request: NativeWindowsRecordingRequest) => {
 		return ipcRenderer.invoke("start-native-windows-recording", request);
 	},
