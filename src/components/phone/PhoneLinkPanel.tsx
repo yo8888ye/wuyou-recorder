@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { usePhoneLink } from "../../hooks/usePhoneLink";
 import type { PhoneCameraLayout, PhoneCameraMode, PhoneMicMode } from "../../lib/phoneLink";
+import { qrCodeSvg } from "../../lib/qr";
 import styles from "./PhoneLinkPanel.module.css";
 
 /**
@@ -47,6 +48,11 @@ export function PhoneLinkPanel({ onClose }: { onClose?: () => void }) {
 					: link.status === "idle"
 						? "未连接"
 						: "等待手机";
+
+	// 二维码与配对码等价：扫码直接打开同一个地址，手动输入则走配对码。
+	// 二维码直接带配对码：扫码打开就是连着，不用再敲数字；手输配对码走另一条路。
+	const qrUrl = link.info ? `${link.info.urls[0]}?code=${link.info.code}` : "";
+	const qrSvg = qrCodeSvg(qrUrl);
 
 	const cameraOptions: { id: PhoneCameraMode; label: string; hint: string }[] = [
 		{ id: "phone-only", label: "单机位", hint: "录制只取手机画面" },
@@ -111,6 +117,33 @@ export function PhoneLinkPanel({ onClose }: { onClose?: () => void }) {
 			{open ? (
 				<>
 					<div className={styles.pairCard}>
+						<div className={styles.pairHead}>
+							<span>手机扫码，或手动输入配对码</span>
+							<span className={styles.pairOr}>二选一</span>
+						</div>
+						<div className={styles.qrWrap}>
+							{qrSvg ? (
+								<div
+									className={styles.qrImage}
+									// 自绘 SVG（见 lib/qr.ts），不加载任何外部图片资源。
+									dangerouslySetInnerHTML={{ __html: qrSvg }}
+								/>
+							) : (
+								<div className={styles.qrFallback}>二维码生成中…</div>
+							)}
+							<div className={styles.qrSide}>
+								<span className={styles.qrTip}>
+									手机相机/微信扫一扫打开；也可以打开下面地址后输入配对码。
+								</span>
+								<button
+									type="button"
+									className={styles.qrCopy}
+									onClick={() => void copy(link.info?.urls[0] ?? "")}
+								>
+									<Copy size={11} /> 复制网址
+								</button>
+							</div>
+						</div>
 						<div className={styles.pairRow}>
 							<span className={styles.pairLabel}>
 								配对码
@@ -207,7 +240,7 @@ export function PhoneLinkPanel({ onClose }: { onClose?: () => void }) {
 					</div>
 
 					<div className={styles.hint}>
-						手机打开上面地址、输入配对码。没有 WiFi：手机开热点，地址改用
+						扫码或打开上面地址、输入配对码。没有 WiFi：手机开热点，地址改用
 						<b>{link.info?.lanIps[0] ?? "本机局域网 IP"}</b>。
 						<div className={styles.hintFine}>
 							证书提示「不安全」点继续访问；iPhone 需在「证书信任设置」里信任本机。

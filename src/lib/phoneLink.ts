@@ -16,8 +16,14 @@ export interface PhoneLinkInfo {
 }
 
 export interface PhoneLinkEvent {
-	type: "phone-connected" | "phone-disconnected" | "error";
+	type: "phone-connected" | "phone-disconnected" | "error" | "signal";
 	message?: string;
+	/**
+	 * Only for `signal`: one signalling payload (offer/answer/ice/need-offer…) that
+	 * the main process relayed from the phone. Main owns the desk end of the relay,
+	 * so the renderer never opens a socket of its own.
+	 */
+	payload?: unknown;
 }
 
 /**

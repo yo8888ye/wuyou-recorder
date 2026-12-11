@@ -70,6 +70,8 @@ interface Window {
 		phoneLinkStop?: () => Promise<boolean>;
 		phoneLinkInfo?: () => Promise<import("../src/lib/phoneLink").PhoneLinkInfo | null>;
 		phoneLinkNewCode?: () => Promise<string | null>;
+		/** 信令（offer/answer/ice…）交给主进程转发给手机，渲染端不再自己开 WebSocket。 */
+		phoneLinkSignal?: (message: unknown) => void;
 		onPhoneLinkEvent?: (
 			callback: (event: import("../src/lib/phoneLink").PhoneLinkEvent) => void,
 		) => () => void;

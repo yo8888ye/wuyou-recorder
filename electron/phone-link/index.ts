@@ -2,64 +2,84 @@
 // reports status back. The server only starts on demand — a desktop that never
 // uses the phone should not have an open port.
 //
-// The editor's own signalling socket lives in the renderer (see usePhoneLink):
-// it dials `wss://127.0.0.1:<port>`. That needs the self-signed certificate to be
-// accepted, so the verify proc below whitelists exactly that loopback endpoint
-// and lets Chromium verify everything else normally.
+// The editor's half of the signalling used to be a WebSocket dialled from the
+// renderer (`wss://127.0.0.1:<port>`, later `ws://127.0.0.1:<loopbackPort>`); the
+// certificate for the TLS one had to be whitelisted below. In the packed app that
+// socket sometimes never opened at all, and a missing desk socket fails silently —
+// the phone just waits forever — so pairing looked "connected on the phone, dead on
+// the PC". Main now owns the desk end of the relay (`PhoneLinkServer.bindDesk`)
+// and passes messages over IPC, so there is one signalling path that the renderer
+// network stack cannot refuse.
 
-import { app, session, type IpcMain, type WebContents } from "electron";
-import { PhoneLinkServer, type PhoneLinkInfo } from "./server";
+import { app, ipcMain, type IpcMain, type IpcMainEvent, type WebContents } from "electron";
+import { PhoneLinkServer, type DeskBridge, type PhoneLinkInfo } from "./server";
 
 const CHANNEL_START = "phone-link:start";
 const CHANNEL_STOP = "phone-link:stop";
 const CHANNEL_INFO = "phone-link:info";
 const CHANNEL_NEW_CODE = "phone-link:new-code";
+/** Main → renderer: pairing events plus relayed signalling payloads. */
 const CHANNEL_EVENT = "phone-link:event";
+/** Renderer → main: signalling payloads the desk wants the phone to receive. */
+const CHANNEL_SIGNAL = "phone-link:signal";
 
 let server: PhoneLinkServer | null = null;
-/** Ports on which the renderer is allowed to trust our own certificate. */
-const trustedPorts = new Set<number>();
+let bridge: DeskBridge | null = null;
+let bridgeTarget: WebContents | null = null;
 
 export function registerPhoneLinkIpc(ipc: IpcMain) {
-	session.defaultSession.setCertificateVerifyProc((request, callback) => {
-		// The verify-proc request is Electron's own type: hostname only, no port,
-		// because Chromium reuses the cached verdict per host. Loopback is the only
-		// host we ever ask it about.
-		const trusted = trustedPorts.size > 0;
-		const loopback = request.hostname === "127.0.0.1" || request.hostname === "localhost";
-		if (loopback && trusted) {
-			callback(0);
-			return;
-        }
-		// -3 means "carry on with Chromium's own verification".
-		callback(-3);
-	});
-
 	ipc.handle(CHANNEL_START, async (event) => {
 		const sender: WebContents = event.sender;
 		if (!server) {
 			server = await PhoneLinkServer.start({
 				certDir: app.getPath("userData"),
-				events: {
-					onPhoneConnected: () => send(sender, { type: "phone-connected" }),
-					onPhoneDisconnected: () => send(sender, { type: "phone-disconnected" }),
-					onError: (message: string) => send(sender, { type: "error", message }),
-				},
+				events: { onError: (message: string) => send(sender, { type: "error", message }) },
 			});
 		}
-		trustedPorts.add(server.info.port);
+		bindDesk(sender);
 		return { ...server.info } satisfies PhoneLinkInfo;
 	});
 
 	ipc.handle(CHANNEL_INFO, () => (server ? { ...server.info } : null));
 
 	ipc.handle(CHANNEL_STOP, () => {
+		bridge?.close();
+		bridge = null;
+		bridgeTarget = null;
 		server?.stop();
 		server = null;
 		return true;
 	});
 
-	ipc.handle(CHANNEL_NEW_CODE, () => (server ? server.regenerateCode() : null));
+	ipc.handle(CHANNEL_NEW_CODE, () => {
+		if (!server) return null;
+		const code = server.regenerateCode();
+		// regenerateCode() drops every endpoint, our desk bridge included.
+		const target = bridgeTarget;
+		bridge = null;
+		if (target && !target.isDestroyed()) bindDesk(target);
+		return code;
+	});
+
+	ipcMain.on(CHANNEL_SIGNAL, (event: IpcMainEvent, message: unknown) => {
+		if (!bridge?.open || !bridgeTarget || event.sender !== bridgeTarget) return;
+		bridge.receive(message);
+	});
+}
+
+/** Make `target` the one desk endpoint; the phone's arrival is reported to it. */
+function bindDesk(target: WebContents) {
+	bridge?.close();
+	bridgeTarget = target;
+	bridge =
+		server?.bindDesk({
+			events: {
+				onPhoneConnected: () => send(target, { type: "phone-connected" }),
+				onPhoneDisconnected: () => send(target, { type: "phone-disconnected" }),
+				onError: (message: string) => send(target, { type: "error", message }),
+			},
+			outbound: (message) => send(target, { type: "signal", payload: message }),
+		}) ?? null;
 }
 
 function send(target: WebContents, payload: unknown) {
@@ -67,6 +87,8 @@ function send(target: WebContents, payload: unknown) {
 }
 
 export function stopPhoneLinkOnQuit() {
+	bridge?.close();
+	bridge = null;
 	server?.stop();
 	server = null;
 }

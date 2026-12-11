@@ -186,6 +186,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	phoneLinkStop: () => ipcRenderer.invoke("phone-link:stop"),
 	phoneLinkInfo: () => ipcRenderer.invoke("phone-link:info"),
 	phoneLinkNewCode: () => ipcRenderer.invoke("phone-link:new-code"),
+	phoneLinkSignal: (message: unknown) => {
+		ipcRenderer.send("phone-link:signal", message);
+	},
 	onPhoneLinkEvent: (callback: (event: import("../src/lib/phoneLink").PhoneLinkEvent) => void) => {
 		const listener = (_event: Electron.IpcRendererEvent, event: PhoneLinkEvent) => callback(event);
 		ipcRenderer.on("phone-link:event", listener);

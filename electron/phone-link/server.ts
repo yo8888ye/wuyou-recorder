@@ -35,6 +35,22 @@ export interface PhoneLinkEvents {
 	onError?: (message: string) => void;
 }
 
+/**
+ * The editor's side of the relay, without a socket.
+ *
+ * The renderer used to dial `ws://127.0.0.1:<loopbackPort>` itself. In the packed
+ * app that socket sometimes never opened at all (no offer ever reached the phone,
+ * while both sides claimed to be waiting), and nothing in the renderer could tell
+ * why. Anything the renderer sends now travels over IPC, and main hands it to this
+ * virtual desk connection instead, so the relay has exactly one path.
+ */
+export interface DeskBridge {
+	/** Editor → server, i.e. what the renderer would have written to the socket. */
+	receive(message: unknown): void;
+	readonly open: boolean;
+	close(): void;
+}
+
 const PHONE_PATH = "/p";
 
 export function lanIPv4Addresses(): string[] {
@@ -176,6 +192,56 @@ export class PhoneLinkServer {
 		const payload = JSON.stringify(message);
 		this.desk?.send(payload);
 		this.phone?.send(payload);
+	}
+
+	/**
+	 * Register the editor as the desk endpoint over callbacks instead of a socket.
+	 *
+	 * It goes through the same `onSocket` path as a socket desk — same code check,
+	 * same relay to the phone, same "a phone is already waiting" notice — so the
+	 * phone side cannot tell the difference.
+	 */
+	bindDesk(options: { outbound: (message: unknown) => void; events?: PhoneLinkEvents }): DeskBridge {
+		const messageListeners: Array<(text: string) => void> = [];
+		const closedListeners: Array<() => void> = [];
+		let open = true;
+		const connection: WsConnection = {
+			get open() {
+				return open;
+			},
+			send: (text: string) => {
+				let parsed: unknown;
+				try {
+					parsed = JSON.parse(text);
+				} catch {
+					return;
+				}
+				options.outbound(parsed);
+			},
+			close: () => {
+				if (!open) return;
+				open = false;
+				closedListeners.splice(0).forEach((listener) => listener());
+			},
+			onMessage: (listener) => {
+				messageListeners.push(listener);
+			},
+			onClose: (listener) => {
+				closedListeners.push(listener);
+			},
+		};
+		this.onSocket(connection, options.events ?? {}, { role: "desk", code: this.info.code });
+		return {
+			get open() {
+				return open;
+			},
+			receive: (message: unknown) => {
+				if (!open) return;
+				const text = JSON.stringify(message);
+				messageListeners.slice().forEach((listener) => listener(text));
+			},
+			close: () => connection.close(),
+		};
 	}
 
 	/** A fresh pairing code, for "重新配对" without restarting the server. */

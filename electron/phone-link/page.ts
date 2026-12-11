@@ -72,7 +72,12 @@ export const PHONE_PAGE_HTML = `<!doctype html>
 
 <script>
 (function () {
-  var code = localStorage.getItem("wuyou.phone.code") || "";
+  // 扫码进来时地址带 ?code=8586：直接用它，省掉在手机上敲 4 位数字。
+  var fromUrl = "";
+  try { fromUrl = new URLSearchParams(location.search).get("code") || ""; } catch (e) {}
+  if (!/^\\d{4}$/.test(fromUrl)) fromUrl = "";
+  var code = fromUrl || localStorage.getItem("wuyou.phone.code") || "";
+  if (code) localStorage.setItem("wuyou.phone.code", code);
   var ws = null, pc = null, stream = null, camera = "environment", res = "1280x720", withMic = true;
   var started = false;
   var $ = function (id) { return document.getElementById(id); };

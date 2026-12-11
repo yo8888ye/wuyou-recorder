@@ -62,38 +62,18 @@ export function usePhoneLink() {
 		retrying: false,
 	});
 	const peerRef = useRef<RTCPeerConnection | null>(null);
-	const socketRef = useRef<WebSocket | null>(null);
 	const remoteStreamRef = useRef<MediaStream | null>(null);
-
+	/** The desk end lives in main (see PhoneLinkServer.bindDesk); this is "is bound". */
+	const linkedRef = useRef(false);
 	const retriesRef = useRef(0);
-	const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const connectRef = useRef<((info: PhoneLinkInfo) => void) | null>(null);
-
-	const scheduleReconnect = useCallback((info: PhoneLinkInfo | null) => {
-		if (!info || reconnectTimerRef.current) return;
-		if (retriesRef.current >= 5) {
-			setState((previous) => ({ ...previous, retrying: false, status: "error", message: "手机反复断开，请检查网络/热点后点「重新配对」" }));
-			return;
-		}
-		retriesRef.current += 1;
-		setState((previous) => ({
-			...previous,
-			retrying: true,
-			message: `手机断线，正在重连（第 ${retriesRef.current}/5 次）`,
-		}));
-		reconnectTimerRef.current = setTimeout(() => {
-			reconnectTimerRef.current = null;
-			connectRef.current?.(info);
-		}, 2500);
-	}, []);
 
 	const patch = useCallback((next: Partial<PhoneLinkState>) => {
 		setState((previous) => ({ ...previous, ...next }));
 	}, []);
 
 	const send = useCallback((message: SignalMessage) => {
-		const socket = socketRef.current;
-		if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+		if (!linkedRef.current) return;
+		window.electronAPI?.phoneLinkSignal?.(message);
 	}, []);
 
 	const ensurePeer = useCallback((): RTCPeerConnection => {
@@ -107,10 +87,6 @@ export function usePhoneLink() {
 			remote.addTrack(event.track);
 			publishPhoneStream(remote);
 			retriesRef.current = 0;
-			if (reconnectTimerRef.current) {
-				clearTimeout(reconnectTimerRef.current);
-				reconnectTimerRef.current = null;
-			}
 			patch({ stream: remote, status: "streaming", message: null, retrying: false });
 		};
 		peer.onicecandidate = (event) => {
@@ -132,77 +108,57 @@ export function usePhoneLink() {
 		send({ type: "offer", sdp: peer.localDescription?.toJSON() ?? description });
 	}, [ensurePeer, send]);
 
-	// One listener for the whole session: signalling is a single stream of JSON.
+	/** One relayed message from the phone; main forwards exactly what it received. */
+	const handleSignal = useCallback(
+		(message: SignalMessage) => {
+			const peer = peerRef.current;
+			if (message.type === "ready") return;
+			if (message.type === "peer") {
+				if (message.connected) void offer();
+				return;
+			}
+			if (message.type === "need-offer") {
+				void offer();
+				return;
+			}
+			if (message.type === "need-stream") {
+				patch({ message: "手机上还没开摄像头，请在手机上点「开启摄像头」" });
+				return;
+			}
+			if (message.type === "error") {
+				patch({ status: "error", message: message.message ?? "配对失败" });
+				return;
+			}
+			if (message.type === "answer" && peer) {
+				void peer.setRemoteDescription(new RTCSessionDescription(message.sdp));
+				return;
+			}
+			if (message.type === "ice" && peer) {
+				void peer.addIceCandidate(new RTCIceCandidate(message.candidate)).catch(() => undefined);
+			}
+		},
+		[offer, patch],
+	);
+
+	// One listener for the whole session: pairing events, plus the phone's
+	// signalling relayed by main (the desk end of the relay is no longer a socket).
 	useEffect(() => {
 		const dispose = window.electronAPI?.onPhoneLinkEvent?.((event: PhoneLinkEvent) => {
 			if (event.type === "phone-connected") {
 				patch({ status: "waiting", message: "手机已接入，正在建立画面连接" });
+				retriesRef.current = 0;
 				void offer();
 			} else if (event.type === "phone-disconnected") {
 				publishPhoneStream(null);
-				patch({ status: "waiting", stream: null, message: "手机已断开" });
+				patch({ status: "waiting", stream: null, message: "手机已断开，重新打开手机页面可继续连接" });
 			} else if (event.type === "error") {
 				patch({ status: "error", message: event.message ?? "手机连接服务启动失败" });
+			} else if (event.type === "signal") {
+				handleSignal(event.payload as SignalMessage);
 			}
 		});
 		return () => dispose?.();
-	}, [offer, patch]);
-
-	// One socket per session; the phone's arrival arrives on the separate event channel.
-	const connectSocket = useCallback(
-		(info: PhoneLinkInfo) => {
-			socketRef.current?.close();
-			// Loopback plain HTTP: a self-signed cert on the TLS port is at the mercy of
-			// Chromium's app-wide trust verdict, which other parts of this app veto.
-			const socket = new WebSocket(
-				info.loopbackPort
-					? `ws://127.0.0.1:${info.loopbackPort}/ws?role=desk&code=${info.code}`
-					: `wss://127.0.0.1:${info.port}/ws?role=desk&code=${info.code}`,
-			);
-			socketRef.current = socket;
-			socket.onmessage = (event) => {
-				let message: SignalMessage;
-				try {
-					message = JSON.parse(String(event.data)) as SignalMessage;
-				} catch {
-					return;
-				}
-				const peer = peerRef.current;
-				if (message.type === "ready") return;
-				if (message.type === "peer") {
-					if (message.connected) void offer();
-					return;
-				}
-				if (message.type === "need-offer") {
-					void offer();
-					return;
-				}
-				if (message.type === "need-stream") {
-					patch({ message: "手机上还没开摄像头，请在手机上点「开启摄像头」" });
-					return;
-				}
-				if (message.type === "error") {
-					patch({ status: "error", message: message.message ?? "配对失败" });
-					return;
-				}
-				if (message.type === "answer" && peer) {
-					void peer.setRemoteDescription(new RTCSessionDescription(message.sdp));
-					return;
-				}
-				if (message.type === "ice" && peer) {
-					void peer.addIceCandidate(new RTCIceCandidate(message.candidate)).catch(() => undefined);
-				}
-			};
-			socket.onerror = () => patch({ status: "error", message: "本机连接服务无响应" });
-			socket.onclose = () => {
-				if (socketRef.current !== socket) return;
-				if (retriesRef.current < 5) {
-					scheduleReconnect(info);
-				}
-			};
-		},
-		[offer, patch, scheduleReconnect],
-	);
+	}, [handleSignal, patch]);
 
 	useEffect(() => {
 		if (state.status !== "streaming") return;
@@ -244,37 +200,24 @@ export function usePhoneLink() {
 		});
 	}, []);
 
-	const rememberConnect = useCallback(
-		(info: PhoneLinkInfo) => {
-			connectRef.current = (next) => connectSocket(next);
-			connectSocket(info);
-		},
-		[connectSocket],
-	);
-
 	const start = useCallback(async () => {
 		patch({ status: "waiting", message: "正在启动手机连接服务…" });
+		// phone-link:start also binds this window as the desk end of the relay, so a
+		// live phone (still open on the same page) is reported straight away.
 		const info = await window.electronAPI?.phoneLinkStart?.();
 		if (!info) {
+			linkedRef.current = false;
 			patch({ status: "error", message: "手机连接服务启动失败" });
 			return null;
 		}
+		linkedRef.current = true;
 		retriesRef.current = 0;
-		rememberConnect(info);
-		patch({ info, status: "waiting", message: `等待手机连接：打开下面地址，输入配对码 ${info.code}` });
+		patch({ info, status: "waiting", message: `等待手机连接：手机打开下面地址，或直接扫码` });
 		return info;
-	}, [patch, rememberConnect]);
+	}, [patch]);
 
 	const stop = useCallback(async () => {
-		// stop() is the user saying "断开": closing the socket must not schedule a retry.
-		if (reconnectTimerRef.current) {
-			clearTimeout(reconnectTimerRef.current);
-			reconnectTimerRef.current = null;
-		}
-		retriesRef.current = 5;
-		const socket = socketRef.current;
-		socketRef.current = null;
-		socket?.close();
+		linkedRef.current = false;
 		await window.electronAPI?.phoneLinkStop?.();
 		peerRef.current?.close();
 		peerRef.current = null;
@@ -285,10 +228,10 @@ export function usePhoneLink() {
 	const regenerateCode = useCallback(async () => {
 		const code = await window.electronAPI?.phoneLinkNewCode?.();
 		if (!code) return null;
+		linkedRef.current = true;
 		peerRef.current?.close();
 		peerRef.current = null;
 		publishPhoneStream(null);
-		const current = await window.electronAPI?.phoneLinkInfo?.();
 		setState((previous) =>
 			previous.info
 				? {
@@ -300,9 +243,8 @@ export function usePhoneLink() {
 					}
 				: previous,
 		);
-		if (current) connectSocket({ ...current, code });
 		return code;
-	}, [connectSocket]);
+	}, []);
 
 	const updateSettings = useCallback((next: Partial<PhoneLinkSettings>) => {
 		setState((previous) => {
@@ -314,7 +256,6 @@ export function usePhoneLink() {
 
 	useEffect(
 		() => () => {
-			socketRef.current?.close();
 			peerRef.current?.close();
 		},
 		[],

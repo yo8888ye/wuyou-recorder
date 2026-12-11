@@ -408,3 +408,84 @@
 	border-color: #ffd3d4;
 	color: #c24046;
 }
+
+/* 二维码与配对码二选一：同一张卡片里，扫码走 QR，手输走 4 位码。 */
+.pairHead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 11px;
+	color: var(--ink-soft);
+}
+.pairOr {
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--blue-soft, rgba(37, 99, 235, 0.1));
+	color: var(--blue, #2563eb);
+	font-size: 10px;
+}
+.qrWrap {
+	display: flex;
+	align-items: flex-start;
+	gap: 11px;
+	padding: 2px 0 4px;
+}
+.qrImage {
+	flex: none;
+	width: 104px;
+	height: 104px;
+	padding: 5px;
+	border-radius: 10px;
+	background: #fff;
+	border: 1px solid var(--line);
+	box-shadow: 0 1px 2px rgba(16, 40, 80, 0.06);
+}
+.qrImage :global(svg) {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+.qrFallback {
+	flex: none;
+	width: 104px;
+	height: 104px;
+	display: grid;
+	place-items: center;
+	border-radius: 10px;
+	border: 1px dashed var(--line);
+	font-size: 11px;
+	color: var(--ink-soft);
+}
+.qrSide {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 8px;
+	min-height: 104px;
+}
+.qrTip {
+	display: block;
+	font-size: 11px;
+	line-height: 1.55;
+	color: var(--ink-soft);
+}
+.qrCopy {
+	align-self: flex-start;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 5px 9px;
+	border-radius: 8px;
+	border: 1px solid var(--line);
+	background: var(--surface-2, #f8fafc);
+	color: var(--ink, #14213d);
+	font-size: 11px;
+	cursor: pointer;
+	transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.qrCopy:hover {
+	background: #fff;
+	border-color: var(--blue, #2563eb);
+	transform: translateY(-1px);
+}
