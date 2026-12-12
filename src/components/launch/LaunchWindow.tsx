@@ -53,6 +53,8 @@ import {
 	HudUpdateButton,
 	HudWindowControls,
 } from "./HudControls";
+import { adoptPhoneLinkIfRunning } from "@/hooks/usePhoneLink";
+import { PHONE_CAMERA_DUAL_ID, PHONE_CAMERA_ID, PHONE_MIC_ID } from "@/lib/phoneLinkDevices";
 import { subscribePhoneStream } from "@/lib/phoneLinkStream";
 import { HudDeviceSettings, type HudDeviceSettingsLabels } from "./HudDeviceSettings";
 import { PhoneLinkPanel } from "../phone/PhoneLinkPanel";
@@ -198,8 +200,10 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 		null,
 	);
 	const [isCheckingForUpdates, setIsCheckingForUpdates] = useState(false);
-	// 手机画面是否已经回来了 —— 只用来点亮工具栏按钮上的绿点，状态本身由面板持有。
+	// 手机画面是否已经回来了 —— 点亮工具栏按钮上的绿点，也决定设备列表里有没有
+	// 「手机摄像头 / 手机麦克风」这两个虚拟条目。
 	const [phoneLive, setPhoneLive] = useState(false);
+	const [phoneStreamState, setPhoneStreamState] = useState<MediaStream | null>(null);
 	/**
 	 * Narrower than [`isLinuxHud`] on purpose: without the helper the recorder
 	 * falls back to Chromium's capture, which DOES take a source id, so the
@@ -207,7 +211,20 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 	 */
 	const portalOwnsSource = usePortalOwnsSource();
 
-	useEffect(() => subscribePhoneStream((stream) => setPhoneLive(stream !== null)), []);
+	useEffect(
+		() =>
+			subscribePhoneStream((stream) => {
+				setPhoneLive(stream !== null);
+				setPhoneStreamState(stream);
+			}),
+		[],
+	);
+
+	// 录制 HUD 是真正要拿手机画面的窗口：手机连接若已在编辑器里开着，接管过来
+	// （主进程把 desk 指到本窗口，手机会重新协商），否则录制时根本拿不到那路流。
+	useEffect(() => {
+		void adoptPhoneLinkIfRunning();
+	}, []);
 
 	const isVertical = trayLayout === "vertical";
 	const hudLayout = useMemo(
@@ -1385,12 +1402,24 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 		</div>
 	) : null;
 
+	// 手机回传的是 WebRTC 流，不在系统枚举里：设备列表要显式列出这两个虚拟条目，
+	// 用户才能「选择手机摄像头 / 手机麦克风」，而不是靠隐藏规则替换掉电脑设备。
+	const withPhoneCameras: CameraDevice[] = phoneLive
+		? [
+				{ deviceId: PHONE_CAMERA_ID, label: "手机摄像头（无线）", groupId: "phone" },
+				{ deviceId: PHONE_CAMERA_DUAL_ID, label: "手机＋电脑（双机位）", groupId: "phone" },
+			]
+		: [];
+	const withPhoneMics: MicrophoneDevice[] = phoneLive
+		? [{ deviceId: PHONE_MIC_ID, label: "手机麦克风（无线）", groupId: "phone" }]
+		: [];
+
 	const deviceSettings = isDeviceSettingsOpen ? (
 		<HudDeviceSettings
 			detached={settingsPopup !== null}
 			showMicrophone={microphoneOffered}
-			micDevices={micDevices}
-			cameraDevices={cameraDevices}
+			micDevices={[...withPhoneMics, ...micDevices]}
+			cameraDevices={[...withPhoneCameras, ...cameraDevices]}
 			activeMicId={microphoneDeviceId || selectedMicId}
 			activeCameraId={webcamDeviceId || selectedCameraId}
 			cameraLoading={isCameraDevicesLoading}
@@ -1411,6 +1440,7 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 			onClose={closeDeviceSettings}
 			onOpenPhoneLink={togglePhoneLink}
 			captureActive={recording}
+			phoneStream={phoneStreamState}
 			panelRef={setPopoverEl}
 		/>
 	) : null;

@@ -9,6 +9,7 @@ import {
 	WEBCAM_QUALITY_PRESETS,
 	type WebcamQualityId,
 } from "../../hooks/webcamCaptureTarget";
+import { isPhoneCameraId, isPhoneMicId } from "@/lib/phoneLinkDevices";
 import { Tooltip } from "../ui/tooltip";
 import styles from "./LaunchWindow.module.css";
 
@@ -113,6 +114,7 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 	onClose,
 	onOpenPhoneLink,
 	captureActive = false,
+	phoneStream = null,
 	panelRef,
 }: {
 	detached?: boolean;
@@ -144,19 +146,26 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 	 * 都拿不到，最后落一个 0 字节的 webcam 文件（`the webcam file is empty`）。
 	 */
 	captureActive?: boolean;
+	/** 手机回传的画面（选了「手机摄像头」时用它做预览，不去动硬件）。 */
+	phoneStream?: MediaStream | null;
 	panelRef: (el: HTMLDivElement | null) => void;
 }) {
 	// Only reach for hardware that is actually there — otherwise opening the panel
 	// on a machine with no webcam fires a getUserMedia that can only fail.
+	const phoneCameraSelected = isPhoneCameraId(activeCameraId);
 	const hasCamera = cameraDevices.length > 0 && !cameraError && !cameraLoading;
+	const phoneMicSelected = isPhoneMicId(activeMicId);
 	const { level } = useAudioLevelMeter({
-		enabled: showMicrophone && micDevices.length > 0,
-		deviceId: activeMicId && activeMicId !== "default" ? activeMicId : undefined,
+		// 手机麦克风不是系统设备，交给系统采只会失败；电平条在面板里另说。
+		enabled: showMicrophone && micDevices.length > 0 && !phoneMicSelected,
+		deviceId: activeMicId && activeMicId !== "default" && !phoneMicSelected ? activeMicId : undefined,
 	});
-	const { stream, error: previewError } = useCameraPreviewStream({
-		enabled: hasCamera && !captureActive,
-		deviceId: activeCameraId,
+	const { stream: hardwareStream, error: previewError } = useCameraPreviewStream({
+		enabled: hasCamera && !captureActive && !phoneCameraSelected,
+		deviceId: phoneCameraSelected ? undefined : activeCameraId,
 	});
+	// 选了手机机位就直接预览手机回传，不去抢硬件摄像头（抢了就会和录制端打架）。
+	const stream = phoneCameraSelected ? phoneStream : hardwareStream;
 	// 摄像头真实上限：预设高于它的那几档选中也只是「请求」，用来提前说清楚。
 	const cameraMax = stream?.getVideoTracks()[0]?.getCapabilities?.() as
 		| { width?: { max?: number } }

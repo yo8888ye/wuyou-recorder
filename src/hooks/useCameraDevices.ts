@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isPhoneCameraId } from "@/lib/phoneLinkDevices";
 
 export interface CameraDevice {
 	deviceId: string;
@@ -73,6 +74,12 @@ export function useCameraDevices(
 				setDevices(videoInputs);
 				const currentId = selectedDeviceIdRef.current;
 				const stillAvailable = videoInputs.some((d) => d.deviceId === currentId);
+				// 手机是虚拟设备，枚举里永远不会出现；别把它当成「已掉线」重置掉。
+				if (isPhoneCameraId(currentId)) {
+					setIsLoading(false);
+					setIsReady(true);
+					return;
+				}
 				if (!currentId || !stillAvailable) {
 					const preferredId = preferredDeviceIdRef.current;
 					const preferredName = preferredDeviceNameRef.current;

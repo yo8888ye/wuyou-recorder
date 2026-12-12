@@ -43,7 +43,10 @@ export function registerPhoneLinkIpc(ipc: IpcMain) {
 
 	ipc.handle(CHANNEL_INFO, () => (server ? { ...server.info } : null));
 
-	ipc.handle(CHANNEL_STOP, () => {
+	ipc.handle(CHANNEL_STOP, (event) => {
+		// 只有当前握着 desk 的那个窗口才能停掉整个服务；别的窗口点「关闭连接」
+		// 不能把录制 HUD 正在用的连接一起掐了。
+		if (bridgeTarget && bridgeTarget !== event.sender) return false;
 		bridge?.close();
 		bridge = null;
 		bridgeTarget = null;
@@ -70,6 +73,12 @@ export function registerPhoneLinkIpc(ipc: IpcMain) {
 
 /** Make `target` the one desk endpoint; the phone's arrival is reported to it. */
 function bindDesk(target: WebContents) {
+	const previous = bridgeTarget;
+	if (previous && previous !== target && !previous.isDestroyed()) {
+		// 换窗口接管：老窗口的 peer 已经没有对象了，告诉它别再显示「正在传输」。
+		console.info("[phone-link] desk moved to another window");
+		previous.send(CHANNEL_EVENT, { type: "desk-taken" });
+	}
 	bridge?.close();
 	bridgeTarget = target;
 	bridge =

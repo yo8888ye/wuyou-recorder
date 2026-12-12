@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isPhoneMicId } from "@/lib/phoneLinkDevices";
 
 export interface MicrophoneDevice {
 	deviceId: string;
@@ -115,6 +116,8 @@ export function useMicrophoneDevices(
 				setDevices(inputs);
 				const currentId = selectedDeviceIdRef.current;
 				const stillAvailable = inputs.some((device) => device.deviceId === currentId);
+				// 手机麦克风是虚拟条目，枚举里没有它，保留用户的这一选择。
+				if (isPhoneMicId(currentId)) return;
 				if (currentId === "default" || !stillAvailable) {
 					const preferred = resolvePreferredDevice(
 						inputs,

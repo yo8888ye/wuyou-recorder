@@ -6,7 +6,14 @@ import { mixAudioTracks, nativeMicrophoneGain } from "@/lib/audioMix";
 import { canTurnCameraOn } from "@/lib/cameraAvailability";
 import { shouldRecordMicrophone } from "@/lib/microphoneAvailability";
 import {
+	isPhoneCameraId,
+	isPhoneMicId,
+	PHONE_CAMERA_DUAL_ID,
+	PHONE_CAMERA_ID,
+} from "@/lib/phoneLinkDevices";
+import {
 	getPhoneCameraStream,
+	getPhoneMicTrack,
 	readPhoneLinkSettings,
 	resolvePhoneMicTrack,
 } from "@/lib/phoneLinkStream";
@@ -444,6 +451,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	const stream = useRef<MediaStream | null>(null);
 	const screenStream = useRef<MediaStream | null>(null);
 	const microphoneStream = useRef<MediaStream | null>(null);
+	/** 这一路麦克风是不是手机来的（手机轨道不能 stop，那会把会话掐掉）。 */
+	const microphoneFromPhone = useRef(false);
 	const webcamStream = useRef<MediaStream | null>(null);
 	const [webcamPreviewGeneration, setWebcamPreviewGeneration] = useState(0);
 	const [webcamPreviewStream, setWebcamPreviewStream] = useState<MediaStream | null>(null);
@@ -534,7 +543,10 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			screenStream.current = null;
 		}
 		if (microphoneStream.current) {
-			microphoneStream.current.getTracks().forEach((track) => track.stop());
+			// 手机麦属于那条 WebRTC 会话：停掉它会把手机端也掐了，解挂即可。
+			if (!microphoneFromPhone.current) {
+				microphoneStream.current.getTracks().forEach((track) => track.stop());
+			}
 			microphoneStream.current = null;
 		}
 		if (mixingContext.current) {
@@ -605,13 +617,27 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 				// getUserMedia 的画面，后续录制/合成路径不用再区分来源。
 				const settings = readPhoneLinkSettings();
 				const phoneStream = getPhoneCameraStream();
-				const wantsPhoneOnly = settings.cameraMode === "phone-only" && phoneStream != null;
-				const wantsDual = settings.cameraMode === "dual" && phoneStream != null;
+				// 设备列表里明确选了手机（或「手机＋电脑」）就以它为准；没选的时候
+				// 才退回面板里的机位偏好，保证老路径不漏。
+				const phoneSelected = isPhoneCameraId(webcamDeviceId);
+				const wantsPhoneOnly = phoneSelected
+					? webcamDeviceId === PHONE_CAMERA_ID && phoneStream != null
+					: settings.cameraMode === "phone-only" && phoneStream != null;
+				const wantsDual = phoneSelected
+					? webcamDeviceId === PHONE_CAMERA_DUAL_ID && phoneStream != null
+					: settings.cameraMode === "dual" && phoneStream != null;
+				if (phoneSelected && !phoneStream) {
+					toast.error("手机还没连上：先在「手机当摄像头」面板里连接手机");
+					return;
+				}
 				const computerStream = wantsPhoneOnly
 					? null
 					: await navigator.mediaDevices.getUserMedia({
 							audio: false,
-							video: webcamVideoConstraints(webcamDeviceId, webcamQuality),
+							video: webcamVideoConstraints(
+								isPhoneCameraId(webcamDeviceId) ? undefined : webcamDeviceId,
+								webcamQuality,
+							),
 						});
 				// 双机位：两路都画进一张 canvas，上层当一路摄像头用。
 				if (wantsDual && computerStream && phoneStream) {
@@ -1418,7 +1444,13 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			// 双机位：cameraComposite 已经把电脑摄像头和手机画在一张 canvas 上，这一路
 			// 只能由渲染端录（helper 要开设备就得独占电脑摄像头，手机那路它又看不见）。
 			// 所以这里让 helper 关掉 webcam，合成画面录成 sidecar，停止后再挂进会话。
-			const dualCapture = webcamEnabled && cameraComposite.current != null;
+			// 双机位合成流、以及「手机摄像头」这条纯手机画面，都不是系统设备：
+			// helper 打开设备只会抓到电脑那颗（或直接失败），所以这两类一律由渲染端
+			// 录成 sidecar，helper 的 webcam 关掉。
+			const dualCapture =
+				webcamEnabled &&
+				(cameraComposite.current != null ||
+					(isPhoneCameraId(webcamDeviceId) && webcamStream.current != null));
 			let dualWebcamStartedAtMs = 0;
 			if (webcamEnabled) {
 				await waitForWebcamReady();
@@ -1466,9 +1498,11 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 						enabled: systemAudioEnabled,
 					},
 					microphone: {
+						// Windows 原生采集由 helper 直接开系统麦克风，抓不到物理设备之外的
+						// 音源；手机麦在这儿只能退回电脑默认麦克风并明确告诉用户。
 						enabled: recordMicrophone,
-						deviceId: microphoneDeviceId,
-						deviceName: microphoneDeviceName,
+						deviceId: isPhoneMicId(microphoneDeviceId) ? undefined : microphoneDeviceId,
+						deviceName: isPhoneMicId(microphoneDeviceId) ? undefined : microphoneDeviceName,
 						// Boosted only when the mic has to sit over system audio.
 						gain: nativeMicrophoneGain(systemAudioEnabled),
 					},
@@ -1485,6 +1519,9 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 					mode: cursorCaptureMode,
 				},
 			};
+			if (recordMicrophone && isPhoneMicId(microphoneDeviceId)) {
+				toast.warning("Windows 原生录制抓不到手机麦，这一版先用电脑默认麦克风");
+			}
 			const result = await window.electronAPI.startNativeWindowsRecording(request);
 			if (!result.success || !result.recordingId) {
 				throw new Error(result.error ?? "Native Windows capture failed.");
@@ -2206,11 +2243,20 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 				} as unknown as MediaStreamConstraints);
 			})();
 
+			const phoneMicSelected = isPhoneMicId(microphoneDeviceId);
+			const phoneMicSelectedOnly = phoneMicSelected && readPhoneLinkSettings().micMode !== "mix";
+			const phoneMicTrack = getPhoneMicTrack();
 			const micCapture: Promise<MediaStream | null> = recordMicrophone
 				? (async () => {
+						// 只用手机麦：直接拿会话里的轨道，不去开系统麦克风。
+						if (phoneMicSelected && phoneMicTrack && phoneMicSelectedOnly) {
+							microphoneFromPhone.current = true;
+							return new MediaStream([phoneMicTrack]);
+						}
+						microphoneFromPhone.current = false;
 						try {
 							return await navigator.mediaDevices.getUserMedia({
-								audio: microphoneDeviceId
+								audio: microphoneDeviceId && !phoneMicSelected
 									? {
 											deviceId: { exact: microphoneDeviceId },
 											echoCancellation: true,
@@ -2295,10 +2341,14 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			const systemAudioTrack = screenMediaStream.getAudioTracks()[0];
 			// 「手机当麦克风」：手机那一路也是真实轨道，用它换掉/叠上电脑麦克风，
 			// 后面的混音与录制不再区分来源。
-			const { track: micAudioTrack, context: phoneMicCtx } = resolvePhoneMicTrack(
-				microphoneStream.current?.getAudioTracks()[0],
-				readPhoneLinkSettings().micMode,
-			);
+			const phoneMicSettings = readPhoneLinkSettings();
+			const phoneMicUsed = phoneMicSelected || phoneMicSettings.micMode === "mix";
+			const { track: micAudioTrack, context: phoneMicCtx } = phoneMicUsed
+				? resolvePhoneMicTrack(
+						microphoneStream.current?.getAudioTracks()[0],
+						phoneMicSettings.micMode,
+					)
+				: { track: microphoneStream.current?.getAudioTracks()[0], context: null };
 			if (phoneMicCtx) mixingContext.current = phoneMicCtx;
 
 			const { context: mixingCtx, track: mixedTrack } = mixAudioTracks({

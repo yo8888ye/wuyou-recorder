@@ -15,7 +15,8 @@ import styles from "./PhoneLinkPanel.module.css";
  */
 export function PhoneLinkPanel({ onClose }: { onClose?: () => void }) {
 	const link = usePhoneLink();
-	const [open, setOpen] = useState(false);
+	// 会话是模块单例：面板只是它的一个视图，关掉面板不会断连接，重开还在。
+	const open = link.info !== null;
 	const [copied, setCopied] = useState(false);
 	const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -268,11 +269,9 @@ export function PhoneLinkPanel({ onClose }: { onClose?: () => void }) {
 					data-on={open}
 					onClick={() => {
 						if (open) {
-							setOpen(false);
 							void link.stop();
 							return;
 						}
-						setOpen(true);
 						void link.start();
 					}}
 				>
