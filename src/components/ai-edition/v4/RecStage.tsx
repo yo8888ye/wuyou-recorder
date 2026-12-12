@@ -19,13 +19,19 @@ import { AudioLevelMeter } from "@/components/ui/audio-level-meter";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useScopedT } from "@/contexts/I18nContext";
 import { useAudioLevelMeter } from "@/hooks/useAudioLevelMeter";
-import { useCameraDevices } from "@/hooks/useCameraDevices";
+import { useCameraDevices, type CameraDevice } from "@/hooks/useCameraDevices";
 import { useCameraPreviewStream } from "@/hooks/useCameraPreviewStream";
 import { useEditableCursorAvailable } from "@/hooks/useEditableCursorAvailable";
 import { useMicrophoneDevices } from "@/hooks/useMicrophoneDevices";
 import { usePortalOwnsSource } from "@/hooks/usePortalOwnsSource";
 import { canTurnCameraOn } from "@/lib/cameraAvailability";
 import { canTurnMicrophoneOn } from "@/lib/microphoneAvailability";
+import {
+	PHONE_CAMERA_DUAL_ID,
+	PHONE_CAMERA_ID,
+	isPhoneCameraId,
+} from "@/lib/phoneLinkDevices";
+import { subscribePhoneStream } from "@/lib/phoneLinkStream";
 import { canRecordMicrophone, getPlatform } from "@/utils/platformUtils";
 import styles from "./EditorShellV4.module.css";
 
@@ -216,14 +222,28 @@ export function RecStage({
 				? micDevices.selectedDeviceId
 				: undefined,
 	});
+	// 手机回传的是 WebRTC 流，系统枚举里永远看不到它 —— 编辑器自己也得把它列出来，
+	// 否则「用手机摄像头」这个入口只存在于录制窗口的齿轮里，用户在录制页找不到。
+	const [phoneStream, setPhoneStream] = useState<MediaStream | null>(null);
+	useEffect(() => subscribePhoneStream(setPhoneStream), []);
+	const phoneLive = phoneStream !== null;
+	// 条目常驻：没连上时标「未连接」，而不是整条藏起来 —— 藏起来就等于没有入口。
+	const phoneSuffix = phoneLive ? "" : " · 未连接";
+	const cameraOptions: CameraDevice[] = [
+		{ deviceId: PHONE_CAMERA_ID, label: `手机摄像头（无线）${phoneSuffix}`, groupId: "phone" },
+		{ deviceId: PHONE_CAMERA_DUAL_ID, label: `手机＋电脑（双机位）${phoneSuffix}`, groupId: "phone" },
+		...camDevices.devices.filter((d) => !isPhoneCameraId(d.deviceId)),
+	];
+	const usingPhone = isPhoneCameraId(camDevices.selectedDeviceId);
 	const { stream: cameraStream, error: cameraError } = useCameraPreviewStream({
-		enabled: prefs.camEnabled,
-		deviceId: camDevices.selectedDeviceId || undefined,
+		enabled: prefs.camEnabled && !usingPhone,
+		deviceId: usingPhone ? undefined : camDevices.selectedDeviceId || undefined,
 	});
+	const previewStream = usingPhone ? phoneStream : cameraStream;
 	const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
 	useEffect(() => {
-		if (cameraVideoRef.current) cameraVideoRef.current.srcObject = cameraStream;
-	}, [cameraStream]);
+		if (cameraVideoRef.current) cameraVideoRef.current.srcObject = previewStream;
+	}, [previewStream]);
 
 	// ── capture source (screen/window) ──────────────────────────────
 	const [source, setSource] = useState<ProcessedDesktopSource | null>(null);
@@ -364,7 +384,7 @@ export function RecStage({
 				<div className={styles.recPreviewCol}>
 					<div className={styles.recPreviewFrame}>
 						{prefs.camEnabled ? (
-							cameraStream ? (
+							previewStream ? (
 								<video
 									ref={cameraVideoRef}
 									autoPlay
@@ -372,6 +392,11 @@ export function RecStage({
 									playsInline
 									className={styles.recCameraVideo}
 								/>
+							) : usingPhone ? (
+								<div className={styles.recPreviewPlaceholder}>
+									<MonitorSmartphone size={28} />
+									<span>手机还没连上，先在「手机当摄像头」面板里连接</span>
+								</div>
 							) : cameraError ? (
 								<div className={styles.recPreviewPlaceholder}>
 									<CameraOff size={28} />
@@ -530,7 +555,7 @@ export function RecStage({
 										<Loader2 size={13} className="animate-spin" />
 										{t("rec.loading")}
 									</span>
-								) : camDevices.devices.length === 0 ? (
+								) : cameraOptions.length === 0 ? (
 									<span className={styles.recRowMuted}>{t("rec.noCameraFound")}</span>
 								) : (
 									<select
@@ -542,11 +567,11 @@ export function RecStage({
 											updatePrefs({
 												camDeviceId: deviceId,
 												camDeviceName:
-													camDevices.devices.find((d) => d.deviceId === deviceId)?.label ?? null,
+													cameraOptions.find((d) => d.deviceId === deviceId)?.label ?? null,
 											});
 										}}
 									>
-										{camDevices.devices.map((d) => (
+										{cameraOptions.map((d) => (
 											<option key={d.deviceId} value={d.deviceId}>
 												{d.label}
 											</option>

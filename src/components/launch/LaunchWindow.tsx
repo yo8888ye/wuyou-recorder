@@ -8,6 +8,7 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "sonner";
 import { useI18n, useScopedT } from "@/contexts/I18nContext";
 import { getAvailableLocales, getLocaleName } from "@/i18n/loader";
 import { offersEditableCursor } from "@/lib/editableCursorAvailability";
@@ -54,7 +55,12 @@ import {
 	HudWindowControls,
 } from "./HudControls";
 import { adoptPhoneLinkIfRunning } from "@/hooks/usePhoneLink";
-import { PHONE_CAMERA_DUAL_ID, PHONE_CAMERA_ID, PHONE_MIC_ID } from "@/lib/phoneLinkDevices";
+import {
+	isPhoneCameraId,
+	PHONE_CAMERA_DUAL_ID,
+	PHONE_CAMERA_ID,
+	PHONE_MIC_ID,
+} from "@/lib/phoneLinkDevices";
 import { subscribePhoneStream } from "@/lib/phoneLinkStream";
 import { HudDeviceSettings, type HudDeviceSettingsLabels } from "./HudDeviceSettings";
 import { PhoneLinkPanel } from "../phone/PhoneLinkPanel";
@@ -1124,12 +1130,16 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 
 	const handleSelectCameraDevice = useCallback(
 		(device: CameraDevice) => {
+			// 条目常驻之后，没连上时也能点：点下去给一句去向，而不是让人对着黑框猜。
+			if (!phoneLive && isPhoneCameraId(device.deviceId)) {
+				toast.info("手机摄像头还没连上：打开「手机当摄像头」面板扫码连接，连上后画面会自动出现。");
+			}
 			setSelectedCameraId(device.deviceId);
 			setWebcamDeviceId(device.deviceId);
 			setWebcamDeviceName(device.label);
 			persistRecordingPrefs({ camDeviceId: device.deviceId, camDeviceName: device.label });
 		},
-		[persistRecordingPrefs, setSelectedCameraId, setWebcamDeviceId, setWebcamDeviceName],
+		[persistRecordingPrefs, phoneLive, setSelectedCameraId, setWebcamDeviceId, setWebcamDeviceName],
 	);
 
 	const handleSelectCameraQuality = useCallback(
@@ -1404,15 +1414,16 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 
 	// 手机回传的是 WebRTC 流，不在系统枚举里：设备列表要显式列出这两个虚拟条目，
 	// 用户才能「选择手机摄像头 / 手机麦克风」，而不是靠隐藏规则替换掉电脑设备。
-	const withPhoneCameras: CameraDevice[] = phoneLive
-		? [
-				{ deviceId: PHONE_CAMERA_ID, label: "手机摄像头（无线）", groupId: "phone" },
-				{ deviceId: PHONE_CAMERA_DUAL_ID, label: "手机＋电脑（双机位）", groupId: "phone" },
-			]
-		: [];
-	const withPhoneMics: MicrophoneDevice[] = phoneLive
-		? [{ deviceId: PHONE_MIC_ID, label: "手机麦克风（无线）", groupId: "phone" }]
-		: [];
+	// 条目**常驻**，只在没连上时标一句「未连接」：2.7.9 是"连上才出现"，
+	// 手机那一路没连上时用户在设备列表里完全看不到入口（真机反馈「找不到」）。
+	const phoneSuffix = phoneLive ? "" : " · 未连接";
+	const withPhoneCameras: CameraDevice[] = [
+		{ deviceId: PHONE_CAMERA_ID, label: `手机摄像头（无线）${phoneSuffix}`, groupId: "phone" },
+		{ deviceId: PHONE_CAMERA_DUAL_ID, label: `手机＋电脑（双机位）${phoneSuffix}`, groupId: "phone" },
+	];
+	const withPhoneMics: MicrophoneDevice[] = [
+		{ deviceId: PHONE_MIC_ID, label: `手机麦克风（无线）${phoneSuffix}`, groupId: "phone" },
+	];
 
 	const deviceSettings = isDeviceSettingsOpen ? (
 		<HudDeviceSettings

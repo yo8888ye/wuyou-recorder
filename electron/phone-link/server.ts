@@ -172,10 +172,12 @@ export class PhoneLinkServer {
 	/** Both servers share the same relay: the phone arrives over TLS, the desk on loopback. */
 	private attach(server: HttpServer, events: PhoneLinkEvents) {
 		attachWebSocketServer(server, (connection, url) => {
-			this.onSocket(connection, events, {
-				role: url.searchParams.get("role") ?? "phone",
-				code: url.searchParams.get("code") ?? "",
-			});
+			const role = url.searchParams.get("role") ?? "phone";
+			const code = url.searchParams.get("code") ?? "";
+			console.info(
+				`[phone-link] ws ${role} (code ${code || "-"} ${code === this.info.code ? "ok" : "mismatch"})`,
+			);
+			this.onSocket(connection, events, { role, code });
 		});
 	}
 
@@ -282,6 +284,7 @@ export class PhoneLinkServer {
 		if (url.pathname !== "/api/poll" && url.pathname !== "/api/send") return false;
 		const code = url.searchParams.get("code") ?? "";
 		if (code !== this.info.code) {
+			console.warn(`[phone-link] api ${url.pathname} with a stale code ${code || "-"}`);
 			response.writeHead(403, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
 			response.end("pairing code mismatch");
 			return true;
@@ -454,6 +457,13 @@ function listenWithFallback(
 					const url = new URL(request.url ?? "/", "https://localhost");
 					if (holder?.instance?.handleApiRequest(request, response, url)) return;
 					if (url.pathname === PHONE_PATH || url.pathname === "/") {
+						// 手机页被打开是最早的客观证据：打开过、但后来一直没有 phone connected，
+						// 问题就在手机端（或码不对），不在电脑这侧。
+						const askedCode = url.searchParams.get("code") ?? "";
+						const ok = askedCode === holder?.instance?.info.code;
+						console.info(
+							`[phone-link] phone page opened (code ${askedCode || "-"} ${ok ? "ok" : "mismatch"})`,
+						);
 						response.writeHead(200, {
 							"content-type": "text/html; charset=utf-8",
 							"cache-control": "no-store",

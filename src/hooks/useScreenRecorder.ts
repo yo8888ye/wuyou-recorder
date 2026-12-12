@@ -16,6 +16,8 @@ import {
 	getPhoneMicTrack,
 	readPhoneLinkSettings,
 	resolvePhoneMicTrack,
+	subscribePhoneSettings,
+	subscribePhoneStream,
 } from "@/lib/phoneLinkStream";
 import { type CameraCompositeHandle, createCameraComposite } from "@/lib/cameraComposite";
 import {
@@ -456,6 +458,29 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	const webcamStream = useRef<MediaStream | null>(null);
 	const [webcamPreviewGeneration, setWebcamPreviewGeneration] = useState(0);
 	const [webcamPreviewStream, setWebcamPreviewStream] = useState<MediaStream | null>(null);
+	// 手机是「后到的」设备：连上、断开、或面板里换机位，这路取景都得重取一次。
+	// 2.7.9 的取景只在 webcamEnabled / deviceId 变化时跑，手机流晚到就再没机会进来，
+	// 于是面板写着「只用手机」，画面还是电脑摄像头。
+	useEffect(() => {
+		// 只在「真的换了」的时候重取：订阅回调在挂载时也会收到一次当前值，
+		// 无条件 bump 会让每次开始录制都多取一遍摄像头（闪一下）。
+		let knownStream = getPhoneCameraStream();
+		let knownSettings = JSON.stringify(readPhoneLinkSettings());
+		const bumpIfChanged = () => {
+			const nextStream = getPhoneCameraStream();
+			const nextSettings = JSON.stringify(readPhoneLinkSettings());
+			if (nextStream === knownStream && nextSettings === knownSettings) return;
+			knownStream = nextStream;
+			knownSettings = nextSettings;
+			setWebcamPreviewGeneration((generation) => generation + 1);
+		};
+		const offStream = subscribePhoneStream(bumpIfChanged);
+		const offSettings = subscribePhoneSettings(bumpIfChanged);
+		return () => {
+			offStream();
+			offSettings();
+		};
+	}, []);
 	const mixingContext = useRef<AudioContext | null>(null);
 	const recordingId = useRef<number>(0);
 	const accumulatedDurationMs = useRef(0);

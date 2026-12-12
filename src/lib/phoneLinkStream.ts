@@ -30,6 +30,18 @@ export function savePhoneLinkSettings(settings: PhoneLinkSettings) {
 	} catch {
 		// Private mode / quota — the panel still works for this session.
 	}
+	// 面板上切「只用手机 / 两机位」不能只写进存储：取景的那一侧读的是这一份，
+	// 没人通知它就会一直停在原来那路电脑摄像头上（2.7.9 的真机反馈）。
+	for (const listener of settingsListeners) listener(settings);
+}
+
+// 机位偏好变化也是「要重新取景」的信号。
+type SettingsListener = (settings: PhoneLinkSettings) => void;
+const settingsListeners = new Set<SettingsListener>();
+
+export function subscribePhoneSettings(listener: SettingsListener): () => void {
+	settingsListeners.add(listener);
+	return () => settingsListeners.delete(listener);
 }
 
 // Module singleton: the live phone stream, so the recorder can read it from
