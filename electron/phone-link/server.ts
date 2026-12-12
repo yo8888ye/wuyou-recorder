@@ -5,7 +5,12 @@
 // router: no STUN/TURN is configured, so ICE only produces host candidates.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { createServer as createHttpServer, type Server as HttpServer } from "node:http";
+import {
+	createServer as createHttpServer,
+	type IncomingMessage,
+	type Server as HttpServer,
+	type ServerResponse,
+} from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
@@ -44,6 +49,21 @@ export interface PhoneLinkEvents {
  * why. Anything the renderer sends now travels over IPC, and main hands it to this
  * virtual desk connection instead, so the relay has exactly one path.
  */
+/**
+ * 手机端不走 WebSocket 的传输：HTTPS 上的长轮询。
+ *
+ * 打包后的手机浏览器里，`wss://<本机自签证书>` 有时连不上也不报错（页面显示「已就绪」
+ * 而电脑那头什么也没收到），而同一个域名下的普通 HTTPS 请求一直是通的（页面本身就是
+ * 这么下来的）。手机这半边因此改成一问一答的长轮询：POST 发、GET 收，全部走普通
+ * HTTPS，不经过任何 WebSocket 握手。
+ */
+export interface HttpPhoneBridge {
+	/** 手机 → 电脑：手机上发来的一条信令。 */
+	receive(message: unknown): void;
+	/** 电脑 → 手机：取出排队中的信令，没有就等 `timeoutMs` 再返回空数组。 */
+	drain(timeoutMs?: number): Promise<unknown[]>;
+}
+
 export interface DeskBridge {
 	/** Editor → server, i.e. what the renderer would have written to the socket. */
 	receive(message: unknown): void;
@@ -95,6 +115,11 @@ export class PhoneLinkServer {
 	readonly info: PhoneLinkInfo;
 	private phone: WsConnection | null = null;
 	private desk: WsConnection | null = null;
+	private events: PhoneLinkEvents = {};
+	/** 手机这半边要么走 WebSocket，要么走 HTTPS 长轮询（见 HttpPhoneBridge）。 */
+	private httpPhone: HttpPhoneBridge | null = null;
+	private httpPhoneLastPoll = 0;
+	private httpPhoneWatchdog: NodeJS.Timeout | null = null;
 
 	private constructor(info: PhoneLinkInfo) {
 		this.info = info;
@@ -108,7 +133,10 @@ export class PhoneLinkServer {
 		const lanIps = lanIPv4Addresses();
 		const hosts = lanIps.length > 0 ? lanIps : ["192.168.1.10"];
 		const pair = ensureCert(options.certDir, hosts);
-		const { server, port } = await listenWithFallback(pair, options.port ?? 8443, options.events);
+		// The HTTPS request handler needs the instance for /api/poll & /api/send, but it is
+		// created before the instance exists — the holder bridges that.
+		const holder: { instance: PhoneLinkServer | null } = { instance: null };
+		const { server, port } = await listenWithFallback(pair, options.port ?? 8443, options.events, holder);
 
 		const urls = (lanIps.length > 0 ? lanIps : ["127.0.0.1"]).map(
 			(ip) => `https://${ip}:${port}${PHONE_PATH}`,
@@ -134,6 +162,8 @@ export class PhoneLinkServer {
 		});
 		instance.http = server;
 		instance.loopback = loopback;
+		instance.events = options.events ?? {};
+		holder.instance = instance;
 		instance.attach(server, options.events ?? {});
 		instance.attach(loopback, options.events ?? {});
 		return instance;
@@ -244,10 +274,152 @@ export class PhoneLinkServer {
 		};
 	}
 
+	/**
+	 * HTTPS 上的手机信令：`/api/send` 收、`/api/poll` 送（长轮询）。
+	 * 返回 true 表示这个请求本类已经处理过，调用方不用再兜底。
+	 */
+	handleApiRequest(request: IncomingMessage, response: ServerResponse, url: URL): boolean {
+		if (url.pathname !== "/api/poll" && url.pathname !== "/api/send") return false;
+		const code = url.searchParams.get("code") ?? "";
+		if (code !== this.info.code) {
+			response.writeHead(403, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
+			response.end("pairing code mismatch");
+			return true;
+		}
+		const phone = this.ensureHttpPhone();
+		if (url.pathname === "/api/send" && request.method === "POST") {
+			let body = "";
+			let tooLarge = false;
+			request.on("data", (chunk: Buffer) => {
+				if (tooLarge) return;
+				body += chunk.toString("utf8");
+				// 信令只有几百字节的 SDP / ICE，超过这个量级一定是别的东西。
+				if (body.length > 256 * 1024) tooLarge = true;
+			});
+			request.on("end", () => {
+				if (tooLarge) {
+					response.writeHead(413, { "content-type": "text/plain; charset=utf-8" });
+					response.end("payload too large");
+					return;
+				}
+				let message: unknown;
+				try {
+					message = JSON.parse(body);
+				} catch {
+					response.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
+					response.end("bad json");
+					return;
+				}
+				phone.receive(message);
+				response.writeHead(204, { "cache-control": "no-store" });
+				response.end();
+			});
+			return true;
+		}
+		if (url.pathname === "/api/poll" && request.method === "GET") {
+			this.httpPhoneLastPoll = Date.now();
+			void phone.drain(25_000).then((messages) => {
+				if (response.destroyed || response.writableEnded) return;
+				this.httpPhoneLastPoll = Date.now();
+				response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+				response.end(JSON.stringify(messages));
+			});
+			return true;
+		}
+		response.writeHead(405, { "content-type": "text/plain; charset=utf-8" });
+		response.end("method not allowed");
+		return true;
+	}
+
+	/** 第一次轮询时才算「手机来了」，这样状态栏不会凭空点亮。 */
+	private ensureHttpPhone(): HttpPhoneBridge {
+		if (this.httpPhone) return this.httpPhone;
+		const queue: unknown[] = [];
+		let sink: ((text: string) => void) | null = null;
+		let waker: (() => void) | null = null;
+		let open = true;
+		const connection: WsConnection = {
+			get open() {
+				return open;
+			},
+			send: (text: string) => {
+				let parsed: unknown;
+				try {
+					parsed = JSON.parse(text);
+				} catch {
+					return;
+				}
+				queue.push(parsed);
+				const wake = waker;
+				waker = null;
+				wake?.();
+			},
+			close: () => {
+				if (!open) return;
+				open = false;
+				if (this.httpPhoneWatchdog) {
+					clearInterval(this.httpPhoneWatchdog);
+					this.httpPhoneWatchdog = null;
+				}
+				const wake = waker;
+				waker = null;
+				wake?.();
+			},
+			onMessage: (listener) => {
+				sink = listener;
+			},
+			onClose: () => undefined,
+		};
+		this.httpPhoneLastPoll = Date.now();
+		this.onSocket(connection, this.events, { role: "phone", code: this.info.code });
+		// 手机合上页面 / 断网时没有任何回调，只能靠「多久没来轮询」判断掉线。
+		this.httpPhoneWatchdog = setInterval(() => {
+			if (Date.now() - this.httpPhoneLastPoll > 45_000) connection.close();
+		}, 5_000);
+		this.httpPhone = {
+			receive: (message) => sink?.(JSON.stringify(message)),
+			drain: (timeoutMs = 25_000) =>
+				new Promise<unknown[]>((resolve) => {
+					let settled = false;
+					let timer: NodeJS.Timeout | undefined;
+					const finish = () => {
+						if (settled) return;
+						settled = true;
+						if (timer) clearTimeout(timer);
+						waker = null;
+						resolve(queue.splice(0, queue.length));
+					};
+					if (queue.length > 0) {
+						finish();
+						return;
+					}
+					timer = setTimeout(finish, timeoutMs);
+					waker = finish;
+				}),
+		};
+		return this.httpPhone;
+	}
+
+	/** Drop the polling phone (e.g. on stop) without leaving its watchdog behind. */
+	private closeHttpPhone() {
+		const bridge = this.httpPhone;
+		this.httpPhone = null;
+		if (this.httpPhoneWatchdog) {
+			clearInterval(this.httpPhoneWatchdog);
+			this.httpPhoneWatchdog = null;
+		}
+		bridge?.drain(1);
+		if (this.phone) {
+			this.phone.close();
+			this.phone = null;
+		}
+	}
+
 	/** A fresh pairing code, for "重新配对" without restarting the server. */
 	regenerateCode(): string {
 		const next = randomCode();
 		this.info.code = next;
+		this.closeHttpPhone();
 		this.phone?.close();
 		this.desk?.close();
 		this.phone = null;
@@ -256,6 +428,7 @@ export class PhoneLinkServer {
 	}
 
 	stop() {
+		this.closeHttpPhone();
 		this.phone?.close();
 		this.desk?.close();
 		this.phone = null;
@@ -271,13 +444,15 @@ function listenWithFallback(
 	pair: CertPair,
 	startPort: number,
 	events: PhoneLinkEvents | undefined,
+	holder?: { instance: PhoneLinkServer | null },
 ): Promise<{ server: HttpServer; port: number }> {
 	const attempt = (port: number): Promise<HttpServer> =>
 		new Promise((resolve, reject) => {
 			const server = createHttpsServer(
 				{ key: pair.key, cert: pair.cert, minVersion: "TLSv1.2" },
-				(request, response) => {
+				(request: IncomingMessage, response: ServerResponse) => {
 					const url = new URL(request.url ?? "/", "https://localhost");
+					if (holder?.instance?.handleApiRequest(request, response, url)) return;
 					if (url.pathname === PHONE_PATH || url.pathname === "/") {
 						response.writeHead(200, {
 							"content-type": "text/html; charset=utf-8",

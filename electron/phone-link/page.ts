@@ -78,7 +78,10 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   if (!/^\\d{4}$/.test(fromUrl)) fromUrl = "";
   var code = fromUrl || localStorage.getItem("wuyou.phone.code") || "";
   if (code) localStorage.setItem("wuyou.phone.code", code);
-  var ws = null, pc = null, stream = null, camera = "environment", res = "1280x720", withMic = true;
+  var pc = null, stream = null, camera = "environment", res = "1280x720", withMic = true;
+  // 信令走普通 HTTPS 长轮询：POST 发、GET 收。手机浏览器连 wss 到自签证书的主机
+  // 有时静默失败（页面照样显示「已就绪」，电脑却什么也没收到），HTTPS 请求则一直通。
+  var linkConnected = false, polling = false;
   var started = false;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -88,7 +91,12 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   }
 
   function send(msg) {
-    if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+    if (!linkConnected) return;
+    fetch("/api/send?code=" + encodeURIComponent(code), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(msg)
+    }).catch(function () {});
   }
 
   $("codeInput").value = code;
@@ -149,7 +157,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
       started = true;
       $("startBtn").textContent = "重新开启";
       $("startBtn").disabled = false;
-      setLink(ws ? "已就绪，等待电脑接收" : "摄像头已开，等待配对", true);
+      setLink(linkConnected ? "已就绪，等待电脑接收" : "摄像头已开，等待配对", true);
       renegotiate();
     } catch (error) {
       $("startBtn").disabled = false;
@@ -160,7 +168,8 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   $("startBtn").onclick = start;
 
   function renegotiate() {
-    if (!pc || !stream || !ws) return;
+    if (!linkConnected) return;
+    if (!stream) { send({ type: "need-stream" }); return; }
     send({ type: "need-offer" });
   }
 
@@ -188,24 +197,66 @@ export const PHONE_PAGE_HTML = `<!doctype html>
     send({ type: "answer", sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : pc.localDescription });
   }
 
+  function handle(msg) {
+    if (msg.type === "error") {
+      setLink(msg.message, false);
+      $("pairCard").style.display = "block";
+      $("pairState").textContent = msg.message;
+      return;
+    }
+    if (msg.type === "peer") {
+      if (msg.connected) { $("pairCard").style.display = "none"; renegotiate(); }
+      return;
+    }
+    if (msg.type === "offer") {
+      onOffer(msg.sdp).catch(function (e) { setLink("协商失败：" + e, false); });
+      return;
+    }
+    if (msg.type === "ice" && pc) {
+      pc.addIceCandidate(new RTCIceCandidate(msg.candidate)).catch(function () {});
+    }
+  }
+
   function connect() {
-    if (ws) { try { ws.close(); } catch (e) {} }
-    var url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws?role=phone&code=" + encodeURIComponent(code);
-    ws = new WebSocket(url);
-    ws.onopen = function () {
-      $("pairState").textContent = "已配对，等待电脑开始接收";
-      $("pairCard").style.display = "none";
-      setLink(started ? "已就绪，等待电脑接收" : "已配对，请开启摄像头", true);
-    };
-    ws.onclose = function () { setLink("已断开与电脑的连接", false); };
-    ws.onerror = function () { setLink("连接电脑失败：检查配对码与网络", false); };
-    ws.onmessage = async function (event) {
-      var msg = JSON.parse(event.data);
-      if (msg.type === "error") { setLink(msg.message, false); $("pairCard").style.display = "block"; $("pairState").textContent = msg.message; return; }
-      if (msg.type === "peer") { if (msg.connected) {$("pairCard").style.display = "none"; renegotiate();} return; }
-      if (msg.type === "offer") { try { await onOffer(msg.sdp); } catch (e) { setLink("协商失败：" + e, false); } return; }
-      if (msg.type === "ice" && pc) { try { await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (e) {} }
-    };
+    polling = false;
+    linkConnected = false;
+    setLink("正在连接电脑…", false);
+    poll();
+  }
+
+  function poll() {
+    if (polling) return;
+    polling = true;
+    fetch("/api/poll?code=" + encodeURIComponent(code), { cache: "no-store" })
+      .then(function (res) {
+        if (res.status === 403) {
+          polling = false;
+          linkConnected = false;
+          setLink("配对码不对，请核对电脑上显示的数字", false);
+          $("pairCard").style.display = "block";
+          $("pairState").textContent = "配对码不对，请重新输入";
+          return null;
+        }
+        return res.json();
+      })
+      .then(function (list) {
+        if (!list) return;
+        polling = false;
+        if (!linkConnected) {
+          linkConnected = true;
+          $("pairCard").style.display = "none";
+          $("pairState").textContent = "已配对";
+          setLink(started ? "已就绪，等待电脑接收" : "已配对，请开启摄像头", true);
+        }
+        (list || []).forEach(handle);
+        poll();
+      })
+      .catch(function () {
+        polling = false;
+        if (!linkConnected) setLink("连接电脑失败：检查配对码与网络", false);
+        else setLink("与电脑的连接中断了，正在重试…", false);
+        setTimeout(poll, 3000);
+      });
   }
 
   if (code) connect();

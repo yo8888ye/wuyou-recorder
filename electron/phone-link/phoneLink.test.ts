@@ -12,7 +12,12 @@ function fetchInsecure(url: string): Promise<{ status: number; body: string }> {
 	const parsed = new URL(url);
 	return new Promise((resolve, reject) => {
 		const req = request(
-			{ hostname: parsed.hostname, port: parsed.port, path: parsed.pathname, rejectUnauthorized: false },
+			{
+				hostname: parsed.hostname,
+				port: parsed.port,
+				path: `${parsed.pathname}${parsed.search}`,
+				rejectUnauthorized: false,
+			},
 			(response) => {
 				let body = "";
 				response.on("data", (chunk) => {
@@ -23,6 +28,33 @@ function fetchInsecure(url: string): Promise<{ status: number; body: string }> {
 		);
 		req.on("error", reject);
 		req.end();
+	});
+}
+
+/** HTTPS 上的 POST（手机侧的 /api/send）。 */
+function postJson(url: string, body: unknown): Promise<{ status: number; body: string }> {
+	const parsed = new URL(url);
+	const payload = JSON.stringify(body);
+	return new Promise((resolve, reject) => {
+		const req = request(
+			{
+				hostname: parsed.hostname,
+				port: parsed.port,
+				path: `${parsed.pathname}${parsed.search}`,
+				method: "POST",
+				headers: { "content-type": "application/json", "content-length": Buffer.byteLength(payload) },
+				rejectUnauthorized: false,
+			},
+			(response) => {
+				let text = "";
+				response.on("data", (chunk) => {
+					text += String(chunk);
+				});
+				response.on("end", () => resolve({ status: response.statusCode ?? 0, body: text }));
+			},
+		);
+		req.on("error", reject);
+		req.end(payload);
 	});
 }
 
@@ -191,6 +223,45 @@ describe("phone link relay without a renderer socket", () => {
 			bridge.receive({ type: "offer", sdp: { type: "offer", sdp: "v=0\r\n" } });
 			expect(await phone.waitFor('"offer"')).toBe(true);
 			phone.close();
+			bridge.close();
+		} finally {
+			server.stop();
+		}
+	});
+});
+
+describe("phone link over https long polling", () => {
+	it("pairs a phone with plain requests: desk offer down, phone answer up", async () => {
+		const server = await PhoneLinkServer.start({
+			certDir: mkdtempSync(join(tmpdir(), "wuyou-phone-poll-")),
+			port: 18520,
+		});
+		try {
+			const deskMessages: Array<{ type?: string; [key: string]: unknown }> = [];
+			const bridge = server.bindDesk({
+				outbound: (message) => deskMessages.push(message as { type?: string }),
+			});
+			const base = `https://127.0.0.1:${server.info.port}`;
+			const code = server.info.code;
+			// 手机第一次轮询就等于「接入」：服务端会立刻把 peer 通知塞回队列。
+			const first = await fetchInsecure(`${base}/api/poll?code=${code}`);
+			expect(first.status).toBe(200);
+			const firstBatch = JSON.parse(first.body) as Array<{ type?: string; connected?: boolean }>;
+			expect(firstBatch.some((message) => message.type === "peer" && message.connected)).toBe(true);
+			expect(deskMessages.some((message) => message.type === "peer")).toBe(true);
+
+			bridge.receive({ type: "offer", sdp: { type: "offer", sdp: "v=0\r\n" } });
+			const second = await fetchInsecure(`${base}/api/poll?code=${code}&t=${Date.now()}`);
+			expect((JSON.parse(second.body) as Array<{ type?: string }>).some((m) => m.type === "offer")).toBe(true);
+
+			const ack = await postJson(`${base}/api/send?code=${code}`, { type: "answer", sdp: { type: "answer", sdp: "v=0" } });
+			expect(ack.status).toBe(204);
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			expect(deskMessages.some((message) => message.type === "answer")).toBe(true);
+
+			const denied = await fetchInsecure(`${base}/api/poll?code=0000`);
+			expect(denied.status).toBe(403);
+
 			bridge.close();
 		} finally {
 			server.stop();

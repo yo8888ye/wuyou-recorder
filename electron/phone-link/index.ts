@@ -37,6 +37,7 @@ export function registerPhoneLinkIpc(ipc: IpcMain) {
 			});
 		}
 		bindDesk(sender);
+		console.info(`[phone-link] servers ready on ${server.info.port} (desk bound to window ${sender.id})`);
 		return { ...server.info } satisfies PhoneLinkInfo;
 	});
 
@@ -74,9 +75,18 @@ function bindDesk(target: WebContents) {
 	bridge =
 		server?.bindDesk({
 			events: {
-				onPhoneConnected: () => send(target, { type: "phone-connected" }),
-				onPhoneDisconnected: () => send(target, { type: "phone-disconnected" }),
-				onError: (message: string) => send(target, { type: "error", message }),
+				onPhoneConnected: () => {
+					console.info("[phone-link] phone connected");
+					send(target, { type: "phone-connected" });
+				},
+				onPhoneDisconnected: () => {
+					console.info("[phone-link] phone disconnected");
+					send(target, { type: "phone-disconnected" });
+				},
+				onError: (message: string) => {
+					console.warn(`[phone-link] error: ${message}`);
+					send(target, { type: "error", message });
+				},
 			},
 			outbound: (message) => send(target, { type: "signal", payload: message }),
 		}) ?? null;
