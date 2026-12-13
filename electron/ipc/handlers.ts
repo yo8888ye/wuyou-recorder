@@ -4185,6 +4185,14 @@ export function registerIpcHandlers(
 					webcamVideoPath,
 					payload.webcam.videoData,
 				);
+				// 手机/双机位的摄像头是渲染端 sidecar 录的，失败时以前只在控制台里说一声，
+				// 打包版里连控制台都没有 —— 这里记进行日志，真机出问题能直接看出来。
+				{
+					const size = await fs.stat(webcamVideoPath).then((st) => st.size).catch(() => -1);
+					console.info(
+						`[phone-link] webcam asset ${path.basename(webcamVideoPath)} streamed=${webcamStreamed} bytes=${payload.webcam.videoData?.byteLength ?? 0} fileSize=${size}`,
+					);
+				}
 				// Mirrors finalizeRecordingFile's own condition, so this fires exactly when
 				// it wrote nothing and the session would point at a file that isn't there.
 				if (

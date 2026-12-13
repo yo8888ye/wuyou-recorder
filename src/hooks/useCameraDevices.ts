@@ -80,6 +80,15 @@ export function useCameraDevices(
 					setIsReady(true);
 					return;
 				}
+				const preferredIdRaw = preferredDeviceIdRef.current;
+				// 手机是虚拟设备，枚举里永远没有它：偏好就是手机时不能退回到
+				// 列表第一个真摄像头，否则「选了手机」会被静默改成电脑摄像头。
+				if (preferredIdRaw && isPhoneCameraId(preferredIdRaw)) {
+					setSelectedDeviceId(preferredIdRaw);
+					setIsLoading(false);
+					setIsReady(true);
+					return;
+				}
 				if (!currentId || !stillAvailable) {
 					const preferredId = preferredDeviceIdRef.current;
 					const preferredName = preferredDeviceNameRef.current;
@@ -125,6 +134,10 @@ export function useCameraDevices(
 			return;
 		}
 		hadPreferenceRef.current = true;
+		if (preferredDeviceId && isPhoneCameraId(preferredDeviceId)) {
+			if (preferredDeviceId !== selectedDeviceId) setSelectedDeviceId(preferredDeviceId);
+			return;
+		}
 		const byId = preferredDeviceId
 			? devices.find((device) => device.deviceId === preferredDeviceId)
 			: undefined;

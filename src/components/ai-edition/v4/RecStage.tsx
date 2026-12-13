@@ -239,7 +239,9 @@ export function RecStage({
 		enabled: prefs.camEnabled && !usingPhone,
 		deviceId: usingPhone ? undefined : camDevices.selectedDeviceId || undefined,
 	});
-	const previewStream = usingPhone ? phoneStream : cameraStream;
+	// 摄像头开关关着的时候不能显示手机画面：否则用户看着画面以为「录了手机」，
+	// 实际这一条根本没有摄像头（真机：录完主界面没有摄像头、布局面板全灰）。
+	const previewStream = usingPhone ? (prefs.camEnabled ? phoneStream : null) : cameraStream;
 	const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
 	useEffect(() => {
 		if (cameraVideoRef.current) cameraVideoRef.current.srcObject = previewStream;
@@ -569,6 +571,12 @@ export function RecStage({
 												camDeviceName:
 													cameraOptions.find((d) => d.deviceId === deviceId)?.label ?? null,
 											});
+											// 选了手机但还没连上：给一句去向，而不是让人对着黑框猜。
+											if (isPhoneCameraId(deviceId) && !phoneLive) {
+												toast.info(
+													"手机摄像头还没连上：打开顶栏「手机」面板扫码连接，连上画面会自动出现。",
+												);
+											}
 										}}
 									>
 										{cameraOptions.map((d) => (

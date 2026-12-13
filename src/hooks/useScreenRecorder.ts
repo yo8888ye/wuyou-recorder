@@ -456,6 +456,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	/** 这一路麦克风是不是手机来的（手机轨道不能 stop，那会把会话掐掉）。 */
 	const microphoneFromPhone = useRef(false);
 	const webcamStream = useRef<MediaStream | null>(null);
+	// 正在录这一条时不能重取景：重取会换掉 MediaRecorder 手里那路流，sidecar 就录不到帧。
+	const takeInFlight = useRef(false);
 	const [webcamPreviewGeneration, setWebcamPreviewGeneration] = useState(0);
 	const [webcamPreviewStream, setWebcamPreviewStream] = useState<MediaStream | null>(null);
 	// 手机是「后到的」设备：连上、断开、或面板里换机位，这路取景都得重取一次。
@@ -472,6 +474,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			if (nextStream === knownStream && nextSettings === knownSettings) return;
 			knownStream = nextStream;
 			knownSettings = nextSettings;
+			// 录制中把手里的流换掉，sidecar 会录成空文件（真机：录完没有摄像头）。
+			if (takeInFlight.current) return;
 			setWebcamPreviewGeneration((generation) => generation + 1);
 		};
 		const offStream = subscribePhoneStream(bumpIfChanged);
@@ -501,6 +505,17 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	const [countdownActive, setCountdownActive] = useState(false);
 	const webcamReady = useRef(false);
 	const webcamAcquireId = useRef(0);
+	/**
+	 * 当前这条摄像头流是不是手机回传的。
+	 *
+	 * 为什么不能只看 `webcamDeviceId`：这个 state 会被偏好回灌和 HUD 的写回
+	 * 覆盖成真摄像头 id（手机是虚拟设备，枚举里没有它，一旦被覆盖，
+	 * `isPhoneCameraId` 就为假）。而流的来源只看「面板机位偏好」照样是手机，
+	 * 于是 helper 拿着手机轨道的 UUID 当系统设备 id 去开摄像头，必然失败，
+	 * 录出来就是一条没有摄像头的片子（真机 2.7.10，helper 日志
+	 * `recording without a camera` + `webcamFormat: null`）。以流本身为准才可靠。
+	 */
+	const webcamFromPhone = useRef(false);
 	const canPauseRecording =
 		recording &&
 		Boolean(
@@ -557,6 +572,25 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 
 		return Math.round(BITRATE_BASE * highFrameRateBoost);
 	};
+
+	/** 手机流是异步到达的（录制窗口接管 desk 时会重新协商一次）。 */
+	const waitForPhoneStream = useCallback(async (timeoutMs: number) => {
+		if (getPhoneCameraStream()) return;
+		await new Promise<void>((resolve) => {
+			let done = false;
+			const finish = () => {
+				if (done) return;
+				done = true;
+				unsubscribe();
+				clearTimeout(timer);
+				resolve();
+			};
+			const unsubscribe = subscribePhoneStream((stream) => {
+				if (stream) finish();
+			});
+			const timer = setTimeout(finish, timeoutMs);
+		});
+	}, []);
 
 	const teardownMedia = useCallback(() => {
 		if (stream.current) {
@@ -637,24 +671,35 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 
 		let fromPhone = false;
 		const acquire = async () => {
+			webcamFromPhone.current = false;
 			try {
 				// 「手机当摄像头」：单机位模式下，手机回传的 MediaStream 直接顶替
 				// getUserMedia 的画面，后续录制/合成路径不用再区分来源。
 				const settings = readPhoneLinkSettings();
-				const phoneStream = getPhoneCameraStream();
+				let phoneStream = getPhoneCameraStream();
 				// 设备列表里明确选了手机（或「手机＋电脑」）就以它为准；没选的时候
 				// 才退回面板里的机位偏好，保证老路径不漏。
 				const phoneSelected = isPhoneCameraId(webcamDeviceId);
+				if (phoneSelected && !phoneStream) {
+					// 录制窗口接管手机连接时，手机会重新协商一次，流是「晚到」的：
+					// 这里等一下，别当场判死刑（真机：等不到就等于这次没录到摄像头）。
+					toast.info("正在接管手机摄像头…");
+					await waitForPhoneStream(20_000);
+					if (cancelled || thisAcquireId !== webcamAcquireId.current) return;
+					phoneStream = getPhoneCameraStream();
+				}
+				if (phoneSelected && !phoneStream) {
+					toast.error("手机摄像头没接上：请在「手机当摄像头」面板里连接手机后重试");
+					setWebcamEnabledState(false);
+					webcamReady.current = true;
+					return;
+				}
 				const wantsPhoneOnly = phoneSelected
 					? webcamDeviceId === PHONE_CAMERA_ID && phoneStream != null
 					: settings.cameraMode === "phone-only" && phoneStream != null;
 				const wantsDual = phoneSelected
 					? webcamDeviceId === PHONE_CAMERA_DUAL_ID && phoneStream != null
 					: settings.cameraMode === "dual" && phoneStream != null;
-				if (phoneSelected && !phoneStream) {
-					toast.error("手机还没连上：先在「手机当摄像头」面板里连接手机");
-					return;
-				}
 				const computerStream = wantsPhoneOnly
 					? null
 					: await navigator.mediaDevices.getUserMedia({
@@ -683,6 +728,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 				}
 				const stream: MediaStream = wantsPhoneOnly && phoneStream ? phoneStream : (computerStream as MediaStream);
 				fromPhone = stream === phoneStream;
+				webcamFromPhone.current = fromPhone;
 
 				if (cancelled || thisAcquireId !== webcamAcquireId.current) {
 					stream.getTracks().forEach((track) => {
@@ -738,6 +784,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 		return () => {
 			cancelled = true;
 			webcamReady.current = false;
+			webcamFromPhone.current = false;
 			if (cameraComposite.current) {
 				cameraComposite.current.stop();
 				cameraComposite.current = null;
@@ -909,6 +956,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 		}
 
 		const clearNativeRecordingState = () => {
+			takeInFlight.current = false;
 			nativeWindowsRecording.current = null;
 			setRecording(false);
 			setPaused(false);
@@ -979,10 +1027,11 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 							session = attached.session;
 						} else {
 							console.error("Failed to attach dual-camera webcam:", attached.error);
-							toast.error(tRef.current("recording.cameraCaptureUnavailable"));
+							toast.error("这次没录到摄像头画面：手机画面没能存进录制文件，请重录一次");
 						}
 					} else if (asset.error) {
 						console.error("Dual-camera webcam was empty:", asset.error);
+						toast.error("这次没录到摄像头画面：手机画面没有进到文件里，请重录一次");
 					}
 				} catch (error) {
 					console.error("Failed to save dual-camera webcam:", error);
@@ -1435,6 +1484,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 		countdownRunToken?: number,
 	) => {
 		let releasedCamera = false;
+		takeInFlight.current = true;
 		// Out here so the `finally` sees it: a composite sidecar that never reached a take
 		// must be thrown away instead of holding an encoder open.
 		let dualWebcamRecorder: RecorderHandle | null = null;
@@ -1475,11 +1525,21 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			const dualCapture =
 				webcamEnabled &&
 				(cameraComposite.current != null ||
-					(isPhoneCameraId(webcamDeviceId) && webcamStream.current != null));
+					(webcamFromPhone.current && webcamStream.current != null));
 			let dualWebcamStartedAtMs = 0;
 			if (webcamEnabled) {
 				await waitForWebcamReady();
 				if (!isCountdownRunActive(countdownRunToken)) {
+					return true;
+				}
+				// 选了手机摄像头却没拿到流：宁可不录这一条，也不要录出一条没有摄像头的视频。
+				if (
+					(isPhoneCameraId(webcamDeviceId) ||
+						readPhoneLinkSettings().cameraMode === "phone-only") &&
+					!webcamStream.current
+				) {
+					toast.error("手机摄像头还没接上，这次没有开始录制：请在「手机当摄像头」面板里连接后再录");
+					takeInFlight.current = false;
 					return true;
 				}
 				if (dualCapture && webcamStream.current) {
@@ -1590,6 +1650,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			return true;
 		} catch (error) {
 			console.error("Native Windows capture failed:", error);
+			takeInFlight.current = false;
 			// The main process answers only once the failed helper is gone, so the camera is free.
 			if (releasedCamera) setWebcamPreviewGeneration((generation) => generation + 1);
 			throw error;

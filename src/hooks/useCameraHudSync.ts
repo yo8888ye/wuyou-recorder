@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { isPhoneCameraId } from "@/lib/phoneLinkDevices";
 import { useCameraDevices } from "./useCameraDevices";
 
 /**
@@ -22,6 +23,9 @@ export function useCameraHudSync(options: {
 
 	useEffect(() => {
 		if (!options.recordingPrefsLoaded || !camera.isReady) return;
+		// 手机是虚拟设备，永远不在枚举列表里。这里一旦把偏好写回成列表里的真设备，
+		// 用户在面板里选的「手机摄像头」就被悄悄换成电脑摄像头，录制也就走了 helper。
+		if (isPhoneCameraId(options.webcamDeviceId)) return;
 		if (selectedCameraId === (options.webcamDeviceId ?? "")) return;
 		if (selectedCameraId) {
 			options.setWebcamDeviceId(selectedCameraId);
