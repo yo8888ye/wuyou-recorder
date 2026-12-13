@@ -1,8 +1,17 @@
-import { ArrowDown, Film, Image as ImageIcon, Plus, RotateCw, Search, X } from "lucide-react";
+import {
+	ArrowDown,
+	LayoutGrid,
+	List,
+	Plus,
+	RotateCw,
+	Search,
+	X,
+} from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useI18n, useScopedT } from "@/contexts/I18nContext";
+import { toFileUrl } from "@/components/video-editor/projectPersistence";
 import { VOCABULARY_MAX_CHARS, withVocabulary } from "@/lib/ai-edition/document/transcript";
 import type { AxcutAsset, AxcutTranscript, TranscriptLanguageCode } from "@/lib/ai-edition/schema";
 import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
@@ -17,7 +26,6 @@ import {
 	sortedLanguageOptions,
 } from "@/lib/ai-edition/transcription/languageLabels";
 import {
-	type AssetTranscriptionStatus,
 	type AssetTranscriptionView,
 	isSilentFailure,
 	transcriptHasSpeech,
@@ -32,15 +40,41 @@ import {
 import styles from "./EditorShellV4.module.css";
 
 const ASSET_MIME = "application/x-axcut-asset";
-const THUMB_GRADIENTS = [
-	"linear-gradient(135deg, #fb7185, #f97316)",
-	"linear-gradient(135deg, #10b981, #0d986a)",
-	"linear-gradient(135deg, #fbbf24, #f59e0b)",
-	"linear-gradient(135deg, #38bdf8, #6366f1)",
-];
+
+type MediaFilter = "all" | "video" | "still" | "phone" | "untranscribed";
 
 function basename(path: string): string {
 	return path.split(/[\\/]/).pop() ?? path;
+}
+
+/** Which rig shot this clip. The document carries no source field, so the label
+ *  and the file name are the only evidence we have — recorded clips land as
+ *  `recording-<ts>.mp4` (screen) with a `-webcam` sidecar, phone frames arrive
+ *  through the wireless link and say so in the label. */
+type AssetSource = "screen" | "camera" | "phone" | "import" | "picture";
+
+export function assetSource(asset: AxcutAsset): AssetSource {
+	const hay = `${asset.label} ${asset.originalPath}`.toLowerCase();
+	if (isStillAsset(asset)) return "picture";
+	if (hay.includes("手机") || hay.includes("phone") || hay.includes("wireless")) return "phone";
+	if (hay.includes("-webcam") || hay.includes("摄像头")) return "camera";
+	if (hay.includes("recording-") || hay.includes("screen") || hay.includes("屏幕")) return "screen";
+	return "import";
+}
+
+function sourceKey(source: AssetSource): string {
+	switch (source) {
+		case "screen":
+			return "mediaStage.sourceScreen";
+		case "camera":
+			return "mediaStage.sourceCamera";
+		case "phone":
+			return "mediaStage.sourcePhone";
+		case "picture":
+			return "mediaStage.sourcePicture";
+		default:
+			return "mediaStage.sourceImport";
+	}
 }
 
 export function detectedLanguageForTranscript(transcript: AxcutTranscript | null): string | null {
@@ -58,6 +92,30 @@ export async function addSelectedAssetToTimeline(
 	if (!selected) return;
 	await onAddToTimeline(selected.id);
 	onSuccess(selected.label || basename(selected.originalPath));
+}
+
+/** A frame of the clip itself. The media fragment asks Chromium for the first
+ *  decodable moment, so a card shows the classroom, not a gradient standing in
+ *  for one. Stills go through <img> — a <video> would never paint a frame. */
+function AssetThumb({
+	asset,
+	className,
+}: {
+	asset: AxcutAsset;
+	className: string;
+}) {
+	if (isStillAsset(asset)) {
+		return <img className={className} src={toFileUrl(asset.originalPath)} alt="" loading="lazy" />;
+	}
+	return (
+		<video
+			className={className}
+			src={`${toFileUrl(asset.originalPath)}#t=0.15`}
+			muted
+			preload="metadata"
+			playsInline
+		/>
+	);
 }
 
 export function MediaStage({
@@ -82,6 +140,8 @@ export function MediaStage({
 	const [busy, setBusy] = useState(false);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [detailOpen, setDetailOpen] = useState(false);
+	const [view, setView] = useState<"grid" | "list">("grid");
+	const [filter, setFilter] = useState<MediaFilter>("all");
 	const [lang, setLang] = useState<TranscriptLanguageCode>("auto");
 	const regenLanguageOptions = useMemo(
 		() => sortedLanguageOptions(locale, t("mediaStage.auto")),
@@ -92,21 +152,45 @@ export function MediaStage({
 	// timeline overlay added from the timeline toolbar, not a clip, so it never
 	// appears in this list.
 	const assets = (document?.assets ?? []).filter((a) => a.kind !== "audio");
+	const statusOf = (asset: AxcutAsset): AssetTranscriptionView =>
+		transcriptions[asset.id] ?? { assetId: asset.id, status: "idle" };
+	const untranscribed = (asset: AxcutAsset): boolean => {
+		if (isStillAsset(asset)) return false;
+		const status = statusOf(asset).status;
+		return status === "idle" || status === "failed";
+	};
+	const counts = useMemo(
+		() => ({
+			all: assets.length,
+			video: assets.filter((a) => !isStillAsset(a) && assetSource(a) !== "phone").length,
+			still: assets.filter((a) => isStillAsset(a)).length,
+			phone: assets.filter((a) => assetSource(a) === "phone").length,
+			untranscribed: assets.filter(untranscribed).length,
+		}),
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[assets, transcriptions],
+	);
 	const filtered = useMemo(
 		() =>
 			assets.filter((a) => {
+				if (filter === "video" && (isStillAsset(a) || assetSource(a) === "phone")) return false;
+				if (filter === "still" && !isStillAsset(a)) return false;
+				if (filter === "phone" && assetSource(a) !== "phone") return false;
+				if (filter === "untranscribed" && !untranscribed(a)) return false;
 				if (!query) return true;
 				return `${a.label} ${a.originalPath}`.toLowerCase().includes(query.toLowerCase());
 			}),
-		[assets, query],
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[assets, filter, query, transcriptions],
 	);
+	const totalBytes = assets.reduce((sum, a) => sum + (a.sizeBytes ?? 0), 0);
 	const selected = assets.find((a) => a.id === selectedId) ?? null;
 	const transcript = selected
 		? (document?.transcripts?.find((t) => t.assetId === selected.id) ?? null)
 		: null;
 	const detectedLanguage = detectedLanguageForTranscript(transcript);
 	const selectedTranscription: AssetTranscriptionView = selected
-		? (transcriptions[selected.id] ?? { assetId: selected.id, status: "idle" })
+		? statusOf(selected)
 		: { assetId: "", status: "idle" };
 	const selectedBusy =
 		selectedTranscription.status === "running" || selectedTranscription.status === "queued";
@@ -151,36 +235,138 @@ export function MediaStage({
 		}).catch(() => undefined);
 	};
 
+	const addToTimeline = (asset: AxcutAsset) => {
+		void addSelectedAssetToTimeline(asset, onAddToTimeline, (label) => {
+			toast.success(t("mediaStage.addedToTimeline", { label }));
+		}).catch(() => undefined);
+	};
+
+	const statusText = (asset: AxcutAsset): string => {
+		if (isStillAsset(asset)) return t("mediaStage.noAudioStill");
+		const view = statusOf(asset);
+		if (isSilentFailure(view)) return t("mediaStage.noSpeechShort");
+		if (view.status === "ready") return t("mediaStage.transcriptReady");
+		if (view.status === "running" || view.status === "queued")
+			return transcriptionLabel(view);
+		if (view.status === "failed") return t("mediaStage.failedShort");
+		return t("mediaStage.notRecognized");
+	};
+
+	const statusColor = (asset: AxcutAsset): string => {
+		if (isStillAsset(asset)) return "var(--muted)";
+		const view = statusOf(asset);
+		if (isSilentFailure(view)) return "var(--warn, #B26B00)";
+		if (view.status === "ready") return "var(--success)";
+		if (view.status === "failed") return "var(--danger)";
+		if (view.status === "running" || view.status === "queued") return "var(--accent)";
+		return "var(--muted-2, var(--muted))";
+	};
+
+	const filters: { key: MediaFilter; label: string; count: number }[] = [
+		{ key: "all", label: t("mediaStage.filterAll"), count: counts.all },
+		{ key: "video", label: t("mediaStage.filterVideo"), count: counts.video },
+		{ key: "still", label: t("mediaStage.filterStill"), count: counts.still },
+		{ key: "phone", label: t("mediaStage.filterPhone"), count: counts.phone },
+		{
+			key: "untranscribed",
+			label: t("mediaStage.filterUntranscribed"),
+			count: counts.untranscribed,
+		},
+	];
+
 	return (
 		<div className={styles.mediaStage}>
-			<div className={styles.mediaInner} style={{ maxWidth: detailOpen ? 1120 : 900 }}>
-				<div className={styles.mediaSearchRow}>
-					<Search size={16} style={{ color: "var(--muted)", flexShrink: 0 }} />
-					<input
-						value={query}
-						onChange={(e) => setQuery(e.target.value)}
-						placeholder={t("mediaStage.searchPlaceholder")}
-					/>
+			<div className={styles.mediaInner} style={{ maxWidth: detailOpen ? 1180 : 960 }}>
+				<div className={styles.msHead}>
+					<div style={{ minWidth: 0 }}>
+						<div className={styles.msTitle}>{t("mediaStage.library")}</div>
+						<div className={styles.msSub}>
+							{assets.length} {t("mediaStage.itemsUnit")} · {formatBytes(totalBytes)} ·{" "}
+							{t("mediaStage.librarySub")}
+						</div>
+					</div>
+					<div className={styles.msActions}>
+						<div className={styles.msSearch}>
+							<Search size={14} style={{ color: "var(--muted)", flexShrink: 0 }} />
+							<input
+								value={query}
+								onChange={(e) => setQuery(e.target.value)}
+								placeholder={t("mediaStage.searchPlaceholder")}
+							/>
+						</div>
+						<div className={styles.msSeg}>
+							<button
+								type="button"
+								data-on={view === "grid"}
+								title={t("mediaStage.viewGrid")}
+								onClick={() => setView("grid")}
+							>
+								<LayoutGrid size={15} />
+							</button>
+							<button
+								type="button"
+								data-on={view === "list"}
+								title={t("mediaStage.viewList")}
+								onClick={() => setView("list")}
+							>
+								<List size={15} />
+							</button>
+						</div>
+						<button
+							type="button"
+							className={styles.msPrimary}
+							onClick={handleImport}
+							disabled={!projectId || busy}
+						>
+							<Plus size={14} />
+							{t("mediaStage.importMedia")}
+						</button>
+					</div>
 				</div>
+
+				<div className={styles.msFilters}>
+					{filters.map((f) => (
+						<button
+							type="button"
+							key={f.key}
+							className={styles.msChip}
+							data-on={filter === f.key}
+							onClick={() => setFilter(f.key)}
+						>
+							{f.label} {f.count}
+						</button>
+					))}
+				</div>
+
 				<div className={styles.mediaCols}>
 					<div className={styles.mediaListCol}>
-						<div
-							className={styles.mediaGrid}
-							style={{ gridTemplateColumns: detailOpen ? "repeat(2,1fr)" : "repeat(3,1fr)" }}
-						>
-							{filtered.map((asset, i) => {
-								const transcription = transcriptions[asset.id] ?? {
-									assetId: asset.id,
-									status: "idle" as AssetTranscriptionStatus,
-								};
-								return (
+						{filtered.length === 0 ? (
+							<div className={styles.msEmpty}>
+								<div className={styles.msEmptyTitle}>
+									{assets.length === 0
+										? t("mediaStage.emptyTitle")
+										: t("mediaStage.noResultTitle")}
+								</div>
+								<p className={styles.msEmptyHint}>
+									{assets.length === 0
+										? t("mediaStage.emptyHint")
+										: t("mediaStage.noResultHint")}
+								</p>
+							</div>
+						) : view === "grid" ? (
+							<div
+								className={styles.mediaGrid}
+								style={{
+									gridTemplateColumns: detailOpen ? "repeat(2,minmax(0,1fr))" : "repeat(3,minmax(0,1fr))",
+								}}
+							>
+								{filtered.map((asset) => (
 									<button
 										type="button"
 										key={asset.id}
 										draggable
-										className={`${styles.mediaCard}${
-											asset.id === selectedId ? ` ${styles.selected}` : ""
-										}`}
+										className={styles.msCard}
+										data-on={asset.id === selectedId}
 										title={asset.originalPath}
 										onDragStart={(e) => {
 											e.dataTransfer.setData(ASSET_MIME, asset.id);
@@ -188,64 +374,107 @@ export function MediaStage({
 										}}
 										onClick={() => openDetail(asset)}
 									>
-										<div
-											className={styles.mediaThumb}
-											style={{ background: THUMB_GRADIENTS[i % THUMB_GRADIENTS.length] }}
-										>
-											{isStillAsset(asset) ? (
-												<ImageIcon size={30} strokeWidth={1.8} />
-											) : (
-												<Film size={30} strokeWidth={1.8} />
-											)}
+										<div className={styles.msThumb}>
+											<AssetThumb asset={asset} className={styles.msThumbMedia} />
+											<span className={styles.msBadge}>
+												{t(sourceKey(assetSource(asset)))}
+											</span>
+											<span className={styles.msDur}>
+												{formatSeconds(asset.durationSec ?? 0)}
+											</span>
+											<span
+												role="button"
+												tabIndex={-1}
+												className={styles.msAdd}
+												title={t("mediaStage.addToTimeline")}
+												onClick={(e) => {
+													e.stopPropagation();
+													addToTimeline(asset);
+												}}
+											>
+												<Plus size={13} />
+											</span>
 										</div>
-										<div className={styles.mediaCardMeta}>
-											{asset.id === selectedId ? (
-												<span
-													aria-hidden
-													style={{
-														width: 6,
-														height: 6,
-														borderRadius: "50%",
-														background: "var(--accent)",
-														flexShrink: 0,
-													}}
-												/>
-											) : null}
-											<div className={styles.body}>
-												<div className={styles.mediaCardName}>
-													{asset.label || basename(asset.originalPath)}
-												</div>
-												<div className={styles.mediaCardStats}>
-													<span className={styles.dur}>
-														{formatSeconds(asset.durationSec ?? 0)}
-													</span>
-													<span className={styles.size}>{formatBytes(asset.sizeBytes)}</span>
-												</div>
+										<div className={styles.msMeta}>
+											<div className={styles.msName}>
+												{asset.label || basename(asset.originalPath)}
 											</div>
-											{/* A still has no sound: nothing to transcribe. */}
-											{isStillAsset(asset) ? null : <TranscriptionStatusDot view={transcription} />}
+											<div className={styles.msStats}>
+												{asset.video?.width ? (
+													<span>
+														{asset.video.width}×{asset.video.height}
+													</span>
+												) : null}
+												<span>{formatBytes(asset.sizeBytes)}</span>
+												<span
+													className={styles.msDot}
+													style={{ background: statusColor(asset) }}
+												/>
+												<span>{statusText(asset)}</span>
+											</div>
 										</div>
 									</button>
-								);
-							})}
-						</div>
-						{assets.length > 0 ? (
+								))}
+							</div>
+						) : (
+							<div className={styles.msRowList}>
+								{filtered.map((asset) => (
+									<button
+										type="button"
+										key={asset.id}
+										draggable
+										className={styles.msRow}
+										data-on={asset.id === selectedId}
+										onDragStart={(e) => {
+											e.dataTransfer.setData(ASSET_MIME, asset.id);
+											e.dataTransfer.effectAllowed = "copy";
+										}}
+										onClick={() => openDetail(asset)}
+									>
+										<span className={styles.msRowThumb}>
+											<AssetThumb asset={asset} className={styles.msThumbMedia} />
+										</span>
+										<span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+											<span className={styles.msName}>
+												{asset.label || basename(asset.originalPath)}
+											</span>
+											<span className={styles.msStats}>
+												{t(sourceKey(assetSource(asset)))}
+												<span>·</span>
+												{formatSeconds(asset.durationSec ?? 0)}
+												<span>·</span>
+												{formatBytes(asset.sizeBytes)}
+											</span>
+										</span>
+										<span
+											className={styles.msStats}
+											style={{ color: statusColor(asset), flexShrink: 0 }}
+										>
+											{statusText(asset)}
+										</span>
+										<span
+											role="button"
+											tabIndex={-1}
+											className={styles.msRowAdd}
+											title={t("mediaStage.addToTimeline")}
+											onClick={(e) => {
+												e.stopPropagation();
+												addToTimeline(asset);
+											}}
+										>
+											<Plus size={13} />
+										</span>
+									</button>
+								))}
+							</div>
+						)}
+
+						{filtered.length > 0 ? (
 							<div className={styles.mediaHint}>
 								<ArrowDown size={12} />
 								{t("mediaStage.dragHint")}
 							</div>
-						) : (
-							<div className={styles.mediaHint}>{t("mediaStage.emptyHint")}</div>
-						)}
-						<button
-							type="button"
-							className={styles.importBtn}
-							onClick={handleImport}
-							disabled={!projectId || busy}
-						>
-							<Plus size={14} />
-							{t("mediaStage.importMedia")}
-						</button>
+						) : null}
 					</div>
 
 					{detailOpen && selected ? (
@@ -256,7 +485,7 @@ export function MediaStage({
 									alignItems: "flex-start",
 									justifyContent: "space-between",
 									gap: 10,
-									marginBottom: 4,
+									marginBottom: 6,
 								}}
 							>
 								<h2
@@ -268,7 +497,7 @@ export function MediaStage({
 										letterSpacing: "-0.01em",
 									}}
 								>
-									{t("mediaStage.sourceTranscript")}
+									{selected.label || basename(selected.originalPath)}
 								</h2>
 								<button
 									type="button"
@@ -291,18 +520,35 @@ export function MediaStage({
 									<X size={15} />
 								</button>
 							</div>
-							<div
-								style={{
-									fontSize: 12,
-									color: "var(--muted)",
-									marginBottom: 10,
-									whiteSpace: "nowrap",
-									overflow: "hidden",
-									textOverflow: "ellipsis",
-								}}
-							>
-								{selected.label || basename(selected.originalPath)}
+							<div className={styles.msDetailPath}>{selected.originalPath}</div>
+
+							<div className={styles.msPreview}>
+								<AssetThumb asset={selected} className={styles.msThumbMedia} />
 							</div>
+
+							<div className={styles.msInfo}>
+								<div>
+									<span>{t("mediaStage.infoResolution")}</span>
+									<b>
+										{selected.video?.width
+											? `${selected.video.width}×${selected.video.height}`
+											: "—"}
+									</b>
+								</div>
+								<div>
+									<span>{t("mediaStage.infoSize")}</span>
+									<b>{formatBytes(selected.sizeBytes)}</b>
+								</div>
+								<div>
+									<span>{t("mediaStage.infoSource")}</span>
+									<b>{t(sourceKey(assetSource(selected)))}</b>
+								</div>
+								<div>
+									<span>{t("mediaStage.infoDuration")}</span>
+									<b>{formatSeconds(selected.durationSec ?? 0)}</b>
+								</div>
+							</div>
+
 							<button
 								type="button"
 								onClick={addSelectedToTimeline}
@@ -313,7 +559,7 @@ export function MediaStage({
 									alignItems: "center",
 									justifyContent: "center",
 									gap: 7,
-									marginBottom: 16,
+									margin: "14px 0 16px",
 									borderRadius: 9,
 									border: "1px solid var(--accent)",
 									background: "var(--accent)",
@@ -329,7 +575,7 @@ export function MediaStage({
 
 							{isStillAsset(selected) ? null : (
 								<>
-									<div style={{ marginBottom: 16 }}>
+									<div className={styles.msStatusRow}>
 										<span
 											style={{
 												display: "inline-flex",
@@ -361,18 +607,11 @@ export function MediaStage({
 											<TranscriptionStatusDot view={selectedTranscription} size={5} />
 											{transcriptionLabel(selectedTranscription)}
 										</span>
-										{/* The language whisper resolved on the first chunk, which every later
-								    chunk was then pinned to. Its only pill used to live in the v3 left
-								    panel's transcript modal, which nothing mounted, so the value was
-								    reaching the document and being displayed nowhere. It belongs next to
-								    "Regenerate as" below in any case: that selector is the control
-								    you set BECAUSE of what was detected. */}
 										{detectedLanguage ? (
 											<span
 												style={{
 													display: "inline-flex",
 													alignItems: "center",
-													marginLeft: 8,
 													padding: "5px 10px",
 													borderRadius: 9999,
 													background: "var(--success-soft)",
@@ -404,10 +643,41 @@ export function MediaStage({
 										</p>
 									) : null}
 
+									<div className={styles.msTranscript}>
+										{transcript ? (
+											(transcript.segments ?? []).some((seg) => seg.text.trim()) ? (
+												(transcript.segments ?? [])
+													.filter((seg) => seg.kind !== "silence" && seg.text.trim())
+													.map((seg) => (
+														<div key={seg.id} className={styles.msLine}>
+															<span className={styles.msLineTime}>
+																{formatSeconds(seg.startSec)}
+															</span>
+															<span>{seg.text}</span>
+														</div>
+													))
+											) : (
+												<div className={styles.msLineEmpty}>
+													{t("mediaStage.transcriptEmpty")}
+												</div>
+											)
+										) : (
+											<div className={styles.msLineEmpty}>
+												{selectedBusy
+													? transcriptionLabel(selectedTranscription)
+													: isSilentFailure(selectedTranscription)
+														? t("mediaStage.noAudioTrackHint")
+														: selectedTranscription.status === "failed"
+															? t("mediaStage.generationFailedHint")
+															: t("mediaStage.notGeneratedHint")}
+											</div>
+										)}
+									</div>
+
 									{/* Project-wide: whisper's initial prompt for every run (issue #1023).
 							    Uncontrolled and keyed on the saved value, so an undo that restores
 							    an older list shows it; the save happens on blur, one undo step. */}
-									<label style={{ display: "block", marginBottom: 12 }}>
+									<label style={{ display: "block", margin: "14px 0 12px" }}>
 										<span
 											style={{
 												display: "block",
@@ -524,36 +794,6 @@ export function MediaStage({
 												</button>
 											</Tooltip>
 										</div>
-									</div>
-
-									<div
-										style={{
-											padding: "16px",
-											border: "1px solid var(--border)",
-											borderRadius: 12,
-											background: "var(--surface)",
-											fontSize: 12.5,
-											lineHeight: 1.7,
-											color: "var(--fg-2)",
-											maxHeight: 360,
-											overflowY: "auto",
-										}}
-									>
-										{transcript ? (
-											(transcript.segments ?? [])
-												.map((seg) => (seg as { text?: string }).text ?? "")
-												.join(" ") || t("mediaStage.transcriptEmpty")
-										) : (
-											<span style={{ color: "var(--muted)" }}>
-												{selectedBusy
-													? transcriptionLabel(selectedTranscription)
-													: isSilentFailure(selectedTranscription)
-														? t("mediaStage.noAudioTrackHint")
-														: selectedTranscription.status === "failed"
-															? t("mediaStage.generationFailedHint")
-															: t("mediaStage.notGeneratedHint")}
-											</span>
-										)}
 									</div>
 								</>
 							)}
