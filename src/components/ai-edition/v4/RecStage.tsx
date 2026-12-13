@@ -384,7 +384,16 @@ export function RecStage({
 		<div className={styles.recStage}>
 			<div className={styles.recCols}>
 				<div className={styles.recPreviewCol}>
-					<div className={styles.recPreviewFrame}>
+					<div
+						className={[
+							styles.recPreviewFrame,
+							// 手机是竖屏 9:16 的取景，套进 16:9 的框里只会左右裁掉大半张脸；
+							// 选了手机就把预览框换成竖的。
+							usingPhone ? styles.recPreviewFramePortrait : "",
+						]
+							.filter(Boolean)
+							.join(" ")}
+					>
 						{prefs.camEnabled ? (
 							previewStream ? (
 								<video
@@ -392,7 +401,13 @@ export function RecStage({
 									autoPlay
 									muted
 									playsInline
-									className={styles.recCameraVideo}
+									className={[
+										styles.recCameraVideo,
+										// 电脑摄像头是镜像预览（自己看自己顺眼），手机画面不镜像。
+										usingPhone ? styles.recCameraVideoPlain : "",
+									]
+										.filter(Boolean)
+										.join(" ")}
 								/>
 							) : usingPhone ? (
 								<div className={styles.recPreviewPlaceholder}>

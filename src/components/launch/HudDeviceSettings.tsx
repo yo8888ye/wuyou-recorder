@@ -55,11 +55,18 @@ function CameraPreview({
 	stream,
 	error,
 	unavailableLabel,
+	portrait = false,
 }: {
 	stream: MediaStream | null;
 	error: string | null;
 	unavailableLabel: string;
+	/** 选了手机机位：画面是 9:16 的竖屏，框跟着变窄，别拿 16:9 横向裁掉半张脸。 */
+	portrait?: boolean;
 }) {
+	// 手机自拍画面不镜像：镜像会让人以为手机在左右反着拍。
+	const frameClass = [styles.cameraPreview, portrait ? styles.cameraPreviewPortrait : ""]
+		.filter(Boolean)
+		.join(" ");
 	const videoRef = useRef<HTMLVideoElement | null>(null);
 
 	useEffect(() => {
@@ -73,14 +80,22 @@ function CameraPreview({
 
 	if (error || !stream) {
 		return (
-			<div className={styles.cameraPreview}>
+			<div className={frameClass}>
 				<span className={styles.cameraPreviewFallback}>{error ? unavailableLabel : ""}</span>
 			</div>
 		);
 	}
 
 	// No <track>: this is a live self-view with no audio and nothing to caption.
-	return <video ref={videoRef} className={styles.cameraPreview} autoPlay muted playsInline />;
+	return (
+		<video
+			ref={videoRef}
+			className={`${frameClass}${portrait ? ` ${styles.cameraPreviewPlain}` : ""}`}
+			autoPlay
+			muted
+			playsInline
+		/>
+	);
 }
 
 /**
@@ -302,6 +317,7 @@ export const HudDeviceSettings = memo(function HudDeviceSettings({
 							stream={stream}
 							error={previewError}
 							unavailableLabel={labels.previewUnavailable}
+							portrait={phoneCameraSelected}
 						/>
 					)}
 				</>

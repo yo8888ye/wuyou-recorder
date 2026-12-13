@@ -16,7 +16,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   h1 { font-size:19px; margin:0 0 4px; }
   .sub { color:var(--muted); font-size:13px; margin-bottom:16px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
-  .video { width:100%; aspect-ratio:3/4; background:#000; border-radius:12px; object-fit:cover; display:block; }
+  .video { width:100%; aspect-ratio:9/16; max-height:62vh; background:#000; border-radius:12px; object-fit:cover; display:block; }
   .row { display:flex; gap:8px; margin-top:10px; }
   button { flex:1; border:1px solid var(--line); background:#243049; color:var(--ink); border-radius:12px; padding:12px 10px; font-size:15px; font-weight:600; }
   button.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
@@ -48,8 +48,10 @@ export const PHONE_PAGE_HTML = `<!doctype html>
 </div>
 
 <div class="card">
-  <video id="preview" class="video" autoplay playsinline muted></video>
+  <canvas id="preview" class="video"></canvas>
+  <video id="source" autoplay playsinline muted style="display:none"></video>
   <div class="chips">
+    <span class="chip" id="rotChip">画面方向：自动</span>
     <span class="chip on" data-cam="environment">后置摄像头</span>
     <span class="chip" data-cam="user">前置摄像头</span>
     <span class="chip on" data-res="1280x720">720p</span>
@@ -79,6 +81,10 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   var code = fromUrl || localStorage.getItem("wuyou.phone.code") || "";
   if (code) localStorage.setItem("wuyou.phone.code", code);
   var pc = null, stream = null, camera = "environment", res = "1280x720", withMic = true;
+  // iOS Safari 给的相机帧是「传感器原生横向」的，页面里的 <video> 由系统负责转正，
+  // 但这条 track 一进 WebRTC / MediaRecorder 就没人转，录出来的人像只能是横的。
+  // 所以这里把相机帧画进一块 9:16 的 canvas，自己决定旋转，再把 canvas 的流发出去。
+  var rawStream = null, canvasStream = null, drawTimer = 0, rotMode = -1;
   // 信令走普通 HTTPS 长轮询：POST 发、GET 收。手机浏览器连 wss 到自签证书的主机
   // 有时静默失败（页面照样显示「已就绪」，电脑却什么也没收到），HTTPS 请求则一直通。
   var linkConnected = false, polling = false;
@@ -136,7 +142,64 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   }
 
   function stopStream() {
-    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    if (drawTimer) { cancelAnimationFrame(drawTimer); drawTimer = 0; }
+    if (rawStream) { rawStream.getTracks().forEach(function (t) { t.stop(); }); rawStream = null; }
+    if (canvasStream) { canvasStream.getTracks().forEach(function (t) { t.stop(); }); canvasStream = null; }
+    stream = null;
+  }
+
+  // 旋转步数：自动按手机当前朝向推断，用户也可以手动循环切换。
+  function rotationSteps() {
+    if (rotMode >= 0) return rotMode;
+    var angle = 0;
+    try {
+      if (screen.orientation && typeof screen.orientation.angle === "number") angle = screen.orientation.angle;
+      else if (typeof window.orientation === "number") angle = window.orientation;
+    } catch (e) {}
+    // 竖着拿（0/180）：传感器横向画面要转 90°；横着拿就用原方向。
+    if (angle === 0 || angle === 180 || angle === -180) return 3;
+    return 0;
+  }
+
+  var rotLabels = ["自动", "0°", "90°", "180°", "270°"];
+  function updateRotChip() {
+    var chip = $("rotChip");
+    if (!chip) return;
+    chip.textContent = "画面方向：" + rotLabels[rotMode + 1];
+    chip.className = "chip" + (rotMode >= 0 ? " on" : "");
+  }
+
+  function drawLoop() {
+    var src = $("source"), canvas = $("preview");
+    if (!src || !canvas) return;
+    var vw = src.videoWidth, vh = src.videoHeight;
+    if (!vw || !vh) { drawTimer = requestAnimationFrame(drawLoop); return; }
+    var steps = rotationSteps();
+    var odd = steps % 2 === 1;
+    var cw = odd ? vh : vw, ch = odd ? vw : vh;
+    if (canvas.width !== cw) canvas.width = cw;
+    if (canvas.height !== ch) canvas.height = ch;
+    var ctx = canvas.getContext("2d");
+    ctx.save();
+    ctx.translate(cw / 2, ch / 2);
+    ctx.rotate((steps * Math.PI) / 2);
+    ctx.drawImage(src, -vw / 2, -vh / 2, vw, vh);
+    ctx.restore();
+    drawTimer = requestAnimationFrame(drawLoop);
+  }
+
+  // canvas 的流 + 相机原始音频（音频不需要转）。
+  function buildOutput() {
+    var canvas = $("preview");
+    var out = null;
+    try {
+      if (canvas && typeof canvas.captureStream === "function") out = canvas.captureStream(30);
+    } catch (e) { out = null; }
+    if (!out && rawStream) out = rawStream;
+    if (out && out !== rawStream && rawStream && withMic) {
+      rawStream.getAudioTracks().forEach(function (track) { out.addTrack(track); });
+    }
+    return out;
   }
 
   async function start() {
@@ -144,16 +207,21 @@ export const PHONE_PAGE_HTML = `<!doctype html>
     $("startBtn").textContent = "正在开启…";
     stopStream();
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      rawStream = await navigator.mediaDevices.getUserMedia({
         audio: withMic ? { echoCancellation: true, noiseSuppression: true } : false,
         video: { facingMode: camera, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }
       });
       var size = res.split("x");
-      var track = stream.getVideoTracks()[0];
+      var track = rawStream.getVideoTracks()[0];
       if (track) {
         try { await track.applyConstraints({ width: { ideal: Number(size[0]) }, height: { ideal: Number(size[1]) } }); } catch (e) {}
       }
-      $("preview").srcObject = stream;
+      var src = $("source");
+      src.srcObject = rawStream;
+      try { await src.play(); } catch (e) {}
+      if (drawTimer) { cancelAnimationFrame(drawTimer); drawTimer = 0; }
+      drawTimer = requestAnimationFrame(drawLoop);
+      stream = buildOutput();
       started = true;
       $("startBtn").textContent = "重新开启";
       $("startBtn").disabled = false;
@@ -165,6 +233,13 @@ export const PHONE_PAGE_HTML = `<!doctype html>
       setLink("无法打开摄像头：" + (error && error.name ? error.name : error), false);
     }
   }
+  $("rotChip").onclick = function () {
+    rotMode = rotMode >= 3 ? -1 : rotMode + 1;
+    updateRotChip();
+    // 流本身换了方向，让电脑那边重新协商一次，别继续用旧的分辨率。
+    if (stream) renegotiate();
+  };
+  updateRotChip();
   $("startBtn").onclick = start;
 
   function renegotiate() {
