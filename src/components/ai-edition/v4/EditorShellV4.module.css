@@ -53,8 +53,8 @@
 	padding-right: calc(
 		18px + 100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px)
 	);
-	background: transparent;
-	border-bottom: 1px solid var(--shell-rule-soft);
+	background: var(--topbar-solid);
+	border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 	min-width: 0;
 	-webkit-app-region: drag;
 	app-region: drag;
@@ -353,7 +353,7 @@
    "Enregistrement" next to "Médias" — and the hover/selected plate is the same
    box on all three. */
 .modeSwitch {
-	margin: 0 auto;
+	margin: 0;
 	display: inline-grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
 	align-items: center;
@@ -508,7 +508,7 @@
 	display: grid;
 	justify-items: center;
 	align-items: start;
-	padding-top: 66px;
+	padding-top: 64px;
 	background: rgba(6, 16, 34, 0.18);
 	backdrop-filter: blur(1.5px);
 }
@@ -2890,4 +2890,173 @@
 	font-size: 12.5px;
 	line-height: 1.7;
 	color: var(--muted);
+}
+
+/* ─── 深蓝顶栏 —「深蓝是骨架，淡蓝是工作台，橙色只留给正在用」 ───────────────
+   顶栏是唯一常驻深色的面：它不读 --fg/--surface 那套浅色 token，自带一组
+   前景色（--topbar-fg / --topbar-fg-dim / 半透明白的按压面）。其余一切
+   仍然是浅色：工作台 #F1F4FA、卡片白、时间轴浅底。 */
+.topbar {
+	background: var(--topbar-solid);
+	border-bottom-color: rgba(255, 255, 255, 0.12);
+	--tb-plate: rgba(255, 255, 255, 0.10);
+	--tb-plate-hi: rgba(255, 255, 255, 0.18);
+	--tb-rule: rgba(255, 255, 255, 0.20);
+}
+/* 顶栏右侧动作簇的弹簧：模式条落在左侧，动作簇贴右，标题写完就留白。 */
+.topbarSpring {
+	flex: 1 1 auto;
+	min-width: 8px;
+}
+.topbar .brand .name {
+	color: var(--topbar-fg);
+}
+/* 设计稿里「无忧备课」是主名，「· 录课」是后缀灰：同一行里再分一层，
+   免得整条读成一个词。 */
+.topbar .brand .nameSuffix {
+	margin-left: 3px;
+	color: var(--topbar-fg-dim);
+	font-weight: 500;
+}
+.topbar .brandChevron {
+	color: var(--topbar-fg-dim);
+}
+.topbar .brandBtn:hover,
+.topbar .brandBtn[aria-expanded="true"] {
+	background: var(--tb-plate);
+}
+.topbar .sep {
+	background: var(--tb-rule);
+}
+.topbar .iconBtn {
+	color: var(--topbar-fg-dim);
+}
+.topbar .iconBtn:disabled,
+.topbar .iconBtn[aria-disabled="true"] {
+	opacity: 0.5;
+}
+.topbar .iconBtn:hover {
+	background: var(--tb-plate);
+	color: var(--topbar-fg);
+}
+.topbar .iconBtn.on {
+	background: var(--tb-plate-hi);
+	color: var(--topbar-fg);
+}
+.topbar .ghostBtn {
+	color: var(--topbar-fg-dim);
+}
+.topbar .ghostBtn:disabled {
+	opacity: 0.55;
+}
+.topbar .ghostBtn:hover:not(:disabled) {
+	background: var(--tb-plate);
+	border-color: var(--tb-rule);
+	color: var(--topbar-fg);
+}
+.topbar .projectNameInput {
+	background: rgba(255, 255, 255, 0.14);
+	border-color: rgba(255, 255, 255, 0.32);
+	color: var(--topbar-fg);
+}
+.topbar .projectNameInput::placeholder {
+	color: var(--topbar-fg-dim);
+}
+.topbar .saveDot {
+	box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16);
+}
+/* 模式条：深色面上的一条半透明槽，选中那格是白底深蓝字——像一台设备的
+   实体拨档，而不是三个浅色按钮。 */
+.topbar .modeSwitch {
+	background: rgba(255, 255, 255, 0.10);
+	border-color: rgba(255, 255, 255, 0.16);
+}
+.topbar .modeSwitch button {
+	color: var(--topbar-fg-dim);
+}
+.topbar .modeSwitch button:hover {
+	background: var(--tb-plate);
+	color: var(--topbar-fg);
+}
+.topbar .modeSwitch button[aria-selected="true"] {
+	background: #ffffff;
+	color: #17254c;
+	box-shadow: 0 2px 8px rgba(4, 12, 32, 0.28);
+}
+/* 设备胶囊：描边与底都是半透明白，状态交给点与文字色（浅底深字换成了亮底深字）。 */
+.topbar .phoneCapsule {
+	border-color: rgba(255, 255, 255, 0.26);
+	background: rgba(255, 255, 255, 0.08);
+	color: var(--topbar-fg);
+}
+.topbar .phoneCapsule:hover {
+	background: rgba(255, 255, 255, 0.16);
+	border-color: rgba(255, 255, 255, 0.42);
+}
+.topbar .phoneCapsule[data-open="true"] {
+	background: rgba(255, 255, 255, 0.16);
+	border-color: rgba(255, 255, 255, 0.5);
+	color: var(--topbar-fg);
+}
+.topbar .phoneCapsule[data-state="connecting"] {
+	color: #b3cdff;
+	border-color: rgba(140, 180, 255, 0.45);
+	background: rgba(140, 180, 255, 0.14);
+}
+.topbar .phoneCapsule[data-state="online"] {
+	color: #8ff2c6;
+	border-color: rgba(120, 240, 186, 0.45);
+	background: rgba(120, 240, 186, 0.13);
+}
+.topbar .phoneCapsule[data-state="offline"] {
+	color: #ffb3a8;
+	border-color: rgba(255, 138, 124, 0.45);
+	background: rgba(255, 138, 124, 0.13);
+}
+.topbar .phoneDot {
+	background: rgba(255, 255, 255, 0.55);
+}
+.topbar .phoneCapsule[data-state="connecting"] .phoneDot {
+	background: #7fb1ff;
+}
+.topbar .phoneCapsule[data-state="online"] .phoneDot {
+	background: #37dd94;
+	box-shadow: 0 0 7px rgba(55, 221, 148, 0.8);
+}
+.topbar .phoneCapsule[data-state="offline"] .phoneDot {
+	background: #ff8a7c;
+	box-shadow: 0 0 7px rgba(255, 138, 124, 0.7);
+}
+/* 导出：深色面上一条细描边的动作，不再拿整块蓝色压在上面；橙色只留给「正在用」。 */
+.topbar .exportBtn {
+	background: rgba(255, 255, 255, 0.06);
+	border-color: rgba(255, 255, 255, 0.38);
+	color: var(--topbar-fg);
+	box-shadow: none;
+}
+.topbar .exportBtn:hover:not(:disabled) {
+	background: rgba(255, 255, 255, 0.18);
+	border-color: rgba(255, 255, 255, 0.6);
+}
+.topbar .updateBtn {
+	background: rgba(255, 190, 80, 0.16);
+	border-color: rgba(255, 190, 80, 0.38);
+	color: #ffd9a1;
+}
+.topbar .updateBtn:hover {
+	border-color: rgba(255, 190, 80, 0.7);
+}
+.topbar .accountBtn {
+	border-color: rgba(255, 255, 255, 0.26);
+	background: transparent;
+}
+.topbar .accountBtn:hover,
+.topbar .accountBtn[aria-expanded="true"] {
+	border-color: rgba(255, 255, 255, 0.55);
+}
+/* 深色底上的标：现在的标是深蓝光阑，压在 #17254C 上几乎看不见。
+   背景够深时自动反白成纯白剪影（判断逻辑见 src/lib/logoContrast.ts）。 */
+.brandBtn img.brandMarkOnDark {
+	filter: brightness(0) invert(1);
+	opacity: 1;
 }

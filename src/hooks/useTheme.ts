@@ -30,10 +30,12 @@ function applyTheme(theme: Theme) {
 	// titlebar reads as one continuous surface with the app. Reading the tokens
 	// back keeps the palette in design-tokens.css only. No-op elsewhere.
 	const css = getComputedStyle(document.documentElement);
-	window.electronAPI?.setTitleBarOverlay?.(
-		css.getPropertyValue("--bg").trim(),
-		css.getPropertyValue("--muted").trim(),
-	);
+	// The top bar IS the titlebar and it is the deep-blue surface, so the native
+	// Window Controls Overlay has to be painted in the top bar's colour — reading
+	// --bg here left a pale strip sliced out of the right end of a navy bar.
+	const solid = css.getPropertyValue("--topbar-solid").trim() || css.getPropertyValue("--bg").trim();
+	const symbol = css.getPropertyValue("--topbar-symbol").trim() || css.getPropertyValue("--muted").trim();
+	window.electronAPI?.setTitleBarOverlay?.(solid, symbol);
 }
 
 export function useTheme(): { theme: Theme; toggle: () => void; setTheme: (t: Theme) => void } {

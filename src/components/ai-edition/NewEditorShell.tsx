@@ -1798,7 +1798,7 @@ export function NewEditorShell() {
 	return (
 		<div
 			className={v4.app}
-			style={{ gridTemplateRows: `58px 1fr ${showTimeline ? timelineRow : "0px"}` }}
+			style={{ gridTemplateRows: `56px 1fr ${showTimeline ? timelineRow : "0px"}` }}
 		>
 			<NativePlaybackSync
 				visibleClips={visibleClips}

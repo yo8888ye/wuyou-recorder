@@ -22,6 +22,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import logoMark from "@/assets/openscreen-mark.png";
 import { getBrandLogo, loadBrandLogo, subscribeBrandLogo } from "@/lib/brandLogo";
+import { cachedLogoInvert, measureLogoInvert } from "@/lib/logoContrast";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useI18n, useScopedT } from "@/contexts/I18nContext";
 import { useShortcuts } from "@/contexts/ShortcutsContext";
@@ -134,19 +135,8 @@ export function EditorTopBar({
 				) : null}
 			</span>
 			<AppMenu actions={actions} />
-			<span className={styles.sep} aria-hidden />
-			<span className={styles.projectSlot}>
-				<ProjectNameField title={projectTitle} onRename={actions.renameProject} />
-				{/* The saved state, as one dot right after the name it is about. Mounted with no
-				    project too, hidden, so loading one moves nothing. Save itself is in the
-				    OpenScreen menu, and on Ctrl+S. */}
-				<Tooltip content={savedLabel} open={!projectTitle ? false : undefined}>
-					<span className={styles.saveDot} data-dirty={dirty} data-hidden={!projectTitle}>
-						<span className="sr-only">{savedLabel}</span>
-					</span>
-				</Tooltip>
-			</span>
-
+			{/* 顺序照设计稿：标 / 模式 / 作品名 /（留白）/ 动作簇。
+			    模式是工作区，落在标右边；手机这类设备不进模式条，去右上角动作簇。 */}
 			<div className={styles.modeSwitch} role="tablist" aria-label={t("topbar.editorMode")}>
 				{MODES.map((m) => (
 					<button
@@ -163,6 +153,19 @@ export function EditorTopBar({
 					</button>
 				))}
 			</div>
+			<span className={styles.sep} aria-hidden />
+			<span className={styles.projectSlot}>
+				<ProjectNameField title={projectTitle} onRename={actions.renameProject} />
+				{/* The saved state, as one dot right after the name it is about. Mounted with no
+				    project too, hidden, so loading one moves nothing. Save itself is in the
+				    OpenScreen menu, and on Ctrl+S. */}
+				<Tooltip content={savedLabel} open={!projectTitle ? false : undefined}>
+					<span className={styles.saveDot} data-dirty={dirty} data-hidden={!projectTitle}>
+						<span className="sr-only">{savedLabel}</span>
+					</span>
+				</Tooltip>
+			</span>
+			<span className={styles.topbarSpring} aria-hidden />
 
 			{/* A preset is the whole look the right panel's panes edit — Composition, camera,
 			    cursor — so its entry sits in the bar, reachable from every pane and mode,
@@ -363,6 +366,26 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 		return off;
 	}, []);
 
+	// 顶栏是深蓝底：标本身够暗就反白成纯白剪影（src/lib/logoContrast.ts 判亮度）。
+	const resolvedMark = mark || logoMark;
+	const [invertMark, setInvertMark] = useState<boolean>(
+		() => cachedLogoInvert(resolvedMark) ?? false,
+	);
+	useEffect(() => {
+		let alive = true;
+		const known = cachedLogoInvert(resolvedMark);
+		if (known !== undefined) {
+			setInvertMark(known);
+			return;
+		}
+		void measureLogoInvert(resolvedMark).then((v) => {
+			if (alive) setInvertMark(v);
+		});
+		return () => {
+			alive = false;
+		};
+	}, [resolvedMark]);
+
 	// At mount: the version, which never changes while the process lives, and a first read of
 	// the update veto so the item does not pop in a frame late on the first open and shove the
 	// row under the pointer.
@@ -450,8 +473,13 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 			>
 				{/* Decorative: the wordmark beside it already names the app — and, being the
 				    button's only text, is also its accessible name. */}
-				<img src={mark || logoMark} alt="" draggable={false} />
-				<span className={styles.name}>无忧备课·录课</span>
+				<img
+					src={resolvedMark}
+					alt=""
+					draggable={false}
+					className={invertMark ? styles.brandMarkOnDark : undefined}
+				/>
+				<span className={styles.name}>无忧备课<span className={styles.nameSuffix}>· 录课</span></span>
 				<ChevronDown size={13} className={styles.brandChevron} aria-hidden />
 			</button>
 			{open ? (

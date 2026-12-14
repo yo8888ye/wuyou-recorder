@@ -723,7 +723,7 @@ export function createEditorWindow(query: Record<string, string> = {}): BrowserW
 				// 46px each hover area is a square in the top-right corner, as in Chrome or Explorer,
 				// instead of a 58px-tall slab, and the top bar's bottom rule runs on under it.
 				// Native, so Snap Layouts stays on the maximise button.
-				{ titleBarOverlay: { color: "#09090b", symbolColor: "#a1a1aa", height: 46 } }),
+				{ titleBarOverlay: { color: "#17254c", symbolColor: "#dbe5f8", height: 46 } }),
 		transparent: false,
 		resizable: true,
 		alwaysOnTop: false,

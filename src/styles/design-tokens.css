@@ -12,14 +12,23 @@
  * depending on import order. */
 :root:root {
 	/* canvas */
-	--bg: #eaeef3;
-	--bg-grad: radial-gradient(ellipse 1200px 800px at 50% -200px, #ffffff 0%, #f1f5f9 80%);
+	--bg: #f1f4fa;
+	--bg-grad: radial-gradient(ellipse 1200px 800px at 50% -200px, #ffffff 0%, #f1f4fa 80%);
 	--surface: #ffffff;
 	--surface-1: #f1f5f9;
 	--surface-2: #e2e8f0;
 	--surface-3: #cbd5e1;
 	--surface-hi: #ffffff;
 	--surface-warm: #f1f5f9;
+
+	/* 顶栏：设计稿里的「深蓝骨架」(#17254C)。全站唯一常驻深色的面，自带一组前景色；
+	   窗口原生控制区（Windows/Linux 的 Window Controls Overlay）也读这两个实色值铺底，
+	   所以它们必须是不透明实色，不能写渐变。 */
+	--topbar-solid: #17254c;
+	--topbar-solid-2: #1b2d5c;
+	--topbar-fg: #ffffff;
+	--topbar-fg-dim: rgba(219, 229, 248, 0.76);
+	--topbar-symbol: #dbe5f8;
 
 	/* lines */
 	--border: #e2e8f0;
@@ -199,6 +208,12 @@
 	--surface-3: #252a35;
 	--surface-hi: #2b313b;
 	--surface-warm: #1c2029;
+
+	--topbar-solid: #101a36;
+	--topbar-solid-2: #14224a;
+	--topbar-fg: #ffffff;
+	--topbar-fg-dim: rgba(219, 229, 248, 0.76);
+	--topbar-symbol: #dbe5f8;
 
 	--fg-emphasis: #ffffff;
 	--border: #252a35;
