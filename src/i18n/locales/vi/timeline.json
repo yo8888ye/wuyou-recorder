@@ -15,7 +15,8 @@
 		"pressAnnotation": "Nhấn {{key}} để thêm chú thích",
 		"pressAudio": "Nhấn {{audioKey}} để thêm âm thanh, {{voiceoverKey}} để ghi âm lời thuyết minh",
 		"pressSpeed": "Nhấn {{key}} để thêm tốc độ",
-		"pressCameraFullscreen": "Nhấn {{key}} để thêm một đoạn Camera Toàn màn hình"
+		"pressCameraFullscreen": "Nhấn {{key}} để thêm một đoạn Camera Toàn màn hình",
+		"dropHere": "Drop media here to start editing"
 	},
 	"labels": {
 		"pan": "Xoay",
@@ -136,5 +137,50 @@
 		"vertical-stack": "Trên / dưới",
 		"camera-only": "Chỉ camera",
 		"no-webcam": "Chỉ màn hình"
+	},
+	"cameraLane": {
+		"title": "Camera",
+		"show": "Camera on",
+		"hide": "Camera off"
+	},
+	"cameraMark": {
+		"title": "Camera marks",
+		"nowShown": "Camera on here",
+		"nowHidden": "Camera hidden here",
+		"show": "Show",
+		"hide": "Hide",
+		"addShow": "Show camera from the playhead",
+		"addHide": "Hide camera from the playhead",
+		"shown": "camera on",
+		"hidden": "camera hidden",
+		"empty": "No camera changes yet — use the buttons above to add one.",
+		"jump": "Jump to {time}",
+		"transition": "Fade duration",
+		"transitionHint": "Screen opens as the camera dissolves",
+		"sec": "s",
+		"effect": "Effect",
+		"easing": "Easing",
+		"amount": "Pop amount",
+		"effects": {
+			"fade": "Fade",
+			"pop": "Pop",
+			"blur": "Soften",
+			"shrink": "Shrink",
+			"cut": "Cut"
+		},
+		"easings": {
+			"smooth": "Smooth",
+			"linear": "Linear",
+			"in": "Ease in",
+			"out": "Ease out",
+			"spring": "Spring"
+		},
+		"effectHints": {
+			"fade": "Camera fades while the screen opens",
+			"pop": "Camera lands with a small overshoot",
+			"blur": "Soften, then dissolve",
+			"shrink": "Layout shrink only, no fade",
+			"cut": "Instant, no transition"
+		}
 	}
 }

@@ -17,7 +17,7 @@ import { z } from "zod";
 // Relative, not `@/`: the Electron main bundle imports this module and
 // vite-plugin-electron builds it without the root resolve.alias.
 import { toAspectRatioToken } from "../../../utils/aspectRatioUtils";
-import { LAYOUT_PRESETS } from "../../layoutTypes";
+import { CAMERA_FX_EASINGS, CAMERA_FX_EFFECTS, LAYOUT_PRESETS } from "../../layoutTypes";
 import { clampToBound } from "../../projectDefaults";
 // Cycle-safe: `document/ids` only pulls `uuid`, and `timeline/timelineMap`'s
 // transitive value-imports (region-ventilation, virtual-preview) import from this
@@ -764,6 +764,18 @@ export const layoutRegionSchema = endGteStart(
 		endMs: z.number().nonnegative(),
 		...clipAnchorShape,
 		preset: z.enum(LAYOUT_PRESETS),
+		// Camera show/hide timing (see `LayoutRegion.cameraFx`). Bounded because a mark longer
+		// than the region it opens would never finish before the next change.
+		cameraFx: z
+			.object({
+				durationSec: z.number().min(0).max(2),
+				// Defaults so documents written by the first cut of this feature (duration only)
+				// keep loading and behave exactly as they did.
+				effect: z.enum(CAMERA_FX_EFFECTS).default("fade"),
+				easing: z.enum(CAMERA_FX_EASINGS).default("smooth"),
+				amount: z.number().min(0).max(1).default(0.3),
+			})
+			.optional(),
 		legacyCamera: z
 			.object({
 				basePreset: z.enum(LAYOUT_PRESETS),

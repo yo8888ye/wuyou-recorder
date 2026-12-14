@@ -15,7 +15,8 @@
 		"pressAnnotation": "按 {{key}} 添加标注",
 		"pressAudio": "按 {{audioKey}} 添加音频，按 {{voiceoverKey}} 录制配音",
 		"pressSpeed": "按 {{key}} 添加速度",
-		"pressCameraFullscreen": "按 {{key}} 添加一个全屏摄像头片段"
+		"pressCameraFullscreen": "按 {{key}} 添加一个全屏摄像头片段",
+		"dropHere": "把素材拖到这里开始剪辑"
 	},
 	"labels": {
 		"pan": "平移",
@@ -136,5 +137,50 @@
 		"vertical-stack": "上下排列",
 		"camera-only": "仅摄像头",
 		"no-webcam": "仅屏幕"
+	},
+	"cameraLane": {
+		"title": "摄像头",
+		"show": "摄像头显示",
+		"hide": "摄像头隐藏"
+	},
+	"cameraMark": {
+		"title": "摄像头标记",
+		"nowShown": "当前画面显示",
+		"nowHidden": "当前画面隐藏",
+		"show": "显示",
+		"hide": "隐藏",
+		"addShow": "从播放头处显示摄像头",
+		"addHide": "从播放头处隐藏摄像头",
+		"shown": "摄像头显示",
+		"hidden": "摄像头隐藏",
+		"empty": "还没有摄像头切换，用上面的按钮添加",
+		"jump": "跳到 {time}",
+		"transition": "淡入淡出时长",
+		"transitionHint": "屏幕展开与摄像头溶解同步",
+		"sec": "秒",
+		"effect": "过渡效果",
+		"easing": "缓动曲线",
+		"amount": "弹入幅度",
+		"effects": {
+			"fade": "淡化",
+			"pop": "弹入",
+			"blur": "柔化",
+			"shrink": "收缩",
+			"cut": "硬切"
+		},
+		"easings": {
+			"smooth": "平滑",
+			"linear": "线性",
+			"in": "缓入",
+			"out": "缓出",
+			"spring": "弹簧"
+		},
+		"effectHints": {
+			"fade": "摄像头透明度淡出/淡入，屏幕同时展开",
+			"pop": "弹入时画面轻微放大再落定",
+			"blur": "柔化边缘后溶解",
+			"shrink": "只靠布局收缩，不做透明度",
+			"cut": "瞬间切换，无过渡"
+		}
 	}
 }

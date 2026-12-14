@@ -15,7 +15,8 @@
 		"pressAnnotation": "Press {{key}} to add annotation",
 		"pressAudio": "Press {{audioKey}} to add audio, {{voiceoverKey}} to record a voiceover",
 		"pressSpeed": "Press {{key}} to add speed",
-		"pressCameraFullscreen": "Press {{key}} to add a Full Camera segment"
+		"pressCameraFullscreen": "Press {{key}} to add a Full Camera segment",
+		"dropHere": "Drop media here to start editing"
 	},
 	"labels": {
 		"pan": "Pan",
@@ -136,5 +137,50 @@
 		"vertical-stack": "Top / bottom",
 		"camera-only": "Camera only",
 		"no-webcam": "Screen only"
+	},
+	"cameraLane": {
+		"title": "Camera",
+		"show": "Camera on",
+		"hide": "Camera off"
+	},
+	"cameraMark": {
+		"title": "Camera marks",
+		"nowShown": "Camera on here",
+		"nowHidden": "Camera hidden here",
+		"show": "Show",
+		"hide": "Hide",
+		"addShow": "Show camera from the playhead",
+		"addHide": "Hide camera from the playhead",
+		"shown": "camera on",
+		"hidden": "camera hidden",
+		"empty": "No camera changes yet — use the buttons above to add one.",
+		"jump": "Jump to {time}",
+		"transition": "Fade duration",
+		"transitionHint": "Screen opens as the camera dissolves",
+		"sec": "s",
+		"effect": "Effect",
+		"easing": "Easing",
+		"amount": "Pop amount",
+		"effects": {
+			"fade": "Fade",
+			"pop": "Pop",
+			"blur": "Soften",
+			"shrink": "Shrink",
+			"cut": "Cut"
+		},
+		"easings": {
+			"smooth": "Smooth",
+			"linear": "Linear",
+			"in": "Ease in",
+			"out": "Ease out",
+			"spring": "Spring"
+		},
+		"effectHints": {
+			"fade": "Camera fades while the screen opens",
+			"pop": "Camera lands with a small overshoot",
+			"blur": "Soften, then dissolve",
+			"shrink": "Layout shrink only, no fade",
+			"cut": "Instant, no transition"
+		}
 	}
 }

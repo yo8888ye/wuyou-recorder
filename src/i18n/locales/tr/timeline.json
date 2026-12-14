@@ -15,7 +15,8 @@
 		"pressAnnotation": "Açıklama eklemek için {{key}} tuşuna basın",
 		"pressAudio": "Ses eklemek için {{audioKey}}, seslendirme kaydetmek için {{voiceoverKey}} tuşuna basın",
 		"pressSpeed": "Hız eklemek için {{key}} tuşuna basın",
-		"pressCameraFullscreen": "Tam Ekran Kamera bölümü eklemek için {{key}} tuşuna basın"
+		"pressCameraFullscreen": "Tam Ekran Kamera bölümü eklemek için {{key}} tuşuna basın",
+		"dropHere": "Drop media here to start editing"
 	},
 	"labels": {
 		"pan": "Kaydır",
@@ -136,5 +137,50 @@
 		"vertical-stack": "Üst / alt",
 		"camera-only": "Yalnızca kamera",
 		"no-webcam": "Yalnızca ekran"
+	},
+	"cameraLane": {
+		"title": "Camera",
+		"show": "Camera on",
+		"hide": "Camera off"
+	},
+	"cameraMark": {
+		"title": "Camera marks",
+		"nowShown": "Camera on here",
+		"nowHidden": "Camera hidden here",
+		"show": "Show",
+		"hide": "Hide",
+		"addShow": "Show camera from the playhead",
+		"addHide": "Hide camera from the playhead",
+		"shown": "camera on",
+		"hidden": "camera hidden",
+		"empty": "No camera changes yet — use the buttons above to add one.",
+		"jump": "Jump to {time}",
+		"transition": "Fade duration",
+		"transitionHint": "Screen opens as the camera dissolves",
+		"sec": "s",
+		"effect": "Effect",
+		"easing": "Easing",
+		"amount": "Pop amount",
+		"effects": {
+			"fade": "Fade",
+			"pop": "Pop",
+			"blur": "Soften",
+			"shrink": "Shrink",
+			"cut": "Cut"
+		},
+		"easings": {
+			"smooth": "Smooth",
+			"linear": "Linear",
+			"in": "Ease in",
+			"out": "Ease out",
+			"spring": "Spring"
+		},
+		"effectHints": {
+			"fade": "Camera fades while the screen opens",
+			"pop": "Camera lands with a small overshoot",
+			"blur": "Soften, then dissolve",
+			"shrink": "Layout shrink only, no fade",
+			"cut": "Instant, no transition"
+		}
 	}
 }

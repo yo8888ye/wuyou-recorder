@@ -3171,7 +3171,7 @@ impl Compositor {
                     mode: 0.0,
                     // `color.a` porte l'alpha du découpage (`color.a * personne`) ; le RGB n'est
                     // plus lu, le fond ayant déjà été peint sous la caméra.
-                    color: [0.0, 0.0, 0.0, 1.0],
+                    color: [0.0, 0.0, 0.0, g.webcam_alpha],
                     fx: [w_valid[0], w_valid[1], effect_code, blur_intensity],
                     src_prev: [u0, cv0, u1, cv1],
                     dst_prev: g.w_dst_prev,

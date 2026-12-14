@@ -1567,6 +1567,17 @@
 	flex-shrink: 0;
 	will-change: transform, width;
 }
+
+/* The tracks canvas fills the panel instead of hugging its content: with a
+   bottom-anchored scroller the leftover stayed as a bare white band under the
+   lanes, which read as the timeline "not adapting its height" (真机反馈:
+   打开主界面，红框那块没适应高度，下面留白太多). Stretching the canvas lets the
+   video track below absorb the slack. */
+.tlTracks .tlCanvas {
+	min-height: 100%;
+	display: flex;
+	flex-direction: column;
+}
 /* Playhead overlay: absolutely covers the ruler + tracks, fixed vertically (a
    cursor, so it doesn't scroll with the lanes). Same horizontal padding as the
    canvases (and the tracks scrollbar is hidden, so equal width) → its transformed
@@ -1917,6 +1928,11 @@
 }
 .tlClips {
 	position: relative;
+	/* Grows into whatever the lanes leave over, so the empty part of the video
+	   track is track surface rather than a white hole; clip cards keep their own
+   66px height, so a taller band shows more empty track below them. */
+	flex: 1 1 66px;
+	min-height: 66px;
 	/* NOT a flex row. Clips are absolutely positioned by percentage of the
 	   timeline, like the pills, the ruler and the playhead above them.
 	   A flex row's `gap` is a fixed pixel amount inserted into a proportional
@@ -1932,6 +1948,24 @@
 	background: transparent;
 	text-align: left;
 	cursor: default;
+}
+/* The band's own surface: when the panel is taller than its content this is
+   what fills it, and between clip gutters it reads as the track the cards sit on. */
+.tlClips {
+	background: var(--surface-1);
+	border-radius: 11px;
+}
+.tlEmptyHint {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--meta);
+	pointer-events: none;
+	user-select: none;
 }
 .tlClipsDrag::after {
 	content: "";
@@ -1964,6 +1998,9 @@
 	background: linear-gradient(180deg, color-mix(in oklab, var(--clip) 78%, white), var(--clip)) border-box;
 	box-shadow: 0 3px 10px color-mix(in oklab, var(--clip) var(--candy-glow), transparent);
 	overflow: hidden;
+	/* The band grows to fill the panel; the cards keep their long-standing 66px
+	   instead of stretching with it, so a tall band shows empty track under them. */
+	max-height: 66px;
 	cursor: grab;
 	box-sizing: border-box;
 	/* pointer-driven reorder: suppress native touch scroll + text selection */

@@ -10,12 +10,13 @@
 		"addCameraFullscreen": "تغییر چیدمان از این نقطه"
 	},
 	"hints": {
-		"pressZoom": "\u2067برای افزودن بزرگ‌نمایی، {{key}} را بزنید\u2069",
-		"pressTrim": "\u2067برای افزودن برش، {{key}} را بزنید\u2069",
-		"pressAnnotation": "\u2067برای افزودن نشانه، {{key}} را بزنید\u2069",
-		"pressAudio": "\u2067برای افزودن صدا {{audioKey}} و برای ضبط گویندگی {{voiceoverKey}} را بزنید\u2069",
-		"pressSpeed": "\u2067برای افزودن تغییر سرعت، {{key}} را بزنید\u2069",
-		"pressCameraFullscreen": "\u2067برای افزودن بخش دوربین تمام‌صفحه، {{key}} را بزنید\u2069"
+		"pressZoom": "⁧برای افزودن بزرگ‌نمایی، {{key}} را بزنید⁩",
+		"pressTrim": "⁧برای افزودن برش، {{key}} را بزنید⁩",
+		"pressAnnotation": "⁧برای افزودن نشانه، {{key}} را بزنید⁩",
+		"pressAudio": "⁧برای افزودن صدا {{audioKey}} و برای ضبط گویندگی {{voiceoverKey}} را بزنید⁩",
+		"pressSpeed": "⁧برای افزودن تغییر سرعت، {{key}} را بزنید⁩",
+		"pressCameraFullscreen": "⁧برای افزودن بخش دوربین تمام‌صفحه، {{key}} را بزنید⁩",
+		"dropHere": "Drop media here to start editing"
 	},
 	"labels": {
 		"pan": "پیمایش",
@@ -136,5 +137,50 @@
 		"vertical-stack": "بالا و پایین",
 		"camera-only": "فقط دوربین",
 		"no-webcam": "فقط صفحه"
+	},
+	"cameraLane": {
+		"title": "Camera",
+		"show": "Camera on",
+		"hide": "Camera off"
+	},
+	"cameraMark": {
+		"title": "Camera marks",
+		"nowShown": "Camera on here",
+		"nowHidden": "Camera hidden here",
+		"show": "Show",
+		"hide": "Hide",
+		"addShow": "Show camera from the playhead",
+		"addHide": "Hide camera from the playhead",
+		"shown": "camera on",
+		"hidden": "camera hidden",
+		"empty": "No camera changes yet — use the buttons above to add one.",
+		"jump": "Jump to {time}",
+		"transition": "Fade duration",
+		"transitionHint": "Screen opens as the camera dissolves",
+		"sec": "s",
+		"effect": "Effect",
+		"easing": "Easing",
+		"amount": "Pop amount",
+		"effects": {
+			"fade": "Fade",
+			"pop": "Pop",
+			"blur": "Soften",
+			"shrink": "Shrink",
+			"cut": "Cut"
+		},
+		"easings": {
+			"smooth": "Smooth",
+			"linear": "Linear",
+			"in": "Ease in",
+			"out": "Ease out",
+			"spring": "Spring"
+		},
+		"effectHints": {
+			"fade": "Camera fades while the screen opens",
+			"pop": "Camera lands with a small overshoot",
+			"blur": "Soften, then dissolve",
+			"shrink": "Layout shrink only, no fade",
+			"cut": "Instant, no transition"
+		}
 	}
 }

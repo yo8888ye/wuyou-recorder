@@ -1977,6 +1977,8 @@ pub struct FrameGeometry {
     pub w_px: [f32; 2],
     pub w_radius: f32,
     pub shape_fade: f32,
+    /// 0..1 alpha of the camera layer for this frame (camera show/hide transitions).
+    pub webcam_alpha: f32,
     /// Cadre autour de l'écran : chrome de fenêtre plat (mode 14) ou appareil modelé (mode 17).
     /// `None` : aucun, et le rendu est celui d'avant le cadre, à l'octet. `Some` : `s_dst` est
     /// déjà la boîte rétrécie, et `s_radius` le rayon des coins de l'écran — des seuls coins BAS
@@ -3063,6 +3065,13 @@ pub fn plan_frame(input: &FrameGeometryInput) -> FrameGeometry {
     let cursor = input.cursor;
     let layout_time = input.timeline_t_override.unwrap_or(frame / FPS);
     let sampled_layout = scene.and_then(|s| s.layout_at(layout_time));
+    // A `pop` camera transition scales the box mid-flight; everything downstream (draw, shadow,
+    // radius) then follows that one number, exactly as it follows the inspector's size slider.
+    if let Some(pop) = sampled_layout.as_ref().map(|s| s.webcam_pop) {
+        if (pop - 1.0).abs() > f32::EPSILON {
+            lp.webcam_size_scale *= pop.max(0.0);
+        }
+    }
     // A cut has no layout velocity. Keep the previous zoom sample, but never trail
     // the old layout into a new passage whose transition was intentionally disabled.
     let previous_layout_time = if sampled_layout.as_ref().is_some_and(|s| s.hard_cut) {
@@ -3749,6 +3758,7 @@ pub fn plan_frame(input: &FrameGeometryInput) -> FrameGeometry {
         w_px,
         w_radius,
         shape_fade,
+        webcam_alpha: sampled_layout.as_ref().map(|s| s.camera_alpha).unwrap_or(1.0),
         window_frame,
         screen_mask,
         screen_turn,
@@ -4904,6 +4914,7 @@ mod tests {
     fn layout_region(preset: &str, start: f32, end: f32, camera: Option<crate::scene::SceneRect>) -> crate::scene::SceneLayoutRegion {
         crate::scene::SceneLayoutRegion {
             clip_index: 0, start_sec: start, end_sec: end, preset: preset.to_owned(),
+            camera_fx: None,
             layout: crate::scene::ResolvedClipLayout {
                 screen_rect: crate::scene::SceneRect { x: 0.1, y: 0.1, width: 0.8, height: 0.8 },
                 webcam_rect: camera, screen_radius_frac: None, webcam_radius_frac: Some(0.0),
@@ -8702,6 +8713,7 @@ mod tests {
             w_px: [0.0, 0.0],
             w_radius: 0.0,
             shape_fade: 0.0,
+            webcam_alpha: 1.0,
             window_frame: None,
             screen_mask: None,
             screen_turn: false,

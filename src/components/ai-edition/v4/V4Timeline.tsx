@@ -88,6 +88,7 @@ import { formatBinding } from "@/lib/shortcuts";
 import { nativeBridgeClient } from "@/native/client";
 import { TransportBar } from "../TransportBar";
 import type { VideoSource } from "../VirtualPreview";
+import { CameraVisibilityLane } from "./CameraVisibilityLane";
 import styles from "./EditorShellV4.module.css";
 import { LayoutLane } from "./LayoutLane";
 import { LayoutPicker } from "./LayoutPicker";
@@ -2480,6 +2481,11 @@ export function V4Timeline({
 									)}
 								</div>
 								<LayoutLane tl={tl} total={total} canvasRef={canvasRef} pxPerSec={pxPerSec} />
+								{/* Camera show/hide marks. Only in a project that HAS a camera:
+								    without one the row would always read "hidden" and mean nothing. */}
+								{tl.hasAnyCamera ? (
+									<CameraVisibilityLane tl={tl} total={total} pxPerSec={pxPerSec} />
+								) : null}
 								{/* Agent-written shader effects: one at a time, so one row. Only when the project
 								    has one: an agent writes them, nothing in the editor adds one, so an empty
 								    row would offer nothing. The shell grows by its height
@@ -2598,6 +2604,10 @@ export function V4Timeline({
 								if (id && onDropAsset) void onDropAsset(id).catch(() => undefined);
 							}}
 						>
+							{clips.length === 0 ? (
+								// 空轨道：整条视频轨都当拖放区，写一句去向，而不是留一片白
+								<div className={styles.tlEmptyHint}>{t("hints.dropHere")}</div>
+							) : null}
 							{clips.map((c, i) => {
 								const dur = c.timelineEndSec - c.timelineStartSec;
 								// On the expanded ruler the box also carries whatever pauses fall

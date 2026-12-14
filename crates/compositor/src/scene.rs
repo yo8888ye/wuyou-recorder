@@ -164,6 +164,10 @@ pub struct ResolvedClipLayout {
 #[serde(rename_all = "camelCase")]
 pub struct SceneLayoutRegion {
     pub clip_index: usize,
+    /// Camera show/hide transition (the user's "淡入淡出" mark). Absent on plain layout
+    /// changes, which keep the geometry-only morph they had.
+    #[serde(default)]
+    pub camera_fx: Option<CameraFx>,
     pub start_sec: f32,
     pub end_sec: f32,
     pub preset: String,
@@ -182,6 +186,37 @@ pub struct SceneLayoutRegion {
     pub transition_sec: f32,
 }
 
+/// How a camera mark comes in and goes out.
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CameraFx {
+    /// "fade" | "pop" | "blur" | "shrink" | "cut". `shrink`/`cut` keep alpha at 1 and rely on
+    /// the layout morph alone; the rest multiply the camera layer's alpha.
+    #[serde(default)]
+    pub effect: String,
+    /// "smooth" | "linear" | "in" | "out" | "spring".
+    #[serde(default)]
+    pub easing: String,
+    /// 0..1 amplitude of the `pop` scale bump.
+    #[serde(default)]
+    pub amount: f32,
+}
+
+/// The camera's own alpha at a sampled time: 1 while fully on, 0 while fully off, the eased
+/// value in between. Multiplied into the quad's colour, so the camera DISSOLVES over the
+/// screen while the layout morphs — the "淡入淡出" a plain rect interpolation cannot give.
+fn camera_eased(curve: &str, linear: f32) -> f32 {
+    let l = linear.clamp(0.0, 1.0);
+    match curve {
+        "linear" => l,
+        "in" => l * l,
+        "out" => 1.0 - (1.0 - l) * (1.0 - l),
+        // A spring that settles: 0 at the start, ~1 at the end, overshooting on the way.
+        "spring" => 1.0 - (-6.0 * l).exp() * (std::f32::consts::PI * 3.0 * l).cos(),
+        _ => l * l * (3.0 - 2.0 * l),
+    }
+}
+
 pub struct SampledLayout<'a> {
     pub preset: &'a str,
     pub layout: ResolvedClipLayout,
@@ -192,6 +227,10 @@ pub struct SampledLayout<'a> {
     pub webcam_reactive_zoom: f32,
     pub webcam_shadow: f32,
     pub keep_screen_clip_from_sec: Option<f32>,
+    /// 0..1 camera layer alpha for this frame (see `CameraFx`).
+    pub camera_alpha: f32,
+    /// Multiplier applied to the camera's box while a `pop` transition is in flight.
+    pub webcam_pop: f32,
 }
 
 impl SceneLayoutRegion {
@@ -240,10 +279,35 @@ impl SceneLayoutRegion {
                 layout.webcam_shape = Some("rectangle".to_owned());
             }
         }
+        // Camera mark: fade the layer in step with the morph. Direction comes from the presets,
+        // not from a second flag — "towards no-webcam" IS hiding, wherever the mark came from.
+        let mut camera_alpha = 1.0_f32;
+        let mut webcam_pop = 1.0_f32;
+        if let Some(fx) = self.camera_fx.as_ref() {
+            if self.from_layout.is_some() && self.transition_sec > 0.0 {
+                let eased = camera_eased(&fx.easing, linear);
+                let from_visible = self.from_preset.as_deref().map(|p| p != "no-webcam").unwrap_or(true);
+                let to_visible = self.preset != "no-webcam";
+                if from_visible && !to_visible {
+                    camera_alpha = (1.0 - eased).clamp(0.0, 1.0);
+                } else if !from_visible && to_visible {
+                    camera_alpha = eased.clamp(0.0, 1.0);
+                }
+                // `pop`: a short scale bump that peaks mid-transition and settles exactly at 1,
+                // so a camera that arrives does not merely slide in — it lands.
+                if fx.effect == "pop" {
+                    let amp = fx.amount.clamp(0.0, 1.0);
+                    webcam_pop = 1.0 + amp
+                        * (std::f32::consts::PI * linear).sin()
+                        * (1.0 - linear);
+                }
+            }
+        }
         SampledLayout { preset: &self.preset, layout, from_layout: self.from_layout.as_ref(),
             hard_cut: self.from_layout.is_none() || self.transition_sec <= 0.0,
             keep_screen_clip_from_sec: self.keep_screen_clip_from_sec,
-            progress, screen_cover_mix, webcam_reactive_zoom: reactive, webcam_shadow }
+            progress, screen_cover_mix, webcam_reactive_zoom: reactive, webcam_shadow,
+            camera_alpha, webcam_pop }
     }
 }
 

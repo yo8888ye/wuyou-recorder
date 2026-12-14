@@ -1,4 +1,5 @@
 import {
+	type CameraFx,
 	isLayoutPreset,
 	LAYOUT_TRANSITION_SECONDS,
 	type LayoutPreset,
@@ -173,7 +174,10 @@ export function sampleLayoutRegionsAt(
 			? regions.find((r) => r.clipId === region.clipId && Math.abs(r.endMs - region.startMs) < 1)
 			: undefined;
 	const duration = region
-		? Math.min(LAYOUT_TRANSITION_SECONDS * 1000, (region.endMs - region.startMs) / 2)
+		? Math.min(
+				(region.cameraFx?.durationSec ?? LAYOUT_TRANSITION_SECONDS) * 1000,
+				(region.endMs - region.startMs) / 2,
+			)
 		: 0;
 	const linear =
 		region && previous && !previous.legacyCamera && duration > 0
@@ -193,7 +197,10 @@ function writeRuns(document: AxcutDocument, runs: LayoutRegion[]): AxcutDocument
 	);
 	const next = { ...document, legacyEditor: legacy, layoutRegions: anchored };
 	const merged = layoutRuns(next);
-	if (merged.length === 1 && !merged[0].member.legacyCamera) {
+	// A lone run collapses back to the project's own preset — but not while it carries a
+	// camera transition: the duration lives on the region, and folding it away would silently
+	// retime the user's last mark back to 0.2 s.
+	if (merged.length === 1 && !merged[0].member.legacyCamera && !merged[0].member.cameraFx) {
 		return {
 			...next,
 			layoutRegions: [],
@@ -209,6 +216,7 @@ function asRegion(run: ReturnType<typeof layoutRuns>[number]): LayoutRegion {
 		startMs: run.start * 1000,
 		endMs: run.end * 1000,
 		preset: run.member.preset,
+		...(run.member.cameraFx ? { cameraFx: run.member.cameraFx } : {}),
 		...(run.member.legacyCamera ? { legacyCamera: run.member.legacyCamera } : {}),
 	};
 }
@@ -218,6 +226,7 @@ export function addLayoutChange(
 	document: AxcutDocument,
 	timeSec: number,
 	preset: LayoutPreset,
+	cameraFx?: CameraFx,
 ): AxcutDocument {
 	if (!Number.isFinite(timeSec)) return document;
 	const runs = layoutRuns(document);
@@ -227,7 +236,13 @@ export function addLayoutChange(
 	const regions = runs.map(asRegion);
 	const old = { ...regions[active], legacyCamera: undefined };
 	const startMs = Math.max(old.startMs, Math.round(timeSec * 1000));
-	const replacement = { id: createId("layout"), startMs, endMs: old.endMs, preset };
+	const replacement = {
+		id: createId("layout"),
+		startMs,
+		endMs: old.endMs,
+		preset,
+		...(cameraFx ? { cameraFx } : {}),
+	};
 	regions.splice(
 		active,
 		1,
@@ -276,6 +291,56 @@ export function setLayoutPreset(
 			r.ids.includes(id) ? { ...asRegion(r), preset, legacyCamera: undefined } : asRegion(r),
 		),
 	);
+}
+
+/**
+ * Retime the change that opens the run at `timeSec` — the camera mark's own duration.
+ *
+ * Separate from `setLayoutPreset` because it changes nothing about where the camera goes,
+ * only how long it takes to get there, which is the one value the strip's duration slider
+ * writes.
+ */
+export function setCameraFx(
+	document: AxcutDocument,
+	timeSec: number,
+	cameraFx: CameraFx | undefined,
+): AxcutDocument {
+	if (!Number.isFinite(timeSec)) return document;
+	const runs = layoutRuns(document);
+	const index = runs.findIndex((r) => timeSec >= r.start && timeSec < r.end);
+	if (index < 0) return document;
+	const regions = runs.map(asRegion);
+	const current = regions[index].cameraFx;
+	if (current === cameraFx) return document;
+	if (cameraFx === undefined) {
+		const { cameraFx: _drop, ...rest } = regions[index];
+		regions[index] = rest;
+	} else {
+		regions[index] = {
+			...regions[index],
+			cameraFx: { ...cameraFx, durationSec: Math.min(2, Math.max(0, cameraFx.durationSec)) },
+		};
+	}
+	return writeRuns(document, regions);
+}
+
+export function setCameraTransitionSec(
+	document: AxcutDocument,
+	timeSec: number,
+	durationSec: number,
+): AxcutDocument {
+	if (!Number.isFinite(timeSec) || !Number.isFinite(durationSec)) return document;
+	const runs = layoutRuns(document);
+	const index = runs.findIndex((r) => timeSec >= r.start && timeSec < r.end);
+	if (index < 0) return document;
+	const current = runs[index].member.cameraFx ?? {
+		durationSec: durationSec,
+		// A mark that only ever had a duration (first cut of this feature) stays a dissolve.
+		effect: "fade" as const,
+		easing: "smooth" as const,
+		amount: 0.3,
+	};
+	return setCameraFx(document, timeSec, { ...current, durationSec });
 }
 
 export function moveLayoutBoundary(

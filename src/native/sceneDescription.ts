@@ -71,7 +71,7 @@ import {
 } from "@/lib/compositeLayout";
 import type { CursorKind } from "@/lib/cursor/cursorThemes";
 import { parseCssGradient, resolveLinearGradientAngle } from "@/lib/exporter/gradientParser";
-import { LAYOUT_TRANSITION_SECONDS, type LayoutPreset } from "@/lib/layoutTypes";
+import { type CameraFx, LAYOUT_TRANSITION_SECONDS, type LayoutPreset } from "@/lib/layoutTypes";
 import type { FrameTheme, RecordingFrame, WebcamAnchor } from "@/lib/projectDefaults";
 import { resolveTextFontFamily } from "@/lib/textFonts";
 import { classifyWallpaper } from "@/lib/wallpaper";
@@ -434,6 +434,12 @@ export interface SceneLayoutRegion {
 	transitionStartSec: number;
 	/** Duration in source seconds, or 0 without fromLayout (including legacy-camera neighbours). */
 	transitionSec: number;
+	/**
+	 * Camera show/hide styling for the transition that opens this region. Read by
+	 * `scene.rs::CameraFx`: effect + easing + amount decide the camera layer's alpha and
+	 * scale bump on top of the layout morph. Omitted on plain layout changes.
+	 */
+	cameraFx?: CameraFx;
 }
 
 /** Frame-styling effects, from the editor settings. */
@@ -1455,12 +1461,16 @@ export function buildSceneDescription(
 				transitionStartSec: region.sourceStartSec ?? region.startMs / 1000,
 				transitionSec: fromLayout
 					? Math.min(
-							LAYOUT_TRANSITION_SECONDS,
+							// A camera mark carries its own duration; every other layout change
+							// keeps the app-wide default. This is the number the compositor
+							// morphs over, so preview and export share it by construction.
+							region.cameraFx?.durationSec ?? LAYOUT_TRANSITION_SECONDS,
 							((region.sourceEndSec ?? region.endMs / 1000) -
 								(region.sourceStartSec ?? region.startMs / 1000)) /
 								2,
 						)
 					: 0,
+				...(region.cameraFx ? { cameraFx: region.cameraFx } : {}),
 			},
 		];
 	});

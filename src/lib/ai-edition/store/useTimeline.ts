@@ -62,6 +62,10 @@ import {
 } from "../shaderEffects";
 import { appendAutoZoomSuggestions } from "../timeline/apply-auto-zooms";
 import { hasAnyClipWithCamera } from "../timeline/camera";
+import {
+	cameraVisibilitySegments as cameraVisibilitySegmentsOf,
+	setCameraVisibleAt as setCameraVisibleAtInDocument,
+} from "../timeline/cameraVisibility";
 import { probeAudioDuration, probeVideoDimensions, probeVideoDuration } from "../timeline/duration";
 import {
 	type AnnotationTrackDrop,
@@ -78,6 +82,7 @@ import {
 import { dropTrimPillsByIds, resolveTimelineSpanToTrim } from "../timeline/trim-mapping";
 import { MAX_ZOOM_SCALE, MIN_ZOOM_SCALE } from "../timeline/zoom-scale";
 import type { AutoZoomSuggestion } from "../timeline/zoom-suggestions";
+import type { CameraFx } from "../../layoutTypes";
 import { getEditorSettings } from "./editorSettings";
 import { saveWithDeadline, useProjectStore, waitForDocumentSaves } from "./projectStore";
 import { currentWriteEpoch } from "./undoStack";
@@ -1665,6 +1670,24 @@ export function useTimeline() {
 		[document],
 	);
 	const layoutSegments = useMemo(() => (document ? getLayoutRuns(document) : []), [document]);
+	// Camera show/hide rides the layout partition (see timeline/cameraVisibility): one
+	// run per state, merged across clip boundaries so the lane reads as a few marks
+	// rather than one per clip.
+	const cameraVisibilitySegments = useMemo(() => cameraVisibilitySegmentsOf(document), [document]);
+	const hasAnyCamera = useMemo(
+		() => (document ? hasAnyClipWithCamera(document.assets, document.timeline.clips) : false),
+		[document],
+	);
+
+	const setCameraVisibleAt = useCallback(
+		async (visible: boolean, timeSec = playheadSec(), fx?: CameraFx) => {
+			if (!document) return;
+			const next = setCameraVisibleAtInDocument(document, timeSec, visible, fx);
+			if (next === document) return;
+			await saveDocument(next, { history: true });
+		},
+		[document, saveDocument],
+	);
 
 	// One region per effect, never two at once; each names its definition.
 	const shaderEffectRanges = hasDoc ? (document.shaderEffectRanges ?? []) : [];
@@ -1867,6 +1890,9 @@ export function useTimeline() {
 		shaderEffectRanges,
 		shaderEffects,
 		layoutSegments,
+		cameraVisibilitySegments,
+		hasAnyCamera,
+		setCameraVisibleAt,
 		addLayoutChange,
 		setLayoutPreset,
 		moveLayoutBoundary,

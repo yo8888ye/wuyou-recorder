@@ -119,6 +119,22 @@ const DECLARED: WritePath[] = [
 		"gesture",
 	),
 
+
+	// A camera mark's transition, restyled from the transcript pane (effect, easing,
+	// duration, pop amount). One edit of one mark — an undo step.
+	w(
+		"src/components/ai-edition/CameraVisibilityStrip.tsx",
+		"applyFx",
+		"save",
+		"gesture",
+	),
+	// 显示 / 隐藏 stamped at the playhead: placing or removing the face is the edit.
+	w(
+		"src/components/ai-edition/CameraVisibilityStrip.tsx",
+		"toggle",
+		"save",
+		"gesture",
+	),
 	// The project's names and terms for Whisper (#1023), saved when the field loses focus.
 	w("src/components/ai-edition/v4/MediaStage.tsx", "MediaStage", "save", "gesture"),
 
@@ -147,6 +163,7 @@ const DECLARED: WritePath[] = [
 	// A word typed into the transcript pane, and the deletion of one. Both are the user's
 	// own edits to the transcript; neither touches the timeline.
 	w("src/components/ai-edition/NewEditorShell.tsx", "handleInsertWord", "save", "gesture"),
+	w("src/components/ai-edition/NewEditorShell.tsx", "handleMarkFillers", "save", "gesture"),
 	w("src/components/ai-edition/NewEditorShell.tsx", "handleRemoveWords", "save", "gesture"),
 	// The transcript lane, chosen in the pane and stored on the document because it decides
 	// the captions burnt into the export (#560). Written through `useCaptions.set`, which
@@ -159,6 +176,7 @@ const DECLARED: WritePath[] = [
 	// A word rewritten in the transcript pane. A correction, not a cut: it writes
 	// `transcript.words[].text` and leaves the timeline alone.
 	w("src/components/ai-edition/NewEditorShell.tsx", "handleSetWordText", "save", "gesture"),
+	w("src/components/ai-edition/NewEditorShell.tsx", "handleSetWordFlag", "save", "gesture"),
 	// Ctrl+V of a copied region: an audio track, zoom, annotation, or a legacy span.
 	w("src/components/ai-edition/NewEditorShell.tsx", "pasteRegion", "save", "gesture"),
 	w("src/components/ai-edition/NewEditorShell.tsx", "pasteRegion", "save", "gesture"),
@@ -223,6 +241,7 @@ const DECLARED: WritePath[] = [
 		"save",
 		"automatic",
 	),
+	w("src/lib/ai-edition/store/transcriptionStore.ts", "runJob", "save", "automatic"),
 	w("src/lib/ai-edition/store/transcriptionStore.ts", "runJob", "save", "automatic"),
 
 	// Ctrl+Z / Ctrl+Shift+Z putting a snapshot back on screen. The one write in the
@@ -304,6 +323,8 @@ const DECLARED: WritePath[] = [
 	w("src/lib/ai-edition/store/useTimeline.ts", "removeRegion", "save", "gesture"),
 	w("src/lib/ai-edition/store/useTimeline.ts", "removeRegions", "save", "gesture"),
 	w("src/lib/ai-edition/store/useTimeline.ts", "saveZoomPatch", "save", "gesture"),
+	// 摄像头显示/隐藏 marks: placing or lifting the face at a time is an edit of its own.
+	w("src/lib/ai-edition/store/useTimeline.ts", "setCameraVisibleAt", "save", "gesture"),
 	w("src/lib/ai-edition/store/useTimeline.ts", "setLayoutPreset", "save", "gesture"),
 	w("src/lib/ai-edition/store/useTimeline.ts", "setTrimEntries", "save", "gesture"),
 	// The live halves of the drags.

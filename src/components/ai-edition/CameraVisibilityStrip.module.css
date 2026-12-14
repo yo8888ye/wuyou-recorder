@@ -1,0 +1,184 @@
+.strip {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+	padding: 10px 12px;
+	margin: 0 0 10px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: var(--surface-1);
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.title {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--fg-2);
+}
+
+.now {
+	font-size: 11px;
+	color: var(--meta);
+}
+
+.nowHidden {
+	color: var(--warn, #b4690e);
+}
+
+.actions {
+	display: flex;
+	gap: 6px;
+	margin-left: auto;
+}
+
+.action {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 24px;
+	padding: 0 9px;
+	border: 1px solid color-mix(in oklab, var(--accent) 40%, transparent);
+	border-radius: 7px;
+	background: color-mix(in oklab, var(--accent) 12%, white);
+	color: var(--fg-2);
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.action:hover {
+	background: color-mix(in oklab, var(--accent) 22%, white);
+}
+
+.actionHide {
+	border-color: color-mix(in oklab, var(--fg-2) 28%, transparent);
+	background: color-mix(in oklab, var(--fg-2) 8%, white);
+}
+
+.marks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.mark {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 22px;
+	padding: 0 8px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in oklab, var(--accent) 35%, transparent);
+	background: color-mix(in oklab, var(--accent) 10%, white);
+	color: var(--fg-2);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+
+.markHidden {
+	border-color: color-mix(in oklab, var(--fg-2) 30%, transparent);
+	background: color-mix(in oklab, var(--fg-2) 8%, white);
+	color: var(--meta);
+}
+
+.empty {
+	font-size: 11px;
+	color: var(--meta);
+}
+
+.duration {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.durationLabel {
+	font-size: 11px;
+	color: var(--meta);
+}
+
+.durationValue {
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	color: var(--fg-2);
+	min-width: 34px;
+}
+
+.slider {
+	flex: 1 1 120px;
+	min-width: 90px;
+	max-width: 220px;
+	accent-color: var(--accent);
+}
+
+.presets {
+	display: flex;
+	gap: 4px;
+}
+
+.preset {
+	height: 20px;
+	padding: 0 7px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: transparent;
+	color: var(--meta);
+	font-size: 10px;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+
+.preset:hover {
+	border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+	color: var(--fg-2);
+}
+
+.presetOn {
+	border-color: var(--accent);
+	background: color-mix(in oklab, var(--accent) 14%, white);
+	color: var(--fg-1);
+	font-weight: 600;
+}
+
+.effects {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.chips {
+	display: flex;
+	gap: 4px;
+	flex-wrap: wrap;
+}
+
+.chip {
+	height: 22px;
+	padding: 0 8px;
+	border: 1px solid var(--line);
+	border-radius: 7px;
+	background: transparent;
+	color: var(--meta);
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.chip:hover {
+	border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+	color: var(--fg-2);
+}
+
+.chipOn {
+	border-color: var(--accent);
+	background: color-mix(in oklab, var(--accent) 14%, white);
+	color: var(--fg-1);
+	font-weight: 600;
+}

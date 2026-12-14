@@ -2950,7 +2950,7 @@ impl Compositor {
                 mode: 0.0,
                 // `color.a` porte l'alpha du decoupage (`color.a * personne`) ; le
                 // RGB n'est plus lu, le fond ayant deja ete peint sous la camera.
-                color: [0.0, 0.0, 0.0, 1.0],
+                color: [0.0, 0.0, 0.0, g.webcam_alpha],
                 // `fx.xy` = etendue valide de la texture webcam, par quoi le
                 // shader divise `uv` pour retomber dans l'espace du masque ;
                 // `fx.z` = mode, `fx.w` = intensite du flou. Contrat commun aux

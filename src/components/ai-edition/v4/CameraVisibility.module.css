@@ -1,0 +1,48 @@
+/* Camera visibility lane — one row of show/hide marks, sized like the other lanes
+   (24px + 5px gap) so the ruler maths that already assumes even rows keeps working. */
+.lane {
+	position: relative;
+	height: 24px;
+	margin-bottom: 5px;
+	border-radius: 8px;
+	background: var(--surface-1);
+}
+
+.segment {
+	position: absolute;
+	top: 1px;
+	height: 22px;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 0 8px;
+	border: 1px solid transparent;
+	border-radius: 7px;
+	background: color-mix(in oklab, var(--accent) 18%, white);
+	color: var(--fg-2);
+	font-size: 11px;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	cursor: pointer;
+}
+
+.segment:hover {
+	background: color-mix(in oklab, var(--accent) 28%, white);
+}
+
+.hidden {
+	background: color-mix(in oklab, var(--fg-2) 12%, white);
+	border-style: dashed;
+	border-color: color-mix(in oklab, var(--fg-2) 35%, transparent);
+	color: var(--meta);
+}
+
+.hidden:hover {
+	background: color-mix(in oklab, var(--fg-2) 20%, white);
+}
+
+/* Hover hint under a mark: the duration its transition uses. */
+.tip {
+	font-variant-numeric: tabular-nums;
+}

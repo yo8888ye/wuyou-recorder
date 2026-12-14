@@ -157,6 +157,7 @@ import { wallpaperAcceptsMotion } from "@/native/sceneDescription";
 import { ASPECT_RATIO_PRESETS, type AspectRatio } from "@/utils/aspectRatioUtils";
 import { useClickSound } from "../../hooks/useClickSound";
 import { useCanSegmentCamera } from "../../native/hooks/useSegmentationSupport";
+import { CameraVisibilityStrip } from "./CameraVisibilityStrip";
 import { CaptionsPane } from "./CaptionsPane";
 import { ColorField } from "./ColorField";
 import { insertionsEnabled } from "./insertionsEnabled";
@@ -980,6 +981,9 @@ export function TranscriptPane({
 				actions={<CaptionSettingsButton onOpen={() => setCaptionsOpen(true)} />}
 			>
 				{laneSwitch}
+				{/* Camera marks belong to the project's time, not to its transcription, so
+				 * they stay visible (and addable) while the transcript is still empty. */}
+				<CameraVisibilityStrip />
 				<div
 					style={{
 						display: "flex",
@@ -1031,6 +1035,7 @@ export function TranscriptPane({
 			actions={<CaptionSettingsButton onOpen={() => setCaptionsOpen(true)} />}
 		>
 			{laneSwitch}
+			<CameraVisibilityStrip />
 			{/* The gestures are invisible until tried: nothing on a plain word stream says
 			 * that double-click corrects and Backspace cuts. One muted line names them; the
 			 * ? popover above carries the long version (amber inserts, hover-bin restore). */}
@@ -1661,8 +1666,8 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 									onRestore={removeTrimRun}
 									onTrimTimelineSpan={onTrimTimelineSpan}
 									onSetWordText={onSetWordText}
-						onSetWordFlag={onSetWordFlag}
-						onSkipWord={() => skipWordRange([cw])}
+									onSetWordFlag={onSetWordFlag}
+									onSkipWord={() => skipWordRange([cw])}
 									onRemoveWords={onRemoveWords}
 								/>
 								{insertion?.side === "after" ? field : null}
@@ -2075,7 +2080,11 @@ const TranscriptWord = memo(function TranscriptWord({
 			{/* 被标记的口头禅：hover 给一个「取消标记」，一句话就能驳回自动标注。 */}
 			{!removed && flagged && hover ? (
 				<>
-					<WordChipButton label={`剪掉这个口头禅「${cw.word.text}」`} tone="var(--warn)" onPress={onSkipWord}>
+					<WordChipButton
+						label={`剪掉这个口头禅「${cw.word.text}」`}
+						tone="var(--warn)"
+						onPress={onSkipWord}
+					>
 						<Scissors size={12} strokeWidth={1.9} aria-hidden="true" />
 					</WordChipButton>
 					<WordChipButton
@@ -3332,7 +3341,9 @@ export function LayoutPane() {
 				crop={webcamCrop}
 				pan={cropPan}
 				background={
-					canSegmentCamera && settings.webcamBackgroundMode !== "none" && settings.webcamBackgroundMode !== "chroma"
+					canSegmentCamera &&
+					settings.webcamBackgroundMode !== "none" &&
+					settings.webcamBackgroundMode !== "chroma"
 						? {
 								mode: settings.webcamBackgroundMode,
 								blurIntensity: settings.webcamBlurIntensity,

@@ -15,7 +15,8 @@
 		"pressAnnotation": "Stiskněte {{key}} pro přidání anotace",
 		"pressAudio": "Stiskněte {{audioKey}} pro přidání zvuku, {{voiceoverKey}} pro nahrání komentáře",
 		"pressSpeed": "Stiskněte {{key}} pro přidání rychlosti",
-		"pressCameraFullscreen": "Stiskněte {{key}} pro přidání segmentu celé kamery"
+		"pressCameraFullscreen": "Stiskněte {{key}} pro přidání segmentu celé kamery",
+		"dropHere": "Drop media here to start editing"
 	},
 	"labels": {
 		"pan": "Posun",
@@ -136,5 +137,50 @@
 		"vertical-stack": "Nahoře / dole",
 		"camera-only": "Pouze kamera",
 		"no-webcam": "Pouze obrazovka"
+	},
+	"cameraLane": {
+		"title": "Camera",
+		"show": "Camera on",
+		"hide": "Camera off"
+	},
+	"cameraMark": {
+		"title": "Camera marks",
+		"nowShown": "Camera on here",
+		"nowHidden": "Camera hidden here",
+		"show": "Show",
+		"hide": "Hide",
+		"addShow": "Show camera from the playhead",
+		"addHide": "Hide camera from the playhead",
+		"shown": "camera on",
+		"hidden": "camera hidden",
+		"empty": "No camera changes yet — use the buttons above to add one.",
+		"jump": "Jump to {time}",
+		"transition": "Fade duration",
+		"transitionHint": "Screen opens as the camera dissolves",
+		"sec": "s",
+		"effect": "Effect",
+		"easing": "Easing",
+		"amount": "Pop amount",
+		"effects": {
+			"fade": "Fade",
+			"pop": "Pop",
+			"blur": "Soften",
+			"shrink": "Shrink",
+			"cut": "Cut"
+		},
+		"easings": {
+			"smooth": "Smooth",
+			"linear": "Linear",
+			"in": "Ease in",
+			"out": "Ease out",
+			"spring": "Spring"
+		},
+		"effectHints": {
+			"fade": "Camera fades while the screen opens",
+			"pop": "Camera lands with a small overshoot",
+			"blur": "Soften, then dissolve",
+			"shrink": "Layout shrink only, no fade",
+			"cut": "Instant, no transition"
+		}
 	}
 }
