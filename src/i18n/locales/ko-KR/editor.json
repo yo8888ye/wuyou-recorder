@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "먼저 프로젝트를 여세요",
 		"couldNotAddAsset": "자산을 추가할 수 없습니다",
-		"searchPlaceholder": "미디어 검색…",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "클립을 아래 타임라인으로 드래그하여 추가하세요",
 		"emptyHint": "아직 미디어가 없습니다 — 녹화 파일을 가져와서 시작하세요.",
 		"importMedia": "미디어 가져오기",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "오디오 트랙 없음",
 		"noAudioTrackHint": "이 미디어에는 오디오 트랙이 없어 받아쓸 내용이 없습니다.",
 		"mediaUnreadableHint": "이 미디어의 오디오를 읽을 수 없습니다. OpenScreen이 파일이 있는 폴더에 접근할 수 있는지 확인한 후 다시 생성하세요.",
-		"noSpeechDetected": "음성이 감지되지 않음"
+		"noSpeechDetected": "음성이 감지되지 않음",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "내보내기",

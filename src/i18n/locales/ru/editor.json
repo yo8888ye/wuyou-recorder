@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "Сначала откройте проект",
 		"couldNotAddAsset": "Не удалось добавить файл",
-		"searchPlaceholder": "Поиск медиа…",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "Перетащите клип на таймлайн ниже, чтобы добавить его",
 		"emptyHint": "Пока нет медиафайлов — импортируйте запись, чтобы начать.",
 		"importMedia": "Импортировать медиа",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "Нет аудиодорожки",
 		"noAudioTrackHint": "В этом медиафайле нет аудиодорожки — расшифровывать нечего.",
 		"mediaUnreadableHint": "Не удалось прочитать звук этого медиафайла. Убедитесь, что у OpenScreen есть доступ к папке, в которой он находится, и создайте расшифровку заново.",
-		"noSpeechDetected": "Речь не обнаружена"
+		"noSpeechDetected": "Речь не обнаружена",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "Экспорт",

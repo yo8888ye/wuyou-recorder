@@ -1905,7 +1905,10 @@ export function NewEditorShell() {
 							/>
 						</>
 					) : mode === "media" ? (
-						<MediaStage onAddToTimeline={handleDropAsset} />
+						<MediaStage
+						onAddToTimeline={handleDropAsset}
+						onCollectFromPhone={() => setPhoneLinkOpen(true)}
+					/>
 					) : (
 						<RecStage
 							onStartRecording={() => void handleNewRecording()}

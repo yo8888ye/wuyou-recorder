@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "Open eerst een project",
 		"couldNotAddAsset": "Kon het item niet toevoegen",
-		"searchPlaceholder": "Media zoeken…",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "Sleep een clip naar de timeline hieronder om hem toe te voegen",
 		"emptyHint": "Nog geen media. Importeer een opname om te beginnen.",
 		"importMedia": "Media importeren",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "Geen audiospoor",
 		"noAudioTrackHint": "Deze media heeft geen audiospoor. Er valt niets te transcriberen.",
 		"mediaUnreadableHint": "Kon de audio van deze media niet lezen. Controleer of OpenScreen toegang heeft tot de map waarin ze staat en genereer daarna opnieuw.",
-		"noSpeechDetected": "Geen spraak gedetecteerd"
+		"noSpeechDetected": "Geen spraak gedetecteerd",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "Exporteren",

@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "Najpierw otwórz projekt",
 		"couldNotAddAsset": "Nie udało się dodać zasobu",
-		"searchPlaceholder": "Szukaj w multimediach…",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "Przeciągnij klip na oś czasu poniżej, aby go dodać",
 		"emptyHint": "Brak multimediów — zaimportuj nagranie, aby zacząć.",
 		"importMedia": "Importuj multimedia",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "Brak ścieżki dźwiękowej",
 		"noAudioTrackHint": "Te multimedia nie mają ścieżki dźwiękowej — nie ma czego transkrybować.",
 		"mediaUnreadableHint": "Nie udało się odczytać dźwięku z tych multimediów. Upewnij się, że OpenScreen ma dostęp do folderu, w którym się znajdują, a następnie wygeneruj ponownie.",
-		"noSpeechDetected": "Nie wykryto mowy"
+		"noSpeechDetected": "Nie wykryto mowy",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "Eksport",

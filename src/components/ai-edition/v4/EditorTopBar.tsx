@@ -13,7 +13,6 @@ import {
 	Redo2,
 	RefreshCw,
 	Save,
-	Sparkles,
 	Smartphone,
 	Sun,
 	Undo2,
@@ -508,19 +507,10 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 						<Keyboard size={15} />
 						{tShortcuts("title")}
 					</button>
-					{/* Settings surfaces together, above the separator. Both rows are labelled with the
-					    title of the dialog they open, so neither can drift from it — and unlike the AI
-					    panel's own entry points, this one is reachable in Media and Rec too, which is
-					    the whole reason the dialog's open state was lifted out of LeftPanel (#420). */}
-					<button
-						type="button"
-						role="menuitem"
-						className={styles.appMenuRow}
-						onClick={run(actions.openProviderSettings)}
-					>
-						<Sparkles size={15} />
-						{tEditor("providerSettings.title")}
-					</button>
+					{/* The model-provider entry used to sit here. The AI panel is gone from the
+					    editor (2.8.4) and its settings row went with it (2.8.5); the provider
+					    dialog and its whole implementation stay in the repo behind the
+					    `openProviderSettings` action, so this row can come back unchanged. */}
 					<button
 						type="button"
 						role="menuitem"

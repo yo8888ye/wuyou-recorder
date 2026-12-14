@@ -176,7 +176,7 @@
 		"infoDuration": "長度",
 		"openProjectFirst": "請先開啟專案",
 		"couldNotAddAsset": "無法新增素材",
-		"searchPlaceholder": "搜尋媒體…",
+		"searchPlaceholder": "搜名字或路径…",
 		"dragHint": "將片段拖曳至下方時間軸以新增",
 		"emptyHint": "尚無媒體 — 匯入錄製內容以開始。",
 		"importMedia": "匯入媒體",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "無音訊軌道",
 		"noAudioTrackHint": "此媒體沒有音訊軌道，沒有可轉錄的內容。",
 		"mediaUnreadableHint": "無法讀取此媒體的音訊。請確認 OpenScreen 可以存取它所在的資料夾，然後重新產生。",
-		"noSpeechDetected": "未偵測到語音"
+		"noSpeechDetected": "未偵測到語音",
+		"collectFromPhone": "从手机收",
+		"recentFirst": "最近加入优先",
+		"hintDrag": "拖到时间线轨道",
+		"hintEnter": "选中后按 Enter 加入",
+		"hintPhone": "手机拍完自动进这里",
+		"onTimeline": "已加入时间线 {{count}} 段",
+		"hintRename": "拖到下方片段区即可加入时间线"
 	},
 	"exportDialog": {
 		"title": "匯出",

@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "افتح مشروعًا أولاً",
 		"couldNotAddAsset": "تعذّرت إضافة الملف",
-		"searchPlaceholder": "بحث في الوسائط...",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "اسحب مقطعًا إلى المخطط الزمني أدناه لإضافته",
 		"emptyHint": "لا توجد وسائط بعد — استورد تسجيلاً للبدء.",
 		"importMedia": "استيراد وسائط",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "لا يوجد مسار صوتي",
 		"noAudioTrackHint": "لا يحتوي هذا الملف على مسار صوتي — لا يوجد ما يمكن نسخه.",
 		"mediaUnreadableHint": "تعذّرت قراءة صوت هذا الملف. تأكد من أن OpenScreen يمكنه الوصول إلى المجلد الذي يوجد فيه، ثم أعد الإنشاء.",
-		"noSpeechDetected": "لم يتم اكتشاف كلام"
+		"noSpeechDetected": "لم يتم اكتشاف كلام",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "تصدير",

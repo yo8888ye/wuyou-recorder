@@ -1,10 +1,12 @@
 import {
 	ArrowDown,
+	CornerDownLeft,
 	LayoutGrid,
 	List,
 	Plus,
 	RotateCw,
 	Search,
+	Smartphone,
 	X,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -120,8 +122,12 @@ function AssetThumb({
 
 export function MediaStage({
 	onAddToTimeline,
+	onCollectFromPhone,
 }: {
 	onAddToTimeline: (assetId: string) => Promise<void>;
+	/** 「从手机收」: the library's own entry to the phone link panel, so a shot
+	 *  taken on the phone can land here without leaving the library first. */
+	onCollectFromPhone?: () => void;
 }) {
 	const t = useScopedT("editor");
 	const { locale } = useI18n();
@@ -142,6 +148,9 @@ export function MediaStage({
 	const [detailOpen, setDetailOpen] = useState(false);
 	const [view, setView] = useState<"grid" | "list">("grid");
 	const [filter, setFilter] = useState<MediaFilter>("all");
+	// "最近加入优先": the document appends as it imports, so newest is simply last.
+	const [recentFirst, setRecentFirst] = useState(true);
+	const searchRef = useRef<HTMLInputElement>(null);
 	const [lang, setLang] = useState<TranscriptLanguageCode>("auto");
 	const regenLanguageOptions = useMemo(
 		() => sortedLanguageOptions(locale, t("mediaStage.auto")),
@@ -172,18 +181,28 @@ export function MediaStage({
 	);
 	const filtered = useMemo(
 		() =>
-			assets.filter((a) => {
+			(assets.filter((a) => {
 				if (filter === "video" && (isStillAsset(a) || assetSource(a) === "phone")) return false;
 				if (filter === "still" && !isStillAsset(a)) return false;
 				if (filter === "phone" && assetSource(a) !== "phone") return false;
 				if (filter === "untranscribed" && !untranscribed(a)) return false;
 				if (!query) return true;
 				return `${a.label} ${a.originalPath}`.toLowerCase().includes(query.toLowerCase());
+			}) as AxcutAsset[]).sort((a, b) => {
+				if (!recentFirst) return 0;
+				// Newest first; the list is the only ordering the document records.
+				const ia = assets.indexOf(a);
+				const ib = assets.indexOf(b);
+				return ib - ia;
 			}),
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[assets, filter, query, transcriptions],
+		[assets, filter, query, transcriptions, recentFirst],
 	);
 	const totalBytes = assets.reduce((sum, a) => sum + (a.sizeBytes ?? 0), 0);
+	// What the strip at the bottom reports: the library's size and how much of it
+	// already sits on the timeline (a clip count, not a duration — the footer's job
+	// is orientation, not accounting).
+	const clipCount = document?.timeline?.clips?.length ?? 0;
 	const selected = assets.find((a) => a.id === selectedId) ?? null;
 	const transcript = selected
 		? (document?.transcripts?.find((t) => t.assetId === selected.id) ?? null)
@@ -276,7 +295,7 @@ export function MediaStage({
 
 	return (
 		<div className={styles.mediaStage}>
-			<div className={styles.mediaInner} style={{ maxWidth: detailOpen ? 1180 : 960 }}>
+			<div className={styles.mediaInner}>
 				<div className={styles.msHead}>
 					<div style={{ minWidth: 0 }}>
 						<div className={styles.msTitle}>{t("mediaStage.library")}</div>
@@ -289,10 +308,15 @@ export function MediaStage({
 						<div className={styles.msSearch}>
 							<Search size={14} style={{ color: "var(--muted)", flexShrink: 0 }} />
 							<input
+								ref={searchRef}
 								value={query}
 								onChange={(e) => setQuery(e.target.value)}
+								onKeyDown={(e) => {
+									if (e.key === "Escape") setQuery("");
+								}}
 								placeholder={t("mediaStage.searchPlaceholder")}
 							/>
+							<kbd className={styles.msSearchKey}>/</kbd>
 						</div>
 						<div className={styles.msSeg}>
 							<button
@@ -312,6 +336,15 @@ export function MediaStage({
 								<List size={15} />
 							</button>
 						</div>
+						<button
+							type="button"
+							className={styles.msGhost}
+							onClick={onCollectFromPhone}
+							disabled={!onCollectFromPhone}
+						>
+							<Smartphone size={14} />
+							{t("mediaStage.collectFromPhone")}
+						</button>
 						<button
 							type="button"
 							className={styles.msPrimary}
@@ -336,6 +369,14 @@ export function MediaStage({
 							{f.label} {f.count}
 						</button>
 					))}
+					<label className={styles.msSort}>
+						<input
+							type="checkbox"
+							checked={recentFirst}
+							onChange={(e) => setRecentFirst(e.target.checked)}
+						/>
+						{t("mediaStage.recentFirst")}
+					</label>
 				</div>
 
 				<div className={styles.mediaCols}>
@@ -356,9 +397,6 @@ export function MediaStage({
 						) : view === "grid" ? (
 							<div
 								className={styles.mediaGrid}
-								style={{
-									gridTemplateColumns: detailOpen ? "repeat(2,minmax(0,1fr))" : "repeat(3,minmax(0,1fr))",
-								}}
 							>
 								{filtered.map((asset) => (
 									<button
@@ -470,24 +508,26 @@ export function MediaStage({
 						)}
 
 						{filtered.length > 0 ? (
-							<div className={styles.mediaHint}>
-								<ArrowDown size={12} />
-								{t("mediaStage.dragHint")}
+							<div className={styles.msHints}>
+								<span>
+									<ArrowDown size={12} />
+									{t("mediaStage.hintDrag")}
+								</span>
+								<span>
+									<CornerDownLeft size={12} />
+									{t("mediaStage.hintEnter")}
+								</span>
+								<span>
+									<Smartphone size={12} />
+									{t("mediaStage.hintPhone")}
+								</span>
 							</div>
 						) : null}
 					</div>
 
 					{detailOpen && selected ? (
 						<div className={styles.mediaDetail}>
-							<div
-								style={{
-									display: "flex",
-									alignItems: "flex-start",
-									justifyContent: "space-between",
-									gap: 10,
-									marginBottom: 6,
-								}}
-							>
+							<div className={styles.msDetailHead}>
 								<h2
 									style={{
 										margin: 0,
@@ -548,30 +588,6 @@ export function MediaStage({
 									<b>{formatSeconds(selected.durationSec ?? 0)}</b>
 								</div>
 							</div>
-
-							<button
-								type="button"
-								onClick={addSelectedToTimeline}
-								style={{
-									width: "100%",
-									height: 36,
-									display: "inline-flex",
-									alignItems: "center",
-									justifyContent: "center",
-									gap: 7,
-									margin: "14px 0 16px",
-									borderRadius: 9,
-									border: "1px solid var(--accent)",
-									background: "var(--accent)",
-									color: "var(--accent-on)",
-									fontSize: 12.5,
-									fontWeight: 650,
-									cursor: "pointer",
-								}}
-							>
-								<Plus size={14} />
-								{t("mediaStage.addToTimeline")}
-							</button>
 
 							{isStillAsset(selected) ? null : (
 								<>
@@ -797,8 +813,26 @@ export function MediaStage({
 									</div>
 								</>
 							)}
+							<button
+								type="button"
+								className={styles.msDetailCta}
+								onClick={addSelectedToTimeline}
+							>
+								<Plus size={14} />
+								{t("mediaStage.addToTimeline")}
+							</button>
 						</div>
 					) : null}
+				</div>
+
+				<div className={styles.msStatusBar}>
+					<span>
+						{assets.length} {t("mediaStage.itemsUnit")} · {formatBytes(totalBytes)}
+					</span>
+					<span>
+						{t("mediaStage.onTimeline", { count: clipCount })}
+					</span>
+					<span className={styles.msStatusRight}>{t("mediaStage.hintRename")}</span>
 				</div>
 			</div>
 		</div>

@@ -64,7 +64,7 @@
 		"newProjectButton": "وارد کردن ویدیو",
 		"importVideoButton": "وارد کردن ویدیو",
 		"loadProjectButton": "باز کردن پروژه",
-		"supportedFormats": "\u2067قالب‌های پشتیبانی‌شده · MP4, MOV, WebM, MKV, AVI, M4V, WMV\u2069",
+		"supportedFormats": "⁧قالب‌های پشتیبانی‌شده · MP4, MOV, WebM, MKV, AVI, M4V, WMV⁩",
 		"dragDropHint": "یا پروژه‌ای ذخیره‌شده را اینجا رها کنید",
 		"dropOverlay": "فایل پروژه را رها کنید تا باز شود",
 		"dropErrors": {
@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "ابتدا پروژه‌ای را باز کنید",
 		"couldNotAddAsset": "افزودن فایل رسانه ممکن نشد",
-		"searchPlaceholder": "جست‌وجو در رسانه‌ها…",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "برای افزودن کلیپ، آن را روی تایم‌لاین پایین بکشید",
 		"emptyHint": "هنوز رسانه‌ای اضافه نشده است. برای شروع، یک ضبط وارد کنید.",
 		"importMedia": "وارد کردن رسانه",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "بدون ترک صوتی",
 		"noAudioTrackHint": "این رسانه ترک صوتی ندارد و چیزی برای تبدیل به متن نیست.",
 		"mediaUnreadableHint": "صدای این رسانه خوانده نشد. دسترسی OpenScreen به پوشهٔ فایل را بررسی کنید و دوباره متن را تولید کنید.",
-		"noSpeechDetected": "گفتاری تشخیص داده نشد"
+		"noSpeechDetected": "گفتاری تشخیص داده نشد",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "خروجی",

@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "Open a project first",
 		"couldNotAddAsset": "Could not add asset",
-		"searchPlaceholder": "Search media…",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "Drag a clip onto the timeline below to add it",
 		"emptyHint": "No media yet — import a recording to get started.",
 		"importMedia": "Import media",
@@ -206,7 +206,14 @@
 		"noAudioTrackHint": "This media has no audio track — there is nothing to transcribe.",
 		"mediaUnreadableHint": "Couldn't read this media's audio. Make sure OpenScreen can access the folder it's in, then regenerate.",
 		"noSpeechDetected": "No speech detected",
-		"modelDownloadHint": "The speech model (~250 MB) downloads on first use; the model server is unreachable. Check your network or proxy, then press Transcribe again."
+		"modelDownloadHint": "The speech model (~250 MB) downloads on first use; the model server is unreachable. Check your network or proxy, then press Transcribe again.",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "Export",

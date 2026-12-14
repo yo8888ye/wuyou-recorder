@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "Abra um projeto primeiro",
 		"couldNotAddAsset": "Não foi possível adicionar o arquivo",
-		"searchPlaceholder": "Pesquisar mídia…",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "Arraste um clipe para a linha do tempo abaixo para adicioná-lo",
 		"emptyHint": "Ainda não há mídia — importe uma gravação para começar.",
 		"importMedia": "Importar mídia",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "Sem faixa de áudio",
 		"noAudioTrackHint": "Esta mídia não tem faixa de áudio — não há nada para transcrever.",
 		"mediaUnreadableHint": "Não foi possível ler o áudio desta mídia. Verifique se o OpenScreen tem acesso à pasta onde ela está e gere novamente.",
-		"noSpeechDetected": "Nenhuma fala detectada"
+		"noSpeechDetected": "Nenhuma fala detectada",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "Exportar",

@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "Nejprve otevřete projekt",
 		"couldNotAddAsset": "Nepodařilo se přidat médium",
-		"searchPlaceholder": "Hledat média…",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "Přetáhněte klip na níže uvedenou časovou osu pro přidání",
 		"emptyHint": "Zatím žádná média. Importujte nahrávku pro začátek.",
 		"importMedia": "Importovat média",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "Žádná zvuková stopa",
 		"noAudioTrackHint": "Toto médium nemá zvukovou stopu, takže není co přepisovat.",
 		"mediaUnreadableHint": "Zvuk tohoto média se nepodařilo přečíst. Ověřte, že OpenScreen má přístup ke složce, ve které je uloženo, a pak jej vygenerujte znovu.",
-		"noSpeechDetected": "Žádná řeč nezjištěna"
+		"noSpeechDetected": "Žádná řeč nezjištěna",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "Export",

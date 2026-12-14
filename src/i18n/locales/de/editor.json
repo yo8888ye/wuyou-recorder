@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "Öffne zuerst ein Projekt",
 		"couldNotAddAsset": "Asset konnte nicht hinzugefügt werden",
-		"searchPlaceholder": "Medien durchsuchen…",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "Zieh einen Clip auf die Timeline unten, um ihn hinzuzufügen",
 		"emptyHint": "Noch keine Medien — importiere eine Aufnahme, um loszulegen.",
 		"importMedia": "Medien importieren",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "Keine Audiospur",
 		"noAudioTrackHint": "Dieses Medium hat keine Audiospur — es gibt nichts zu transkribieren.",
 		"mediaUnreadableHint": "Der Ton dieses Mediums konnte nicht gelesen werden. Stelle sicher, dass OpenScreen auf den Ordner zugreifen darf, in dem es liegt, und generiere dann neu.",
-		"noSpeechDetected": "Keine Sprache erkannt"
+		"noSpeechDetected": "Keine Sprache erkannt",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "Export",

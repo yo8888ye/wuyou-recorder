@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "先にプロジェクトを開いてください",
 		"couldNotAddAsset": "アセットを追加できませんでした",
-		"searchPlaceholder": "メディアを検索…",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "クリップを下のタイムラインにドラッグして追加します",
 		"emptyHint": "まだメディアがありません — 録画をインポートして開始してください。",
 		"importMedia": "メディアをインポート",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "音声トラックがありません",
 		"noAudioTrackHint": "このメディアには音声トラックがないため、文字起こしできません。",
 		"mediaUnreadableHint": "このメディアの音声を読み取れませんでした。OpenScreen が保存先のフォルダーにアクセスできることを確認してから、再生成してください。",
-		"noSpeechDetected": "音声が検出されませんでした"
+		"noSpeechDetected": "音声が検出されませんでした",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "エクスポート",

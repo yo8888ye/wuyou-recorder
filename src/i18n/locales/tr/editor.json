@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "Önce bir proje açın",
 		"couldNotAddAsset": "Öğe eklenemedi",
-		"searchPlaceholder": "Medya ara…",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "Eklemek için bir klibi aşağıdaki zaman çizelgesine sürükleyin",
 		"emptyHint": "Henüz medya yok — başlamak için bir kayıt içe aktarın.",
 		"importMedia": "Medya içe aktar",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "Ses parçası yok",
 		"noAudioTrackHint": "Bu medyada ses parçası yok — metne dökülecek bir şey bulunmuyor.",
 		"mediaUnreadableHint": "Bu medyanın sesi okunamadı. OpenScreen'in bulunduğu klasöre erişebildiğinden emin olun, ardından yeniden oluşturun.",
-		"noSpeechDetected": "Konuşma algılanmadı"
+		"noSpeechDetected": "Konuşma algılanmadı",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "Dışa Aktar",

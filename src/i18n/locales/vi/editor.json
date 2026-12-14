@@ -176,7 +176,7 @@
 		"infoDuration": "Length",
 		"openProjectFirst": "Hãy mở một dự án trước",
 		"couldNotAddAsset": "Không thể thêm tệp",
-		"searchPlaceholder": "Tìm kiếm media…",
+		"searchPlaceholder": "Search name or path…",
 		"dragHint": "Kéo một clip vào dòng thời gian bên dưới để thêm",
 		"emptyHint": "Chưa có media nào — nhập một bản ghi để bắt đầu.",
 		"importMedia": "Nhập media",
@@ -205,7 +205,14 @@
 		"noAudioTrack": "Không có bản âm thanh",
 		"noAudioTrackHint": "Media này không có bản âm thanh — không có gì để phiên âm.",
 		"mediaUnreadableHint": "Không thể đọc âm thanh của media này. Hãy đảm bảo OpenScreen có quyền truy cập thư mục chứa nó, rồi tạo lại.",
-		"noSpeechDetected": "Không phát hiện giọng nói"
+		"noSpeechDetected": "Không phát hiện giọng nói",
+		"collectFromPhone": "Collect from phone",
+		"recentFirst": "Newest first",
+		"hintDrag": "Drag onto the timeline track",
+		"hintEnter": "Press Enter to add the selection",
+		"hintPhone": "Phone shots land here automatically",
+		"onTimeline": "{{count}} clip(s) on the timeline",
+		"hintRename": "Drag onto the clip strip below to add it"
 	},
 	"exportDialog": {
 		"title": "Xuất",
