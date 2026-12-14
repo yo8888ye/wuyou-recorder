@@ -255,6 +255,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		ipcRenderer.on("hud-auto-start-recording", listener);
 		return () => ipcRenderer.removeListener("hud-auto-start-recording", listener);
 	},
+	/** 取景/录制状态从主进程广播到所有窗口：编辑器顶栏的「手机录制中」胶囊靠它点亮。 */
+	onAppRecordingState: (callback: (recording: boolean) => void) => {
+		const listener = (_event: unknown, recording: boolean) => callback(recording);
+		ipcRenderer.on("app-recording-state", listener);
+		return () => ipcRenderer.removeListener("app-recording-state", listener);
+	},
 	requestCameraAccess: () => {
 		return ipcRenderer.invoke("request-camera-access");
 	},

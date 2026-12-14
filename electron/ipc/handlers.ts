@@ -4483,6 +4483,10 @@ export function registerIpcHandlers(
 			}
 
 			setAppRecording(recording, source.name, recordingId);
+			// 广播给每个窗口：编辑器顶栏靠它把「手机」胶囊切成橙色的「手机录制中」。
+			for (const win of BrowserWindow.getAllWindows()) {
+				if (!win.isDestroyed()) win.webContents.send("app-recording-state", recording);
+			}
 			return { success: true };
 		},
 	);

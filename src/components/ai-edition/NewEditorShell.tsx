@@ -39,6 +39,7 @@ import {
 } from "@/lib/ai-edition/store/transcriptionStore";
 import { useUndoRedoShortcuts } from "@/lib/ai-edition/store/undo";
 import { future as redoStack, past as undoStack } from "@/lib/ai-edition/store/undoStack";
+import { usePhoneLink } from "@/hooks/usePhoneLink";
 import { useChatPromptBus } from "@/lib/ai-edition/store/useChatPromptBus";
 import { useSequentialTimelineOps } from "@/lib/ai-edition/store/useSequentialTimelineOps";
 import { useTimeline } from "@/lib/ai-edition/store/useTimeline";
@@ -56,7 +57,6 @@ import {
 	totalVirtualDuration,
 } from "@/lib/ai-edition/timeline/virtual-preview";
 import { firstTimelineBusyView } from "@/lib/ai-edition/transcription/status";
-import { subscribePhoneStream } from "@/lib/phoneLinkStream";
 import { matchesShortcut } from "@/lib/shortcuts";
 import { nativeBridgeClient } from "@/native";
 import type { AiEditionProjectSummary, AiEditionRecordingsDisposal } from "@/native/contracts";
@@ -237,10 +237,23 @@ export function NewEditorShell() {
 	// column, and a floating facet inspector over the stage.
 	const [mode, setMode] = useState<EditorMode>("edit");
 	const [chatOpen, setChatOpen] = useState(false);
-	// 顶栏「手机」那一格的浮层。全应用只挂一份面板（HUD 那边打开时这一份不在）。
+	// 顶栏设备胶囊的浮层。全应用只挂一份面板（HUD 那边打开时这一份不在）。
 	const [phoneLinkOpen, setPhoneLinkOpen] = useState(false);
-	const [phoneLinkLive, setPhoneLinkLive] = useState(false);
-	useEffect(() => subscribePhoneStream((stream) => setPhoneLinkLive(stream !== null)), []);
+	// 胶囊的颜色只回答一个问题：手机现在是什么状态。四态压三档配色，录制中再转橙。
+	const phoneLink = usePhoneLink();
+	const phoneState: "idle" | "connecting" | "online" | "offline" =
+		phoneLink.status === "streaming"
+			? "online"
+			: phoneLink.status === "error"
+				? "offline"
+				: phoneLink.status === "waiting"
+					? "connecting"
+					: "idle";
+	const [appRecording, setAppRecording] = useState(false);
+	useEffect(() => {
+		const off = window.electronAPI?.onAppRecordingState?.(setAppRecording);
+		return () => off?.();
+	}, []);
 
 	useEffect(() => {
 		if (!phoneLinkOpen) return;
@@ -1804,7 +1817,8 @@ export function NewEditorShell() {
 				canRedo={redoStack.length > 0}
 				chatOpen={chatOpen}
 				phoneLinkOpen={phoneLinkOpen}
-				phoneLinkLive={phoneLinkLive}
+				phoneState={phoneState}
+				phoneRecording={appRecording && phoneState === "online"}
 				onTogglePhoneLink={() => setPhoneLinkOpen((v) => !v)}
 				actions={{
 					openProject: () => void requestProjectDialog("open"),

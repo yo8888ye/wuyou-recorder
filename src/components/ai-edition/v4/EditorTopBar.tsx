@@ -61,10 +61,14 @@ interface EditorTopBarProps {
 	canRedo: boolean;
 	chatOpen: boolean;
 	actions: TopBarActions;
-	/** 手机当摄像头：这一格和三个模式并列，点开是面板而不是切换模式。 */
+	/** 手机当摄像头：设备归设备，模式归模式。它落在右上角动作簇里的一枚胶囊上，
+	 *  带状态点（灰没连 / 蓝正在连 / 绿连上 / 红断线），点开是面板而不是切模式。 */
 	phoneLinkOpen?: boolean;
 	onTogglePhoneLink?: () => void;
-	phoneLinkLive?: boolean;
+	/** 由 usePhoneLink 的四态压成胶囊配色：waiting → connecting，error → offline。 */
+	phoneState?: "idle" | "connecting" | "online" | "offline";
+	/** 录制中且画面在手机上：胶囊转橙并写「手机录制中」。 */
+	phoneRecording?: boolean;
 }
 
 /** The update button's click. The main process answers at once; the dialogs or the restart that
@@ -93,7 +97,8 @@ export function EditorTopBar({
 	actions,
 	phoneLinkOpen = false,
 	onTogglePhoneLink,
-	phoneLinkLive = false,
+	phoneState = "idle",
+	phoneRecording = false,
 }: EditorTopBarProps) {
 	const t = useScopedT("editor");
 	const tShortcuts = useScopedT("shortcuts");
@@ -157,22 +162,6 @@ export function EditorTopBar({
 						<span className={styles.modeLabel}>{t(m.labelKey)}</span>
 					</button>
 				))}
-				{/* 手机连接：和三个模式并排的第四格，但它不切模式 —— 打开的是手机摄像头面板。
-				    用一条橙色描边把它和模式区分开，回传画面时点一颗绿点。 */}
-				<button
-					type="button"
-					className={styles.phoneTab}
-					data-open={phoneLinkOpen}
-					data-live={phoneLinkLive}
-					aria-label="手机当摄像头"
-					aria-expanded={phoneLinkOpen}
-					aria-haspopup="dialog"
-					onClick={onTogglePhoneLink}
-				>
-					<Smartphone size={13} />
-					<span className={styles.modeLabel}>手机</span>
-					{phoneLinkLive ? <span className={styles.phoneTabDot} aria-hidden /> : null}
-				</button>
 			</div>
 
 			{/* A preset is the whole look the right panel's panes edit — Composition, camera,
@@ -211,6 +200,26 @@ export function EditorTopBar({
 				</button>
 			</Tooltip>
 			<StylePresetsMenu />
+			{/* 设备胶囊：手机是输入源，不是第四个工作区。状态点常驻，点开是面板。 */}
+			<Tooltip content="手机当摄像头：点开连接、看状态">
+				<button
+					type="button"
+					className={styles.phoneCapsule}
+					data-state={phoneState}
+					data-open={phoneLinkOpen}
+					data-recording={phoneRecording || undefined}
+					aria-label="手机当摄像头"
+					aria-expanded={phoneLinkOpen}
+					aria-haspopup="dialog"
+					onClick={onTogglePhoneLink}
+				>
+					<span className={styles.phoneDot} aria-hidden />
+					<Smartphone size={13} />
+					<span className={styles.phoneCapsuleLabel}>
+						{phoneRecording ? "手机录制中" : phoneState === "connecting" ? "连接中" : phoneState === "offline" ? "已断开" : "手机"}
+					</span>
+				</button>
+			</Tooltip>
 			{updateBadge ? (
 				<Tooltip content={tCommon("actions.updateTo", { version: updateBadge.version })}>
 					<button

@@ -15,7 +15,8 @@
 	--green: #12b981;
 	--red: #e5484d;
 
-	width: 328px;
+	/* 376：容得下四步状态轨与两张卡，和顶栏胶囊对得上。 */
+	width: 376px;
 	max-width: calc(100vw - 32px);
 	border-radius: 18px;
 	overflow: hidden;
@@ -345,6 +346,172 @@
 }
 .hint b {
 	color: #c2610f;
+}
+
+
+/* ─── 四步状态轨 / 四态内容 ───────────────────────────────────────── */
+/* 位置不变，只换内容：老师不用跟着面板跳。 */
+.track {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 3px;
+	padding: 8px 14px 0;
+	background: var(--sky);
+}
+.trackSeg {
+	height: 3px;
+	border-radius: 999px;
+	background: rgba(43, 71, 120, 0.14);
+	transition: background 200ms ease;
+}
+.trackSeg[data-on="true"] {
+	background: rgba(47, 107, 255, 0.42);
+}
+.trackSeg[data-cur="true"] {
+	background: #2f6bff;
+	box-shadow: 0 0 8px rgba(47, 107, 255, 0.42);
+}
+
+.body {
+	min-height: 260px;
+	padding-bottom: 2px;
+	display: flex;
+	flex-direction: column;
+}
+
+/* 未连接 / 断线：一块卡片，面板本来就该是长这样，不是错误弹窗。 */
+.stateCard {
+	margin: 12px 12px 0;
+	padding: 18px 16px 16px;
+	border-radius: 14px;
+	background: #fff;
+	border: 1px solid var(--line);
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+	box-shadow: 0 1px 2px rgba(16, 40, 80, 0.05);
+}
+.stateCard[data-tone="error"] {
+	border-color: #ffd3d4;
+	background: #fffafa;
+}
+.stateIcon {
+	display: grid;
+	place-items: center;
+	width: 38px;
+	height: 38px;
+	border-radius: 12px;
+	background: var(--blue-soft);
+	color: var(--blue);
+}
+.stateIcon[data-tone="error"] {
+	background: #ffefef;
+	color: #c24046;
+}
+.stateTitle {
+	font-size: 14px;
+	font-weight: 650;
+	color: var(--ink);
+}
+.stateText {
+	font-size: 12px;
+	line-height: 1.65;
+	color: var(--ink-soft);
+}
+.stateFine {
+	font-size: 11px;
+	line-height: 1.6;
+	color: #8a9ab5;
+}
+
+/* 连接中的骨架：不转圈、不弹窗，只把「正在发生」摆出来。 */
+.skeleton {
+	margin: 9px 12px 0;
+	display: grid;
+	gap: 6px;
+}
+.skeleton span {
+	height: 10px;
+	border-radius: 999px;
+	background: linear-gradient(90deg, rgba(47, 107, 255, 0.1), rgba(47, 107, 255, 0.22), rgba(47, 107, 255, 0.1));
+	background-size: 200% 100%;
+	animation: skelSweep 1.4s linear infinite;
+}
+.skeleton span:nth-child(2) {
+	width: 72%;
+}
+.skeleton span:nth-child(3) {
+	width: 46%;
+}
+@keyframes skelSweep {
+	from {
+		background-position: 200% 0;
+	}
+	to {
+		background-position: -200% 0;
+	}
+}
+
+/* 已连接：设备卡写清这台手机给的是什么画面。 */
+.deviceCard {
+	margin: 9px 12px 0;
+	padding: 9px 11px;
+	border-radius: 13px;
+	background: #fff;
+	border: 1px solid var(--line);
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	box-shadow: 0 1px 2px rgba(16, 40, 80, 0.05);
+}
+.deviceGlyph {
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border-radius: 9px;
+	background: rgba(18, 185, 129, 0.12);
+	color: #0e8a5f;
+	flex: none;
+}
+.deviceMain {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+.deviceName {
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--ink);
+	font-variant-numeric: tabular-nums;
+}
+.deviceMeta {
+	font-size: 11px;
+	color: var(--ink-soft);
+	font-variant-numeric: tabular-nums;
+	margin-top: 1px;
+}
+.deviceTag {
+	font-size: 10.5px;
+	font-weight: 600;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: rgba(18, 185, 129, 0.12);
+	color: #0e8a5f;
+	border: 1px solid rgba(18, 185, 129, 0.3);
+	flex: none;
+}
+
+/* 底部承诺条：常驻，收起面板不会把关机位一起关掉。 */
+.promise {
+	margin: 8px 12px 0;
+	padding: 6px 10px;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	border-radius: 9px;
+	background: rgba(47, 107, 255, 0.07);
+	color: #4a648c;
+	font-size: 11px;
 }
 
 /* 底部动作条 */
