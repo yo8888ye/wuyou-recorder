@@ -10,7 +10,6 @@ import {
 	Languages,
 	LifeBuoy,
 	Moon,
-	PanelLeft,
 	Redo2,
 	RefreshCw,
 	Save,
@@ -44,7 +43,6 @@ export interface TopBarActions {
 	export: () => void;
 	openSettings: () => void;
 	renameProject: (title: string) => void;
-	toggleChat: () => void;
 	openProviderSettings: () => void;
 	showAbout: () => void;
 	checkForUpdates: () => void;
@@ -60,7 +58,6 @@ interface EditorTopBarProps {
 	canExport: boolean;
 	canUndo: boolean;
 	canRedo: boolean;
-	chatOpen: boolean;
 	actions: TopBarActions;
 	/** 手机当摄像头：设备归设备，模式归模式。它落在右上角动作簇里的一枚胶囊上，
 	 *  带状态点（灰没连 / 蓝正在连 / 绿连上 / 红断线），点开是面板而不是切模式。 */
@@ -94,7 +91,6 @@ export function EditorTopBar({
 	canExport,
 	canUndo,
 	canRedo,
-	chatOpen,
 	actions,
 	phoneLinkOpen = false,
 	onTogglePhoneLink,
@@ -108,32 +104,11 @@ export function EditorTopBar({
 	const savedLabel = dirty ? t("topbar.unsaved") : t("topbar.saved");
 	const updateBadge = useUpdateBadge();
 
-	// ponytail: the left side panel only renders in "edit" mode (see
-	// NewEditorShell body), so its toggle is meaningless in Media/Rec —
-	// hide the button (and its separator) there to keep the topbar honest.
-	const showChatToggle = mode === "edit";
+	// The AI agent panel (and its left-hand toggle) is gone: the bar opens on the
+	// brand now, so no fixed-width lead slot is reserved for a control that no
+	// longer exists in any mode.
 	return (
 		<header className={styles.topbar}>
-			{/* Fixed-width slot: the toggle is Edit-only, and .topbarLead holds its
-			    space in the other modes so nothing to the right moves. */}
-			<span className={styles.topbarLead}>
-				{showChatToggle ? (
-					<>
-						<Tooltip content={t("topbar.toggleChatPanel")}>
-							<button
-								type="button"
-								className={`${styles.iconBtn}${chatOpen ? ` ${styles.on}` : ""}`}
-								aria-label={t("topbar.toggleChatPanel")}
-								aria-pressed={chatOpen}
-								onClick={actions.toggleChat}
-							>
-								<PanelLeft size={17} />
-							</button>
-						</Tooltip>
-						<span className={styles.sep} aria-hidden />
-					</>
-				) : null}
-			</span>
 			<AppMenu actions={actions} />
 			{/* 顺序照设计稿：标 / 模式 / 作品名 /（留白）/ 动作簇。
 			    模式是工作区，落在标右边；手机这类设备不进模式条，去右上角动作簇。 */}

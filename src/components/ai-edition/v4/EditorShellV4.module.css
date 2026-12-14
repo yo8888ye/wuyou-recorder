@@ -83,13 +83,6 @@
    mode (the left panel doesn't render in Media/Rec), so without a slot holding
    the space every mode change shoved the rest of the bar sideways. Width =
    button + gap + rule, i.e. exactly what it holds when it is there. */
-.topbarLead {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--topbar-gap);
-	width: calc(var(--topbar-icon) + var(--topbar-gap) + 1px);
-	flex-shrink: 0;
-}
 .brand {
 	display: inline-flex;
 	align-items: center;
@@ -610,10 +603,6 @@
 	.sep {
 		display: none;
 	}
-	.topbarLead {
-		width: var(--topbar-icon);
-		gap: 0;
-	}
 }
 
 @media (max-width: 850px) {
@@ -647,20 +636,6 @@
 	min-width: 0;
 }
 /* ─── RESIZE HANDLES (chat panel width, timeline height) ───────────── */
-.chatResizeHandle {
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	width: 8px;
-	margin-left: -4px;
-	cursor: col-resize;
-	z-index: 30;
-	background: transparent;
-	touch-action: none;
-}
-.chatResizeHandle:hover {
-	background: var(--accent-soft);
-}
 .timelineResizeHandle {
 	position: absolute;
 	top: 0;
@@ -675,15 +650,6 @@
 }
 .timelineResizeHandle:hover {
 	background: var(--accent-soft);
-}
-.agent {
-	display: flex;
-	flex-direction: column;
-	min-height: 0;
-	min-width: 0;
-	background: var(--surface);
-	border-right: 1px solid var(--border);
-	overflow: hidden;
 }
 .stage {
 	position: relative;

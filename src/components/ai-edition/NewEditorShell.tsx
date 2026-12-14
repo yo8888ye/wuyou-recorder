@@ -40,7 +40,6 @@ import {
 import { useUndoRedoShortcuts } from "@/lib/ai-edition/store/undo";
 import { future as redoStack, past as undoStack } from "@/lib/ai-edition/store/undoStack";
 import { usePhoneLink } from "@/hooks/usePhoneLink";
-import { useChatPromptBus } from "@/lib/ai-edition/store/useChatPromptBus";
 import { useSequentialTimelineOps } from "@/lib/ai-edition/store/useSequentialTimelineOps";
 import { useTimeline } from "@/lib/ai-edition/store/useTimeline";
 import { isGeneratedAssetId } from "@/lib/ai-edition/timeline/clip-parts";
@@ -66,7 +65,6 @@ import { ExportDialog } from "./ExportDialog";
 import { importProjectFile } from "./importProjectFile";
 import { insertionsEnabled } from "./insertionsEnabled";
 import { PhoneLinkPanel } from "../phone/PhoneLinkPanel";
-import { ChatStripPanel } from "./LeftPanel";
 import { ManageRecordingsModal } from "./ManageRecordingsModal";
 import {
 	EditClipModal,
@@ -233,10 +231,10 @@ export function NewEditorShell() {
 	const voiceoverActiveRef = useRef(false);
 	const voiceoverSessionRef = useRef(0);
 	const cancelPendingPlaybackRef = useRef<(() => void) | null>(null);
-	// v4 shell: three modes (Media / Edit / Rec), a collapsible agent (chat)
-	// column, and a floating facet inspector over the stage.
+	// v4 shell: three modes (Media / Edit / Rec) and a floating facet inspector
+	// over the stage. (The AI agent column was removed at the user's request —
+	// the shell is a pure editor again, no chat/DOM overlay on the left.)
 	const [mode, setMode] = useState<EditorMode>("edit");
-	const [chatOpen, setChatOpen] = useState(false);
 	// 顶栏设备胶囊的浮层。全应用只挂一份面板（HUD 那边打开时这一份不在）。
 	const [phoneLinkOpen, setPhoneLinkOpen] = useState(false);
 	// 胶囊的颜色只回答一个问题：手机现在是什么状态。四态压三档配色，录制中再转橙。
@@ -263,15 +261,6 @@ export function NewEditorShell() {
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	}, [phoneLinkOpen]);
-	const pendingChatPrompt = useChatPromptBus((s) => s.pending);
-	useEffect(() => {
-		if (pendingChatPrompt && !chatOpen) {
-			setChatOpen(true);
-		}
-	}, [pendingChatPrompt, chatOpen]);
-	const [chatWidthPx, setChatWidthPx] = useState(
-		() => Number(localStorage.getItem("os-editor-chat-width")) || 392,
-	);
 	const [timelineBaseHeightPx, setTimelineBaseHeightPx] = useState(() => {
 		const raw = localStorage.getItem("os-editor-timeline-height");
 		// One-time migration: if legacy 308px default exists without the migration marker,
@@ -1708,7 +1697,7 @@ export function NewEditorShell() {
 
 	const showTimeline = mode !== "rec";
 	const timelineRow = mode === "media" ? "188px" : `${timelineHeightPx}px`;
-	const bodyColumns = mode === "edit" && chatOpen ? `${chatWidthPx}px 1fr` : "1fr";
+	const bodyColumns = "1fr";
 
 	// Drag the chat/stage divider (col-resize) or the timeline's top edge
 	// (row-resize) to resize. Pointer-driven like V4Timeline's pill/nav/clip
@@ -1716,27 +1705,6 @@ export function NewEditorShell() {
 	// drag library. Persisted to localStorage (a UI layout preference, not
 	// project content, so it doesn't belong in the document/useEditorSettings
 	// round-trip).
-	const startChatResize = useCallback(
-		(e: React.PointerEvent) => {
-			e.preventDefault();
-			const startX = e.clientX;
-			const startWidth = chatWidthPx;
-			let latest = startWidth;
-			const move = (ev: PointerEvent) => {
-				latest = Math.min(560, Math.max(280, startWidth + (ev.clientX - startX)));
-				setChatWidthPx(latest);
-			};
-			const up = () => {
-				window.removeEventListener("pointermove", move);
-				window.removeEventListener("pointerup", up);
-				localStorage.setItem("os-editor-chat-width", String(latest));
-			};
-			window.addEventListener("pointermove", move);
-			window.addEventListener("pointerup", up);
-		},
-		[chatWidthPx],
-	);
-
 	const startTimelineResize = useCallback(
 		(e: React.PointerEvent) => {
 			e.preventDefault();
@@ -1815,7 +1783,6 @@ export function NewEditorShell() {
 				// write, which re-renders this shell, so reading them here is never stale.
 				canUndo={undoStack.length > 0}
 				canRedo={redoStack.length > 0}
-				chatOpen={chatOpen}
 				phoneLinkOpen={phoneLinkOpen}
 				phoneState={phoneState}
 				phoneRecording={appRecording && phoneState === "online"}
@@ -1828,7 +1795,6 @@ export function NewEditorShell() {
 					export: handleExport,
 					openSettings: handleOpenSettings,
 					renameProject: handleRenameProject,
-					toggleChat: () => setChatOpen((v) => !v),
 					openProviderSettings: () => openDialog("providers"),
 					showAbout: handleShowAbout,
 					checkForUpdates: handleCheckForUpdates,
@@ -1846,22 +1812,6 @@ export function NewEditorShell() {
 			) : null}
 
 			<div className={v4.body} style={{ gridTemplateColumns: bodyColumns }}>
-				{mode === "edit" && chatOpen ? (
-					<>
-						<aside className={v4.agent} aria-label={te("shell.aiEditor")}>
-							<ChatStripPanel />
-						</aside>
-						<div
-							className={v4.chatResizeHandle}
-							style={{ left: chatWidthPx }}
-							role="separator"
-							aria-orientation="vertical"
-							aria-label={te("shell.resizeChatPanel")}
-							onPointerDown={startChatResize}
-						/>
-					</>
-				) : null}
-
 				<section className={v4.stage} aria-label={te("shell.previewStage")}>
 					{mode === "edit" ? (
 						<>

@@ -65,7 +65,6 @@ function renderTopBar(
 				canExport={false}
 				canUndo={state.canUndo ?? false}
 				canRedo={state.canRedo ?? false}
-				chatOpen={false}
 				actions={{
 					openProject: onOpenProject,
 					manageRecordings: onManageRecordings,
@@ -74,7 +73,6 @@ function renderTopBar(
 					export: noop,
 					openSettings: onOpenSettings,
 					renameProject: onRename,
-					toggleChat: noop,
 					openProviderSettings: onOpenProviderSettings,
 					showAbout: onShowAbout,
 					checkForUpdates: onCheckForUpdates,
@@ -456,7 +454,7 @@ describe("EditorTopBar responsive affordances and tooltips", () => {
 			"Demo Project",
 		);
 		// The icon-only controls use the shared tooltip instead.
-		for (const name of ["topbar.toggleChatPanel", "fixedActions.undo", "fixedActions.redo"]) {
+		for (const name of ["fixedActions.undo", "fixedActions.redo"]) {
 			expect(screen.getByRole("button", { name })).not.toHaveAttribute("title");
 		}
 	});
@@ -494,13 +492,6 @@ describe("EditorTopBar responsive affordances and tooltips", () => {
 		const undo = await tooltipOn("fixedActions.undo");
 		expect(undo.text).toContain("fixedActions.undo");
 		expect(undo.chip).toBe("Ctrl + Z");
-	});
-
-	it("names the chat panel toggle with a noun and no chip", async () => {
-		renderTopBar("Demo Project");
-		const toggle = await tooltipOn("topbar.toggleChatPanel");
-		expect(toggle.text).toBe("topbar.toggleChatPanel");
-		expect(toggle.chip).toBeUndefined();
 	});
 
 	it("leaves the language to the menu, out of the bar", () => {
