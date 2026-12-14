@@ -235,6 +235,20 @@ export function RecStage({
 		...camDevices.devices.filter((d) => !isPhoneCameraId(d.deviceId)),
 	];
 	const usingPhone = isPhoneCameraId(camDevices.selectedDeviceId);
+
+	// 电脑一个摄像头都没有（多数教室机）而手机正在回传：默认就选手机。
+	// 不选的话预览是黑的，用户还得从下拉框里自己猜要选哪一条。
+	useEffect(() => {
+		if (!phoneLive || camDevices.isLoading || camDevices.devices.length > 0) return;
+		if (isPhoneCameraId(camDevices.selectedDeviceId)) return;
+		camDevices.setSelectedDeviceId(PHONE_CAMERA_ID);
+	}, [
+		phoneLive,
+		camDevices.isLoading,
+		camDevices.devices,
+		camDevices.selectedDeviceId,
+		camDevices.setSelectedDeviceId,
+	]);
 	const { stream: cameraStream, error: cameraError } = useCameraPreviewStream({
 		enabled: prefs.camEnabled && !usingPhone,
 		deviceId: usingPhone ? undefined : camDevices.selectedDeviceId || undefined,

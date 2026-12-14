@@ -1,4 +1,11 @@
 import { toast } from "sonner";
+import { getPhoneMicTrack } from "./phoneLinkStream";
+
+/** The phone's microphone is a WebRTC track, invisible to `enumerateDevices()` —
+ *  the same blind spot the camera had, so a PC with no mic does not refuse it. */
+export function hasPhoneMicrophone(): boolean {
+	return getPhoneMicTrack() !== null;
+}
 
 /**
  * Whether the OS lists any audio input. A Mac with no microphone still records a take
@@ -31,7 +38,7 @@ let pendingCheck: Promise<boolean> | null = null;
  * @param t The `editor` namespace translator.
  */
 export function canTurnMicrophoneOn(t: (key: string) => string): Promise<boolean> {
-	pendingCheck ??= hasMicrophoneDevice()
+	pendingCheck ??= (hasPhoneMicrophone() ? Promise.resolve(true) : hasMicrophoneDevice())
 		.then((found) => {
 			if (!found) {
 				toast.error(t("rec.noMicrophoneFound"));
@@ -52,6 +59,7 @@ export function canTurnMicrophoneOn(t: (key: string) => string): Promise<boolean
  */
 export async function shouldRecordMicrophone(enabled: boolean): Promise<boolean> {
 	if (!enabled) return false;
+	if (hasPhoneMicrophone()) return true;
 	if (await hasMicrophoneDevice()) return true;
 	console.warn("No microphone is listed; recording without it.");
 	forgetMicrophone();

@@ -700,15 +700,25 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 				const wantsDual = phoneSelected
 					? webcamDeviceId === PHONE_CAMERA_DUAL_ID && phoneStream != null
 					: settings.cameraMode === "dual" && phoneStream != null;
-				const computerStream = wantsPhoneOnly
-					? null
-					: await navigator.mediaDevices.getUserMedia({
+				// 电脑没有摄像头（多数教室机）时，getUserMedia 会抛 NotFoundError：
+				// 只要手机正回传画面，就退成「只用手机」，别让这一次录制整条失败。
+				let computerStream: MediaStream | null = null;
+				let phoneOnlyFallback = false;
+				if (!wantsPhoneOnly) {
+					try {
+						computerStream = await navigator.mediaDevices.getUserMedia({
 							audio: false,
 							video: webcamVideoConstraints(
 								isPhoneCameraId(webcamDeviceId) ? undefined : webcamDeviceId,
 								webcamQuality,
 							),
 						});
+					} catch (computerError) {
+						if (!phoneStream) throw computerError;
+						console.warn("[recorder] 电脑摄像头取不到，改用手机画面:", computerError);
+						phoneOnlyFallback = true;
+					}
+				}
 				// 双机位：两路都画进一张 canvas，上层当一路摄像头用。
 				if (wantsDual && computerStream && phoneStream) {
 					const composite = createCameraComposite(computerStream, phoneStream, settings.cameraLayout);
@@ -726,7 +736,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 					webcamReady.current = true;
 					return;
 				}
-				const stream: MediaStream = wantsPhoneOnly && phoneStream ? phoneStream : (computerStream as MediaStream);
+				const usePhone = (wantsPhoneOnly || phoneOnlyFallback) && phoneStream ? phoneStream : null;
+				const stream: MediaStream = usePhone ?? (computerStream as MediaStream);
 				fromPhone = stream === phoneStream;
 				webcamFromPhone.current = fromPhone;
 
