@@ -90,6 +90,8 @@ export function PhoneLinkPanel({ onClose }: { onClose?: () => void }) {
 	];
 
 	const hasPhoneAudio = (link.stream?.getAudioTracks().length ?? 0) > 0;
+	// 画幅按真实读数走：手机竖拍给 9:16，横拍给 16:9，别把横的画面硬塞进竖框里。
+	const portrait = link.stats ? link.stats.height > link.stats.width : false;
 	const stepIndex = stage === "idle" ? 0 : stage === "connecting" ? 1 : stage === "online" ? 2 : 3;
 
 	return (
@@ -235,7 +237,7 @@ export function PhoneLinkPanel({ onClose }: { onClose?: () => void }) {
 
 				{stage === "online" ? (
 					<>
-						<div className={styles.stage}>
+						<div className={styles.stage} data-portrait={portrait || undefined}>
 							{link.stream ? (
 								<video ref={videoRef} autoPlay muted playsInline />
 							) : (
@@ -260,7 +262,8 @@ export function PhoneLinkPanel({ onClose }: { onClose?: () => void }) {
 									手机画面 · {link.stats ? `${link.stats.width}×${link.stats.height}` : "待读数"}
 								</div>
 								<div className={styles.deviceMeta}>
-									9:16 竖拍 · {link.stats ? `${link.stats.fps}fps · ${link.stats.rtt}ms` : "延迟待读数"}
+									{portrait ? "9:16 竖拍" : "16:9 横拍"} ·{" "}
+									{link.stats ? `${link.stats.fps}fps · ${link.stats.rtt}ms` : "延迟待读数"}
 									{link.stats && link.stats.packetsLost > 20 ? ` · 丢包 ${link.stats.packetsLost}` : ""}
 								</div>
 							</div>
