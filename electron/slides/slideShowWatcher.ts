@@ -1,5 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import {
 	parseSlideStateLine,
@@ -95,14 +96,28 @@ function powershell(): string {
 	return "powershell.exe";
 }
 
-function spawnScript(script: string): ChildProcessWithoutNullStreams {
+/**
+ * 起一个 PowerShell 跑这段脚本。
+ *
+ * 走**临时文件 + `-File`**，不走 stdin + `-Command -`：5.1 从标准输入读命令时用的是
+ * 控制台的 ANSI 代码页（中文系统是 GBK），脚本里只要有一个非 ASCII 字符就会被解成乱码，
+ * 输出里的中文路径也会被解读坏——页标题直接变成「璇句欢」那种鬼画符。
+ * 文件是按 UTF-8 写的、`[Console]::OutputEncoding` 设成 UTF-8，两端都干净。
+ */
+async function spawnScript(script: string): Promise<ChildProcessWithoutNullStreams> {
+	const dir = await mkdtemp(path.join(tmpdir(), "wuyou-slides-"));
+	const file = path.join(dir, "probe.ps1");
+	await writeFile(file, `${script}\n`, "utf8");
 	const child = spawn(
 		powershell(),
-		["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-"],
+		["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file],
 		{ windowsHide: true },
 	);
-	child.stdin.write(`${script}\n`);
-	child.stdin.end();
+	const cleanup = () => {
+		void rm(dir, { recursive: true, force: true }).catch(() => undefined);
+	};
+	child.on("exit", cleanup);
+	child.on("error", cleanup);
 	return child;
 }
 
@@ -112,26 +127,46 @@ export function probeSlides(timeoutMs = 3000): Promise<SlideShowState> {
 		return Promise.resolve({ present: false, reason: "unsupported" });
 	}
 	return new Promise((resolve) => {
-		const child = spawnScript(slideShowScript(true));
 		let settled = false;
-		let buffer = "";
 		const finish = (state: SlideShowState) => {
 			if (settled) return;
 			settled = true;
-			clearTimeout(timer);
-			child.kill();
+			// 一次性预检的结果写进主日志：老师反馈「读不到页数」时，第一件事就是看这条。
+			console.log(
+				state.present
+					? `[slides] probe: ${state.app} ${state.index}/${state.total}`
+					: `[slides] probe: none (${state.reason})`,
+			);
 			resolve(state);
 		};
-		const timer = setTimeout(() => finish({ present: false, reason: "com-blocked" }), timeoutMs);
-		child.stdout.on("data", (chunk: Buffer) => {
-			buffer += chunk.toString("utf8");
-			for (const line of buffer.split(/\r?\n/)) {
-				const state = parseSlideStateLine(line);
-				if (state) finish(state);
-			}
-		});
-		child.on("error", () => finish({ present: false, reason: "com-blocked" }));
-		child.on("exit", () => finish({ present: false, reason: "no-office" }));
+		void spawnScript(slideShowScript(true))
+			.then((child) => {
+				let buffer = "";
+				const timer = setTimeout(() => {
+					child.kill();
+					finish({ present: false, reason: "com-blocked" });
+				}, timeoutMs);
+				child.stdout.on("data", (chunk: Buffer) => {
+					buffer += chunk.toString("utf8");
+					for (const line of buffer.split(/\r?\n/)) {
+						const state = parseSlideStateLine(line);
+						if (state) {
+							clearTimeout(timer);
+							child.kill();
+							finish(state);
+						}
+					}
+				});
+				child.on("error", () => {
+					clearTimeout(timer);
+					finish({ present: false, reason: "com-blocked" });
+				});
+				child.on("exit", () => {
+					clearTimeout(timer);
+					finish({ present: false, reason: "no-office" });
+				});
+			})
+			.catch(() => finish({ present: false, reason: "no-office" }));
 	});
 }
 
@@ -154,39 +189,55 @@ export function startSlidesWatch(
 	let stopped = false;
 
 	if (slidesSupported()) {
-		child = spawnScript(slideShowScript(false));
-		let buffer = "";
-		child.stdout.on("data", (chunk: Buffer) => {
-			buffer += chunk.toString("utf8");
-			const lines = buffer.split(/\r?\n/);
-			buffer = lines.pop() ?? "";
-			for (const line of lines) {
-				const state = parseSlideStateLine(line);
-				if (!state) continue;
-				onState({ type: state.present ? "state" : "exit", state });
-				if (!state.present || !state.index || !state.total) continue;
-				const last = marks[marks.length - 1];
-				// A poll that repeats the same page must not add a mark: the poller only
-				// prints on change, but a reload of the same file re-emits page 1.
-				if (last && last.index === state.index) {
-					last.total = state.total;
-					if (state.notes) last.notes = state.notes;
-					continue;
+		void spawnScript(slideShowScript(false))
+			.then((spawned) => {
+				child = spawned;
+				if (stopped) {
+					child.kill();
+					return;
 				}
-				marks.push({
-					index: state.index,
-					total: state.total,
-					title: state.file ? path.parse(state.file).name : undefined,
-					notes: state.notes,
-					atMs: Math.max(0, Date.now() - startedAtMs),
-					source: "auto",
+				let buffer = "";
+				child.stdout.on("data", (chunk: Buffer) => {
+					buffer += chunk.toString("utf8");
+					const lines = buffer.split(/\r?\n/);
+					buffer = lines.pop() ?? "";
+					for (const line of lines) {
+						const state = parseSlideStateLine(line);
+						if (!state) continue;
+						// 每一页都出一次日志：出问题时至少能看出「看见了放映」还是「根本没看见」。
+						if (state.present) {
+							console.log(`[slides] ${state.app} ${state.index}/${state.total}`);
+						}
+						onState({ type: state.present ? "state" : "exit", state });
+						if (!state.present || !state.index || !state.total) continue;
+						const last = marks[marks.length - 1];
+						// A poll that repeats the same page must not add a mark: the poller only
+						// prints on change, but a reload of the same file re-emits page 1.
+						if (last && last.index === state.index) {
+							last.total = state.total;
+							if (state.notes) last.notes = state.notes;
+							continue;
+						}
+						marks.push({
+							index: state.index,
+							total: state.total,
+							title: state.file ? path.parse(state.file).name : undefined,
+							notes: state.notes,
+							atMs: Math.max(0, Date.now() - startedAtMs),
+							source: "auto",
+						});
+					}
 				});
-			}
-		});
-		child.on("error", () => undefined);
-		child.stderr.on("data", (chunk: Buffer) => {
-			console.warn(`[slides] watcher: ${chunk.toString("utf8").trim()}`);
-		});
+				child.on("error", (error) => {
+					console.warn(`[slides] watcher failed to start: ${String(error)}`);
+				});
+				child.stderr.on("data", (chunk: Buffer) => {
+					console.warn(`[slides] watcher stderr: ${chunk.toString("utf8").trim()}`);
+				});
+			})
+			.catch((error) => {
+				console.warn(`[slides] watcher spawn failed: ${String(error)}`);
+			});
 	}
 
 	return {

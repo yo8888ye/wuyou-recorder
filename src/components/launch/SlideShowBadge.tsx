@@ -22,17 +22,24 @@ export function SlideShowBadge({ recording = false }: { recording?: boolean }) {
 
 	useEffect(() => {
 		let alive = true;
-		void window.electronAPI
-			?.slidesProbe?.()
-			.then((probe) => {
-				if (alive) setState(probe);
-			})
-			.catch(() => undefined);
+		const probe = () => {
+			void window.electronAPI
+				?.slidesProbe?.()
+				.then((answer) => {
+					if (alive) setState(answer);
+				})
+				.catch(() => undefined);
+		};
+		probe();
+		// 开录前也要会自己亮：老师通常是先按 F5 放映、再回来点录制，
+		// 只在挂载时探一次的话，这段时间里徽章一直是空的，看起来就像「读不到页数」。
+		const poll = setInterval(probe, 2000);
 		const unsubscribe = window.electronAPI?.onSlidesEvent?.((event) => {
 			if (alive) setState(event.state);
 		});
 		return () => {
 			alive = false;
+			clearInterval(poll);
 			unsubscribe?.();
 		};
 	}, []);
