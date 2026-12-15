@@ -75,6 +75,20 @@ interface Window {
 		onPhoneLinkEvent?: (
 			callback: (event: import("../src/lib/phoneLink").PhoneLinkEvent) => void,
 		) => () => void;
+		/** 正在放映的 PPT/WPS：页码、总页数、备注。见 electron/slides。 */
+		slidesProbe?: () => Promise<import("../src/lib/slides/slideShow").SlideShowState>;
+		slidesStart?: (payload?: { recordingId?: number }) => Promise<{ watching: boolean }>;
+		slidesStop?: () => Promise<{
+			marks: import("../src/lib/slides/slideShow").SlideMark[];
+			path: string | null;
+		}>;
+		slidesMark?: (payload?: {
+			index?: number;
+			total?: number;
+		}) => Promise<{ marks: import("../src/lib/slides/slideShow").SlideMark[] }>;
+		onSlidesEvent?: (
+			callback: (event: import("../src/lib/slides/slideShow").SlideShowEvent) => void,
+		) => () => void;
 		configureCameraPreview?: (enabled: boolean, visible: boolean) => Promise<void>;
 		sendCameraPreviewFrame?: (jpeg: string, aspectRatio: number) => Promise<void>;
 		resizeCameraPreview?: (width: number) => Promise<void>;

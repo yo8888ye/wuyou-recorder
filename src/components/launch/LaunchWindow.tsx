@@ -10,9 +10,17 @@ import {
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useI18n, useScopedT } from "@/contexts/I18nContext";
+import { adoptPhoneLinkIfRunning } from "@/hooks/usePhoneLink";
 import { getAvailableLocales, getLocaleName } from "@/i18n/loader";
 import { offersEditableCursor } from "@/lib/editableCursorAvailability";
 import { canTurnMicrophoneOn } from "@/lib/microphoneAvailability";
+import {
+	isPhoneCameraId,
+	PHONE_CAMERA_DUAL_ID,
+	PHONE_CAMERA_ID,
+	PHONE_MIC_ID,
+} from "@/lib/phoneLinkDevices";
+import { subscribePhoneStream } from "@/lib/phoneLinkStream";
 import { loadUserPreferences, saveUserPreferences } from "@/lib/userPreferences";
 import { nativeBridgeClient } from "@/native";
 import { canRecordMicrophone, getPlatform } from "@/utils/platformUtils";
@@ -30,6 +38,7 @@ import { useScreenRecorder } from "../../hooks/useScreenRecorder";
 import { useUpdateBadge } from "../../hooks/useUpdateBadge";
 import type { WebcamQualityId } from "../../hooks/webcamCaptureTarget";
 import { requestCameraAccess } from "../../lib/requestCameraAccess";
+import { PhoneLinkPanel } from "../phone/PhoneLinkPanel";
 import { Toaster } from "../ui/sonner";
 import {
 	HudCameraButton,
@@ -54,16 +63,7 @@ import {
 	HudUpdateButton,
 	HudWindowControls,
 } from "./HudControls";
-import { adoptPhoneLinkIfRunning } from "@/hooks/usePhoneLink";
-import {
-	isPhoneCameraId,
-	PHONE_CAMERA_DUAL_ID,
-	PHONE_CAMERA_ID,
-	PHONE_MIC_ID,
-} from "@/lib/phoneLinkDevices";
-import { subscribePhoneStream } from "@/lib/phoneLinkStream";
 import { HudDeviceSettings, type HudDeviceSettingsLabels } from "./HudDeviceSettings";
-import { PhoneLinkPanel } from "../phone/PhoneLinkPanel";
 import {
 	addHudToastsToStack,
 	computeHudAvailableHeight,
@@ -80,6 +80,7 @@ import {
 	hudGrowthReserve,
 } from "./hudGeometry";
 import styles from "./LaunchWindow.module.css";
+import { SlideShowBadge } from "./SlideShowBadge";
 
 // Locale list is computed once at module load; keeping the reference stable lets
 // the language menu sit behind a memo boundary.
@@ -1419,7 +1420,11 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 	const phoneSuffix = phoneLive ? "" : " · 未连接";
 	const withPhoneCameras: CameraDevice[] = [
 		{ deviceId: PHONE_CAMERA_ID, label: `手机摄像头（无线）${phoneSuffix}`, groupId: "phone" },
-		{ deviceId: PHONE_CAMERA_DUAL_ID, label: `手机＋电脑（双机位）${phoneSuffix}`, groupId: "phone" },
+		{
+			deviceId: PHONE_CAMERA_DUAL_ID,
+			label: `手机＋电脑（双机位）${phoneSuffix}`,
+			groupId: "phone",
+		},
 	];
 	const withPhoneMics: MicrophoneDevice[] = [
 		{ deviceId: PHONE_MIC_ID, label: `手机麦克风（无线）${phoneSuffix}`, groupId: "phone" },
@@ -1611,6 +1616,9 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 						)}
 
 						<HudDivider vertical={isVertical} />
+
+						{/* 正在放映 PPT 时亮起的页码胶囊；退出放映自动消失。 */}
+						<SlideShowBadge />
 
 						<HudRecordButton
 							recording={recording}

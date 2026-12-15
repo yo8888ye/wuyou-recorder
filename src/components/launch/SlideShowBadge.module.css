@@ -1,0 +1,27 @@
+/* 页码胶囊：与 HUD 的其它小控件同一尺寸，深底上用浅色，不抢录制按钮的注意力。 */
+.badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 28px;
+	padding: 0 10px;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.1);
+	color: rgba(255, 255, 255, 0.88);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	user-select: none;
+}
+
+.dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #4f8cff;
+}
+
+.text {
+	font-weight: 600;
+	letter-spacing: 0.2px;
+}

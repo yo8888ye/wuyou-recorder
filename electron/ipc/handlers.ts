@@ -209,6 +209,7 @@ import {
 	watchWindowsCameraPreview,
 } from "../windowsCameraPreview";
 import { getSourcesByType, shouldEnumerateSourceTypesSeparately } from "./desktopSourceTypes";
+import { beginSlidesForTake, endSlidesForTake } from "../slides";
 import { registerNativeBridgeHandlers } from "./nativeBridge";
 import { createNativeMacMidCaptureErrorWatch } from "./nativeMacMidCaptureErrorWatch";
 import { registerRecordingPrefsHandlers } from "./recordingPrefs";
@@ -2074,6 +2075,12 @@ export function registerIpcHandlers(
 	) => {
 		if (recording && !preparing && recordingId !== undefined)
 			recordingCompletion.started(recordingId);
+		// 讲授页：整条录屏是一种「在放映的 PPT」时，按换页事件自动打页标记。
+		// 挂在这里是因为浏览器路和三条原生路都要经过它，各写一遍迟早漏一处。
+		if (!preparing) {
+			if (recording) beginSlidesForTake(recordingId);
+			else void endSlidesForTake(RECORDINGS_DIR);
+		}
 		appRecording = recording;
 		if (!recording && !preparing) cameraPreview.setCaptureAllowed(true);
 		if (!preparing) mcpAppRecorder.recordingChanged(recording, recordingId);

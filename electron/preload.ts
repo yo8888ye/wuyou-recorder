@@ -194,6 +194,19 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		ipcRenderer.on("phone-link:event", listener);
 		return () => ipcRenderer.removeListener("phone-link:event", listener);
 	},
+	slidesProbe: () => ipcRenderer.invoke("slides:probe") as Promise<import("../src/lib/slides/slideShow").SlideShowState>,
+	slidesStart: (payload?: { recordingId?: number }) => ipcRenderer.invoke("slides:start", payload),
+	slidesStop: () =>
+		ipcRenderer.invoke("slides:stop") as Promise<{
+			marks: import("../src/lib/slides/slideShow").SlideMark[];
+			path: string | null;
+		}>,
+	slidesMark: (payload?: { index?: number; total?: number }) => ipcRenderer.invoke("slides:mark", payload),
+	onSlidesEvent: (callback: (event: import("../src/lib/slides/slideShow").SlideShowEvent) => void) => {
+		const listener = (_event: Electron.IpcRendererEvent, event: import("../src/lib/slides/slideShow").SlideShowEvent) => callback(event);
+		ipcRenderer.on("slides:event", listener);
+		return () => ipcRenderer.removeListener("slides:event", listener);
+	},
 	prepareCameraPreviewCapture: () =>
 		ipcRenderer.invoke("camera-preview:prepare-capture") as Promise<number | undefined>,
 	restoreCameraPreviewCapture: (token: number) =>
