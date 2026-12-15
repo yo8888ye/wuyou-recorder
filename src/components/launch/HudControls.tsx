@@ -1,12 +1,16 @@
 import {
 	Check,
 	CircleArrowDown,
+	Eraser,
 	Eye,
 	EyeOff,
 	Languages,
 	NotepadText,
+	PenLine,
 	Settings,
 	Smartphone,
+	Trash2,
+	Undo2,
 } from "lucide-react";
 import {
 	cloneElement,
@@ -303,6 +307,86 @@ export const HudSystemAudioButton = memo(function HudSystemAudioButton({
 				onClick={locked ? undefined : onClick}
 			>
 				<VolumeIcon muted={!enabled} className={enabled ? "text-[#10b981]" : ""} />
+			</button>
+		</HudTooltip>
+	);
+});
+
+/**
+ * 录制前的麦克风电平条。
+ *
+ * 它不点、不按、也不进任何弹窗：老师说话时能看到它在动，就知道「这条路是通的」。
+ * 太小声或者太大声由 micLevel.ts 判断，提醒走 toast（见 LaunchWindow）。
+ */
+export const HudMicMeter = memo(function HudMicMeter({
+	fraction,
+	hot,
+	name,
+}: {
+	fraction: number;
+	hot: boolean;
+	name: string;
+}) {
+	const percent = Math.round(Math.min(1, Math.max(0, fraction)) * 100);
+	return (
+		<div
+			data-testid="hud-mic-meter"
+			role="meter"
+			aria-label={name}
+			aria-valuenow={percent}
+			aria-valuemin={0}
+			aria-valuemax={100}
+			className={`flex h-[34px] w-[44px] shrink-0 items-center justify-center ${styles.electronNoDrag}`}
+		>
+			<div className="h-[4px] w-[36px] overflow-hidden rounded-full bg-white/20">
+				<div
+					className={`h-full rounded-full transition-[width] duration-100 ${hot ? "bg-[#f97316]" : "bg-[#10b981]"}`}
+					style={{ width: `${percent}%` }}
+				/>
+			</div>
+		</div>
+	);
+});
+
+/**
+ * 录制中画笔的四个按钮：笔、橡皮、撤销、清空。
+ *
+ * 它们只在录制时出现，而且不是「锁死」的开关——画笔本来就是为了在讲课途中随手
+ * 圈一下，锁住反而用不了。橙色只给「正在用」的那一个（和录制按钮同一条规矩）。
+ */
+const INK_ICONS = {
+	pen: PenLine,
+	eraser: Eraser,
+	undo: Undo2,
+	clear: Trash2,
+} as const;
+
+export const HudInkButton = memo(function HudInkButton({
+	kind,
+	active = false,
+	name,
+	tooltip,
+	onClick,
+}: {
+	kind: keyof typeof INK_ICONS;
+	/** 笔/橡皮才有的「正在用」状态；撤销和清空永远是普通按钮。 */
+	active?: boolean;
+	name: string;
+	tooltip: string;
+	onClick: () => void;
+}) {
+	const Icon = INK_ICONS[kind];
+	return (
+		<HudTooltip content={tooltip}>
+			<button
+				type="button"
+				data-testid={`hud-ink-${kind}`}
+				className={`${hudIconBtnClasses} ${active ? "text-[#fb923c] hover:text-[#fdba74]" : ""}`}
+				aria-label={name}
+				aria-pressed={active}
+				onClick={onClick}
+			>
+				<Icon className="h-[18px] w-[18px]" />
 			</button>
 		</HudTooltip>
 	);

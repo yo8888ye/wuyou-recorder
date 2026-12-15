@@ -62,6 +62,28 @@ interface Window {
 		usesSystemSourcePicker?: () => Promise<boolean>;
 		/** Name of the last source picked in Apple's picker, for display only: it is not selected. */
 		getLastPickedSource?: () => Promise<string | null>;
+		/** 录制中画笔：笔/橡皮/关、样式，以及撤销和清空。 */
+		setInkMode?: (payload: {
+			mode?: import("./ink/state").InkMode;
+			style?: Partial<import("./ink/state").InkStyle>;
+		}) => Promise<{
+			success: boolean;
+			mode: import("./ink/state").InkMode;
+			style: import("./ink/state").InkStyle;
+		}>;
+		inkCommand?: (command: "undo" | "clear") => Promise<{ success: boolean }>;
+		inkGetState?: () => Promise<{
+			success: boolean;
+			mode: import("./ink/state").InkMode;
+			style: import("./ink/state").InkStyle;
+		}>;
+		onInkState?: (
+			callback: (state: {
+				mode: import("./ink/state").InkMode;
+				style: import("./ink/state").InkStyle;
+			}) => void,
+		) => () => void;
+		onInkCommand?: (callback: (command: "undo" | "clear") => void) => () => void;
 		prepareCameraPreviewCapture?: () => Promise<number | undefined>;
 		restoreCameraPreviewCapture?: (token: number) => Promise<void>;
 		onCameraPreviewAvailability?: (callback: (available: boolean) => void) => () => void;
@@ -451,6 +473,18 @@ interface Window {
 			retake?: { projectId: string; pageIndex: number; startSec: number; endSec: number };
 		}>;
 		clearPageRetake: () => Promise<{ success: boolean }>;
+		/** 断电/崩溃后还没进工程的录像（原生录制路径留下的碎片化 MP4）。 */
+		listPendingRecordings: () => Promise<{
+			success: boolean;
+			takes?: (import("./recording/pendingTakes").PendingTake & { sizeBytes: number })[];
+			error?: string;
+		}>;
+		recoverPendingRecording: (recordingId: number) => Promise<{
+			success: boolean;
+			take?: import("./recording/pendingTakes").PendingTake;
+			error?: string;
+		}>;
+		discardPendingRecording: (recordingId: number) => Promise<{ success: boolean }>;
 		readRecordingSlideMarks: (
 			videoPath: string,
 		) => Promise<{
@@ -464,6 +498,14 @@ interface Window {
 		) => Promise<{
 			success: boolean;
 			file?: import("../src/lib/slides/slideShow").SlideMarksFile;
+			error?: string;
+		}>;
+		removeRecordingSlideMark: (
+			videoPath: string,
+			input: { atMs: number },
+		) => Promise<{
+			success: boolean;
+			file?: import("../src/lib/slides/slideShow").SlideMarksFile | null;
 			error?: string;
 		}>;
 		findRecordingCamera: (videoPath: string) => Promise<{

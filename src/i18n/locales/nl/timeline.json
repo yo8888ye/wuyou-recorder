@@ -193,6 +193,13 @@
 		"retake": "Deze pagina opnieuw opnemen",
 		"armedPage": "Wacht op het opnieuw opnemen van pagina {{index}}",
 		"armCancel": "Annuleren",
-		"retakeHint": "Druk nu op opnemen in de balk en leg alleen deze pagina uit; stop en ze vervangt deze pagina"
+		"retakeHint": "Druk nu op opnemen in de balk en leg alleen deze pagina uit; stop en ze vervangt deze pagina",
+		"empty": "This recording has no page marks",
+		"emptyHint": "PowerPoint or WPS was not in a slideshow while recording, or the slideshow could not be read. Add a page here on the beat you played — it works the same as the automatic ones",
+		"delete": "Remove this page",
+		"deleteHint": "Removes the page mark only, never the footage",
+		"markNow": "Mark page",
+		"marked": "{{count}} pages marked",
+		"markNowHint": "When the slideshow page cannot be read: after finishing a slide, press this to mark the page in this take"
 	}
 }

@@ -193,6 +193,13 @@
 		"retake": "إعادة تسجيل هذه الصفحة",
 		"armedPage": "بانتظار إعادة تسجيل الصفحة {{index}}",
 		"armCancel": "إلغاء",
-		"retakeHint": "اضغط التسجيل في الشريط الآن واشرح هذه الصفحة فقط؛ عند الإيقاف تحل محل هذه الصفحة"
+		"retakeHint": "اضغط التسجيل في الشريط الآن واشرح هذه الصفحة فقط؛ عند الإيقاف تحل محل هذه الصفحة",
+		"empty": "This recording has no page marks",
+		"emptyHint": "PowerPoint or WPS was not in a slideshow while recording, or the slideshow could not be read. Add a page here on the beat you played — it works the same as the automatic ones",
+		"delete": "Remove this page",
+		"deleteHint": "Removes the page mark only, never the footage",
+		"markNow": "Mark page",
+		"marked": "{{count}} pages marked",
+		"markNowHint": "When the slideshow page cannot be read: after finishing a slide, press this to mark the page in this take"
 	}
 }

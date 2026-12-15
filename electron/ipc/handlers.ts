@@ -175,6 +175,13 @@ import {
 	terminateNativeWindowsCapture,
 	waitForNativeWindowsCaptureStop,
 } from "../recording/nativeWindowsCaptureStop";
+import { DEFAULT_INK_STYLE, type InkMode, inkIgnoresMouse, normalizeInkMode, normalizeInkStyle } from "../ink/state";
+import {
+	clearPendingTake,
+	recoverablePendingTakes,
+	type PendingTake,
+	writePendingTake,
+} from "../recording/pendingTakes";
 import { removeEmptyCaptureOutput } from "../recording/removeEmptyCaptureOutput";
 import { patchWebmDurationOnDisk } from "../recording/webm-duration";
 import { reindexRecordingOnDisk } from "../recording/webm-seek-index";
@@ -190,7 +197,7 @@ import {
 	shouldPersistSelectedSource,
 } from "../recording-source-settings";
 import { beginSlidesForTake, endSlidesForTake } from "../slides";
-import { addSlideMark, readSlideMarks } from "../slides/marksFile";
+import { addSlideMark, readSlideMarks, removeSlideMark } from "../slides/marksFile";
 import { getSttManager } from "../stt";
 import { countToolCall } from "../usage-ping";
 import { usesWaylandBackend } from "../wayland";
@@ -2066,10 +2073,42 @@ export function registerIpcHandlers(
 	_switchToHud?: () => void,
 	/** The editor holds changes it has not saved (main.ts): an MCP take would close it. */
 	editorHasUnsavedChanges?: () => boolean,
+	/** 录制中画笔的全屏透明层（main.ts 懒建）：off 时只是 hide，不销毁。 */
+	inkOverlay?: { ensure: () => BrowserWindow; get: () => BrowserWindow | null },
 ) {
 	/** The HUD is recording a take, the user's or an MCP client's. Set by `setAppRecording` only. */
 	let appRecording = false;
 	const recordingCompletion = new RecordingCompletion();
+
+	// ---- 录制中画笔：状态与推送 ------------------------------------------------------
+	//
+	// 笔落在全屏透明层上（windows.ts 的 createInkOverlayWindow），那一层**不做内容保护**，
+	// 所以圈画直接进录像。这里只管三件事：现在是笔还是橡皮、样式是多少、那扇窗接不接鼠标。
+	const ink = { mode: "off" as InkMode, style: DEFAULT_INK_STYLE };
+	const pushInkState = (win: BrowserWindow) => {
+		if (win.isDestroyed()) return;
+		win.webContents.send("ink-state", { mode: ink.mode, style: ink.style });
+		win.setIgnoreMouseEvents(inkIgnoresMouse(ink.mode), { forward: true });
+		if (ink.mode === "off") {
+			win.hide();
+		} else {
+			win.showInactive();
+		}
+	};
+	const applyInkState = (input: { mode?: unknown; style?: unknown }) => {
+		if (input.mode !== undefined) ink.mode = normalizeInkMode(input.mode);
+		if (input.style !== undefined) ink.style = normalizeInkStyle(input.style);
+		const win = ink.mode === "off" ? inkOverlay?.get() : inkOverlay?.ensure();
+		if (win && !win.isDestroyed()) {
+			// 刚建出来的窗口还没跑完第一帧：等它 load 完再推，否则这条状态会推进空气里。
+			if (win.webContents.isLoading()) {
+				win.webContents.once("did-finish-load", () => pushInkState(win));
+			} else {
+				pushInkState(win);
+			}
+		}
+		return { success: true as const, mode: ink.mode, style: ink.style };
+	};
 	/**
 	 * Every start and stop of a take goes through here: the browser path's `set-recording-state`
 	 * and the native paths, which start and stop in this process. The MCP recorder waits on it
@@ -2091,9 +2130,22 @@ export function registerIpcHandlers(
 			else void endSlidesForTake(RECORDINGS_DIR);
 		}
 		appRecording = recording;
-		if (!recording && !preparing) cameraPreview.setCaptureAllowed(true);
+		if (!recording && !preparing) {
+			cameraPreview.setCaptureAllowed(true);
+			// 录完就收笔：下一场开录不该还盖着一层看不见的画笔窗接鼠标。
+			applyInkState({ mode: "off" });
+		}
 		if (!preparing) mcpAppRecorder.recordingChanged(recording, recordingId);
 		onRecordingStateChange?.(recording, sourceName, preparing);
+	};
+	/**
+	 * 记一条「还没进工程」的 take。它只是断电/崩溃的兜底，写失败不该拦住录制，
+	 * 所以这里只记日志、不抛。
+	 */
+	const markPendingTake = (take: Omit<PendingTake, "version">) => {
+		void writePendingTake(RECORDINGS_DIR, { ...take, version: 1 }).catch((error: unknown) => {
+			console.warn("[pending-take] could not record the unfinished take:", error);
+		});
 	};
 	const appSettings = new AppSettingsStore(app.getPath("userData"));
 	const broadcastSelectedSource = (source: SelectedSource | null) => {
@@ -2994,6 +3046,13 @@ export function registerIpcHandlers(
 				// window the capture had never been told about.
 				linuxNativeCaptureSourceLabel = linuxSourceLabel(session.grantedSourceKind);
 				setAppRecording(true, linuxNativeCaptureSourceLabel, recordingId);
+				markPendingTake({
+					recordingId,
+					screenPath: outputPath,
+					startedAtMs: Date.now(),
+					sourceName: linuxNativeCaptureSourceLabel,
+					platform: process.platform,
+				});
 
 				return { success: true, recordingId, path: outputPath };
 			} catch (error) {
@@ -3354,6 +3413,16 @@ export function registerIpcHandlers(
 
 				const source = selectedSource || { name: "Screen" };
 				setAppRecording(true, source.name, recordingId);
+				// 断电/崩溃兜底：这条 take 的路径先记到盘上，导入成功后才会被删掉。
+				// 写在 setAppRecording 之后，因为「开录」这一刻就是这条 take 真正开始的时刻。
+				markPendingTake({
+					recordingId,
+					screenPath: outputPath,
+					webcamPath: nativeWindowsCaptureWebcamTargetPath ?? undefined,
+					startedAtMs: captureStartedAtMs,
+					sourceName: source.name,
+					platform: process.platform,
+				});
 
 				// Reported at start, not at stop: the helper decides the camera is a
 				// lost cause during its own init — before it announces "Recording
@@ -3645,6 +3714,14 @@ export function registerIpcHandlers(
 
 			const source = selectedSource || { name: "Screen" };
 			setAppRecording(true, source.name, recordingId);
+			// 断电/崩溃兜底：SCK 写的是碎片化 MP4，进程死了盘上那份仍能播到最后落盘的地方。
+			markPendingTake({
+				recordingId,
+				screenPath: outputPath,
+				startedAtMs: captureStartedAtMs,
+				sourceName: source.name,
+				platform: process.platform,
+			});
 
 			return {
 				success: true,
@@ -5304,6 +5381,11 @@ export function registerIpcHandlers(
 		if (!parsed.success) return { success: false };
 		const outcome = parsed.data;
 		if (outcome.status !== "ready") {
+			// 用户主动放弃（cancelled）：这条 take 不会再进工程，标记也就没有意义。
+			// failed 保留标记 —— 导入失败的那份文件往往还在，换个时间还能救。
+			if (outcome.status === "cancelled") {
+				await clearPendingTake(RECORDINGS_DIR, outcome.recordingId).catch(() => undefined);
+			}
 			recordingCompletion.failed(outcome.recordingId, outcome.message);
 			mcpAppRecorder.recordingFinished(outcome.recordingId);
 			return { success: true };
@@ -5312,6 +5394,7 @@ export function registerIpcHandlers(
 			aiEditionDocuments.getProject(id),
 		);
 		mcpAppRecorder.recordingFinished(outcome.recordingId);
+		await clearPendingTake(RECORDINGS_DIR, outcome.recordingId).catch(() => undefined);
 		return { success: true };
 	});
 
@@ -5357,6 +5440,77 @@ export function registerIpcHandlers(
 		pageRetake = null;
 		return { success: true as const };
 	});
+
+	// ---- 断电 / 崩溃后的「未完成录制」 ---------------------------------------------------
+	//
+	// 原生录制路径边录边写碎片化 MP4，进程一死文件还在，只是没被导入过任何工程。
+	// 这里把清单交给界面上的一条提示：确认恢复 = 走和普通 take 完全一样的交接
+	// （写进 currentRecordingSession 槽，编辑器打开时 importPendingRecording 收走），
+	// 不另写一套导入，免得恢复出来的工程和普通录制长得不一样。
+	ipcMain.handle("pending-recordings:list", async () => {
+		try {
+			const takes = await recoverablePendingTakes(RECORDINGS_DIR);
+			// 带上体积：界面上要说「约 168 MB」，用户才认得出这是哪一场课。
+			const sized = await Promise.all(
+				takes.map(async (take) => {
+					const sizeBytes = await fs
+						.stat(take.screenPath)
+						.then((stats) => stats.size)
+						.catch(() => 0);
+					return { ...take, sizeBytes };
+				}),
+			);
+			return { success: true as const, takes: sized };
+		} catch (error) {
+			return { success: false as const, error: String(error) };
+		}
+	});
+
+	ipcMain.handle("pending-recordings:recover", async (_, recordingId: unknown) => {
+		const id = typeof recordingId === "number" ? recordingId : Number.NaN;
+		if (!Number.isFinite(id)) return { success: false as const, error: "Invalid take" };
+		const takes = await recoverablePendingTakes(RECORDINGS_DIR);
+		const take = takes.find((candidate) => candidate.recordingId === id);
+		if (!take) return { success: false as const, error: "The take is no longer on disk" };
+		// createdAt 就是 recordingId（普通 take 也是这么来的）：导入完成后
+		// recording-outcome 拿它回来清掉这条标记，不需要再单开一套 id。
+		setCurrentRecordingSessionState({
+			createdAt: take.recordingId,
+			screenVideoPath: take.screenPath,
+			...(take.webcamPath ? { webcamVideoPath: take.webcamPath } : {}),
+			webcamOffsetMs: 0,
+		} as RecordingSession);
+		return { success: true as const, take };
+	});
+
+	ipcMain.handle("pending-recordings:discard", async (_, recordingId: unknown) => {
+		const id = typeof recordingId === "number" ? recordingId : Number.NaN;
+		if (!Number.isFinite(id)) return { success: false as const };
+		await clearPendingTake(RECORDINGS_DIR, id);
+		return { success: true as const };
+	});
+
+	// ---- 录制中画笔 ------------------------------------------------------------------
+	//
+	// 「笔 / 橡皮 / 关」和样式，以及撤销、清空这两条命令。落笔这件事本身在渲染进程里
+	// 完成（canvas 就在那扇窗体里），主进程不碰像素。
+	ipcMain.handle("ink-set-mode", (_event, payload: unknown) => {
+		return applyInkState((payload ?? {}) as { mode?: unknown; style?: unknown });
+	});
+
+	ipcMain.handle("ink-command", (_event, command: unknown) => {
+		const win = inkOverlay?.get();
+		if (win && !win.isDestroyed()) {
+			win.webContents.send("ink-command", command === "clear" ? "clear" : "undo");
+		}
+		return { success: true as const };
+	});
+
+	ipcMain.handle("ink-get-state", () => ({
+		success: true as const,
+		mode: ink.mode,
+		style: ink.style,
+	}));
 
 	ipcMain.handle("get-current-recording-session", () => {
 		if (!currentRecordingSession) {
@@ -5413,6 +5567,23 @@ export function registerIpcHandlers(
 			}
 		},
 	);
+
+	/**
+	 * 删掉一条页标记。页目录里点「删掉这一页」就走这里：只动 sidecar，不动 document，
+	 * 所以删错了也不会连素材一起丢，撤销不了就再补一页回去。
+	 */
+	ipcMain.handle("slides-remove-mark", async (_event, videoPath: string, input: { atMs: number }) => {
+		try {
+			const normalized = normalizeVideoSourcePath(videoPath);
+			if (!normalized || !isPathAllowed(normalized)) {
+				return { success: false as const, error: "Video path has not been approved" };
+			}
+			const file = await removeSlideMark(normalized, { atMs: Number(input?.atMs) || 0 });
+			return { success: true as const, file };
+		} catch (err) {
+			return { success: false as const, error: err instanceof Error ? err.message : String(err) };
+		}
+	});
 
 	// returns the webcam path (if any) for a given screen video by
 	// reading its sibling session.json — drives the cameraTrack auto-link on

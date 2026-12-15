@@ -98,6 +98,7 @@ import {
 	createCountdownOverlayWindow,
 	createEditorWindow,
 	createHudOverlayWindow,
+	createInkOverlayWindow,
 	createNotesWindow,
 	createSourceSelectorWindow,
 	getCameraPreviewWindow,
@@ -255,6 +256,8 @@ process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL
 let mainWindow: BrowserWindow | null = null;
 let sourceSelectorWindow: BrowserWindow | null = null;
 let countdownOverlayWindow: BrowserWindow | null = null;
+/** 录制中画笔的全屏透明层：懒建，off 时只是 hide。 */
+let inkOverlayWindow: BrowserWindow | null = null;
 let notesWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let selectedSourceName = "";
@@ -1331,6 +1334,22 @@ function createCountdownOverlayWindowWrapper() {
 	return countdownOverlayWindow;
 }
 
+/**
+ * 画笔层是懒建的：没打开过画笔的课，一次也不该多出一扇全屏窗口。
+ * 关掉时只是 hide（窗口留着），下次开笔是秒开的。
+ */
+function createInkOverlayWindowWrapper() {
+	if (inkOverlayWindow && !inkOverlayWindow.isDestroyed()) {
+		return inkOverlayWindow;
+	}
+	// 显示器可能在上次之后换过（拔了副屏、改了缩放）：每建一次都按当前的来。
+	inkOverlayWindow = createInkOverlayWindow();
+	inkOverlayWindow.on("closed", () => {
+		inkOverlayWindow = null;
+	});
+	return inkOverlayWindow;
+}
+
 // Closing every window quits the app (tray goes too). The in-app "Return to Recorder"
 // button covers the editor-to-HUD round-trip, so closing the last window means "I'm done".
 // CLI mode owns its own lifecycle (see electron/cli/cliMain.ts).
@@ -1709,6 +1728,7 @@ appReady?.then(async () => {
 		},
 		switchToHudWrapper,
 		() => editorHasUnsavedChanges,
+		{ ensure: createInkOverlayWindowWrapper, get: () => inkOverlayWindow },
 	);
 
 	// Native STT (whisper.cpp + forced alignment) — single instance per app.

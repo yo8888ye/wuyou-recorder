@@ -1,4 +1,6 @@
+import { BookmarkPlus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useScopedT } from "@/contexts/I18nContext";
 import type { SlideShowState } from "@/lib/slides/slideShow";
 import styles from "./SlideShowBadge.module.css";
 
@@ -7,10 +9,16 @@ import styles from "./SlideShowBadge.module.css";
  * 只要 PowerPoint / WPS 在放映就会亮起，退出放映就消失。
  *
  * 只显示，不占地方也不打断翻页：老师不用为了「告诉我第几页」多点一下。
- * 手动打页的入口放在时间线上（下一版），因为那才是能看到页段的地方。
+ *
+ * **接不到放映时这里换成「记一页」**：2.9.x 里 COM 拿不到（WPS 精简版、
+ * 企业禁自动化、放映不在同一个会话）就整块消失，老师录完只会得到一条没有分页的
+ * 时间线，而且录制过程中没有任何补救办法。现在开录后按一下就把当前这页记进 take，
+ * 落点和自动记的完全一样，停下来就写进 `<video>.slides.json`。
  */
-export function SlideShowBadge() {
+export function SlideShowBadge({ recording = false }: { recording?: boolean }) {
+	const t = useScopedT("timeline");
 	const [state, setState] = useState<SlideShowState | null>(null);
+	const [marked, setMarked] = useState(0);
 
 	useEffect(() => {
 		let alive = true;
@@ -29,14 +37,47 @@ export function SlideShowBadge() {
 		};
 	}, []);
 
-	if (!state?.present || !state.total) return null;
-	const page = state.index ?? 1;
-	const wording = `${state.app === "wps" ? "WPS" : "PPT"} ${page}/${state.total}`;
+	useEffect(() => {
+		if (!recording) setMarked(0);
+	}, [recording]);
+
+	const markPage = async () => {
+		try {
+			const answer = await window.electronAPI?.slidesMark?.({});
+			// 只数手动记的：COM 自己记的也在同一个数组里，混在一起会让页码对不上。
+			const manual = (answer?.marks ?? []).filter((mark) => mark.source === "manual").length;
+			setMarked(manual);
+		} catch {
+			// 记不上就维持原样：宁可少记一页，也不要在界面上假装记下了。
+		}
+	};
+
+	if (state?.present && state.total) {
+		const page = state.index ?? 1;
+		const wording = `${state.app === "wps" ? "WPS" : "PPT"} ${page}/${state.total}`;
+		return (
+			<div className={styles.badge} title={state.notes ? `${wording} · ${state.notes}` : wording}>
+				<span className={styles.dot} aria-hidden="true" />
+				<span className={styles.text}>{wording}</span>
+			</div>
+		);
+	}
+
+	// 没在放映、也没在录：不该出现。
+	if (!recording) return null;
 
 	return (
-		<div className={styles.badge} title={state.notes ? `${wording} · ${state.notes}` : wording}>
-			<span className={styles.dot} aria-hidden="true" />
-			<span className={styles.text}>{wording}</span>
-		</div>
+		<button
+			type="button"
+			className={styles.manual}
+			data-testid="hud-slide-mark"
+			title={t("slidePage.markNowHint")}
+			onClick={() => void markPage()}
+		>
+			<BookmarkPlus size={12} aria-hidden />
+			<span>
+				{marked > 0 ? t("slidePage.marked", { count: marked }) : t("slidePage.markNow")}
+			</span>
+		</button>
 	);
 }

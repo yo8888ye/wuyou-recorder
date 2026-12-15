@@ -16,6 +16,8 @@ export interface SlideMarksState {
 	reload: () => Promise<void>;
 	/** 在当前播放时间补一页（COM 没接上时的退路）。 */
 	addMarkAt: (timeSec: number) => Promise<void>;
+	/** 删掉某一页的标记：页段按相邻标记算，删一条就是「这一页不存在」。 */
+	removeMarkAt: (timeSec: number) => Promise<void>;
 }
 
 export function useSlideMarks(): SlideMarksState {
@@ -74,5 +76,21 @@ export function useSlideMarks(): SlideMarksState {
 	);
 	const pages = useMemo(() => slidePages(file, durationSec), [file, durationSec]);
 
-	return { videoPath, file, pages, reload, addMarkAt };
+	const removeMarkAt = useCallback(
+		async (timeSec: number) => {
+			const bridge = globalThis.window?.electronAPI;
+			if (!videoPath || !bridge?.removeRecordingSlideMark) return;
+			try {
+				const result = await bridge.removeRecordingSlideMark(videoPath, {
+					atMs: Math.max(0, Math.round(timeSec * 1000)),
+				});
+				if (result.success) setFile(result.file ?? null);
+			} catch {
+				// 写不进去就维持原样：用户看到的列表和盘上的一致，不假装删掉了。
+			}
+		},
+		[videoPath],
+	);
+
+	return { videoPath, file, pages, reload, addMarkAt, removeMarkAt };
 }

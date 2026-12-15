@@ -1,6 +1,7 @@
-import { BookmarkPlus, RotateCcw, X } from "lucide-react";
+import { BookmarkPlus, RotateCcw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { toFileUrl } from "@/components/video-editor/projectPersistence";
 import { useScopedT } from "@/contexts/I18nContext";
 import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
 import { formatSec } from "@/lib/ai-edition/timeline/format";
@@ -11,23 +12,30 @@ import styles from "./v4/SlidePages.module.css";
 /**
  * 转录面板里的页目录：第 1 页 00:00、第 2 页 02:31……
  *
- * 和摄像头条一样，它属于「时间」而不是「文字」，所以转录还没出来时就该在。
+ * 和摄像头条一样，它属于「时间」而不是「文字」，所以转录还没出来时就该在；
+ * 而且**没有分页也要在**——老师找不到这个入口，就会以为软件根本没认 PPT
+ * （2.9.x 的界面正是这样：COM 没接上时整块消失，只剩一条空时间线）。
+ * 所以只要这条录制有视频，这一块就出现；空的就写清楚为什么空、怎么补。
+ *
+ * 每行左边是这一页的画面（视频自己的帧，`#t=` 定位，不另存缩略图：一拷视频就跟着走），
  * 点一条跳到那一页的开头；`在这里记一页` 是 COM 被策略禁掉时的退路——
  * 老师本来就是按自己的翻页拍子讲课，手按一下，落点和自动记的完全一样。
  *
- * 每行右边的 `重录` 是「只重讲这一页」：点一下挂号，去录制条上录这一页，讲完按停，
- * 回来这条 take 会换进原来那一页的位置（片长不变，后面的剪辑和页标记都不动）。
+ * 右边的两个小按钮：`重录` 是「只重讲这一页」——点一下挂号，去录制条上录这一页，
+ * 讲完按停，回来这条 take 会换进原来那一页的位置（片长不变，后面的剪辑和页标记都不动）；
+ * `删除` 只删这条页标记，页段由相邻标记算出来，删掉就等于这一页不存在，画面一帧不动。
  */
 export function SlidePageStrip() {
 	const t = useScopedT("timeline");
 	const currentTimeSec = useProjectStore((s) => s.currentTimeSec);
 	const setCurrentTime = useProjectStore((s) => s.setCurrentTime);
 	const projectId = useProjectStore((s) => s.document?.project.id ?? null);
-	const { file, pages, addMarkAt } = useSlideMarks();
+	const { videoPath, file, pages, addMarkAt, removeMarkAt } = useSlideMarks();
 	const [armedPage, setArmedPage] = useState<number | null>(null);
-	if (!file || pages.length === 0) return null;
+	// 没有视频（空工程）就没什么可分的页：这时整块不出现是对的。
+	if (!videoPath) return null;
 	const active = slidePageAt(pages, currentTimeSec);
-	const total = file.total || pages.reduce((max, page) => Math.max(max, page.total), 0);
+	const total = file?.total || pages.reduce((max, page) => Math.max(max, page.total), 0);
 
 	const arm = async (pageIndex: number, startSec: number, endSec: number) => {
 		const api = globalThis.window?.electronAPI;
@@ -53,7 +61,8 @@ export function SlidePageStrip() {
 		<div className={styles.strip} data-testid="slide-page-strip">
 			<div className={styles.stripHead}>
 				<span>
-					{t("slidePage.title")} · {t("slidePage.total", { total })}
+					{t("slidePage.title")}
+					{pages.length > 0 ? ` · ${t("slidePage.total", { total })}` : ""}
 				</span>
 				<button
 					type="button"
@@ -75,48 +84,77 @@ export function SlidePageStrip() {
 					</button>
 				</div>
 			) : null}
-			<div className={styles.pages}>
-				{pages.map((page) => {
-					const isActive = active?.startSec === page.startSec;
-					return (
-						<div
-							key={`${page.index}-${page.startSec}`}
-							className={`${styles.pageRow}${isActive ? ` ${styles.pageRowActive}` : ""}`}
-							role="button"
-							tabIndex={0}
-							onClick={() => setCurrentTime(page.startSec)}
-							onKeyDown={(event) => {
-								if (event.key === "Enter" || event.key === " ") {
-									event.preventDefault();
-									setCurrentTime(page.startSec);
-								}
-							}}
-							title={page.notes ?? page.title ?? t("slidePage.page", { index: page.index })}
-						>
-							<span className={styles.pageIndex}>
-								{page.manual ? "＋" : ""}
-								{page.index}
-							</span>
-							<span className={styles.pageTime}>{formatSec(page.startSec)}</span>
-							<span className={styles.pageNote}>
-								{page.notes ?? page.title ?? formatSec(page.endSec - page.startSec)}
-							</span>
-							<button
-								type="button"
-								className={styles.retake}
-								title={t("slidePage.retake")}
-								aria-label={t("slidePage.retake")}
-								onClick={(event) => {
-									event.stopPropagation();
-									void arm(page.index, page.startSec, page.endSec);
+			{pages.length === 0 ? (
+				<div className={styles.empty} data-testid="slide-page-empty">
+					<p className={styles.emptyTitle}>{t("slidePage.empty")}</p>
+					<p className={styles.emptyHint}>{t("slidePage.emptyHint")}</p>
+				</div>
+			) : (
+				<div className={styles.pages}>
+					{pages.map((page) => {
+						const isActive = active?.startSec === page.startSec;
+						return (
+							<div
+								key={`${page.index}-${page.startSec}`}
+								className={`${styles.pageRow}${isActive ? ` ${styles.pageRowActive}` : ""}`}
+								role="button"
+								tabIndex={0}
+								onClick={() => setCurrentTime(page.startSec)}
+								onKeyDown={(event) => {
+									if (event.key === "Enter" || event.key === " ") {
+										event.preventDefault();
+										setCurrentTime(page.startSec);
+									}
 								}}
+								title={page.notes ?? page.title ?? t("slidePage.page", { index: page.index })}
 							>
-								<RotateCcw size={12} aria-hidden />
-							</button>
-						</div>
-					);
-				})}
-			</div>
+								{/* 这一页的画面：就是这条视频自己的帧，不另存图片，视频一拷就跟着走。 */}
+								<video
+									className={styles.thumb}
+									src={`${toFileUrl(videoPath)}#t=${page.startSec.toFixed(2)}`}
+									preload="metadata"
+									muted
+									playsInline
+									aria-hidden
+								/>
+								<span className={styles.pageIndex}>
+									{page.manual ? "＋" : ""}
+									{page.index}
+								</span>
+								<span className={styles.pageTime}>{formatSec(page.startSec)}</span>
+								<span className={styles.pageNote}>
+									{page.notes ?? page.title ?? formatSec(page.endSec - page.startSec)}
+								</span>
+								<button
+									type="button"
+									className={styles.retake}
+									title={t("slidePage.retake")}
+									aria-label={t("slidePage.retake")}
+									onClick={(event) => {
+										event.stopPropagation();
+										void arm(page.index, page.startSec, page.endSec);
+									}}
+								>
+									<RotateCcw size={12} aria-hidden />
+								</button>
+								<button
+									type="button"
+									className={styles.remove}
+									data-testid="slide-page-remove"
+									title={`${t("slidePage.delete")} · ${t("slidePage.deleteHint")}`}
+									aria-label={t("slidePage.delete")}
+									onClick={(event) => {
+										event.stopPropagation();
+										void removeMarkAt(page.startSec);
+									}}
+								>
+									<Trash2 size={12} aria-hidden />
+								</button>
+							</div>
+						);
+					})}
+				</div>
+			)}
 		</div>
 	);
 }

@@ -160,5 +160,27 @@
 			"screenRequired": "تسجيل الشاشة مطلوب للتسجيل.",
 			"ready": "كل شيء جاهز."
 		}
+	},
+	"pendingTake": {
+		"title": "A previous take didn't finish",
+		"description": "Found a {{size}} recording from {{time}} that never reached a project. Recover it into a new project?",
+		"keep": "Not now",
+		"recover": "Recover this take",
+		"failed": "Couldn't recover: {{reason}}"
+	},
+	"ink": {
+		"pen": "Pen",
+		"penTip": "Draw on screen while recording — it goes straight into the video. P to toggle, Esc to put it away",
+		"eraser": "Eraser",
+		"eraserTip": "Erase a whole stroke you drew (E to toggle)",
+		"undo": "Undo a stroke",
+		"undoTip": "Undo the last stroke (Ctrl+Z)",
+		"clear": "Clear",
+		"clearTip": "Remove every stroke"
+	},
+	"micCheck": {
+		"meter": "Microphone level",
+		"clipping": "Too loud — the recording will distort. Move back from the mic or lower the input volume in your system settings",
+		"silent": "The microphone is picking up nothing. Check that it is not muted and that the right input is selected"
 	}
 }

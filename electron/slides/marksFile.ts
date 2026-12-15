@@ -53,6 +53,9 @@ export function parseSlideMarksFile(raw: unknown): SlideMarksFile | null {
 	return {
 		version: 1,
 		total: marks.reduce((max, mark) => Math.max(max, mark.total), 0),
+		// 记着「是哪份 pptx、哪个放映器」：重录一页要拿它配对，删页也要把它留给下一次。
+		...(typeof data.file === "string" && data.file ? { file: data.file } : {}),
+		...(data.app === "wps" || data.app === "powerpoint" ? { app: data.app } : {}),
 		marks,
 	};
 }
@@ -98,4 +101,32 @@ export async function addSlideMark(
 	};
 	await writeFile(slideMarksPathFor(videoPath), `${JSON.stringify(file, null, "\t")}\n`, "utf8");
 	return file;
+}
+
+/**
+ * 删掉一条页标记（老师在页目录里点「删掉这一页」）。
+ *
+ * 页段是由相邻标记算出来的，所以删掉一条就等于「这一页不存在了，前一页一直演到下一处」——
+ * 不动素材、不切剪辑，和补一页是同一种反操作。删空之后仍然留一个空文件：
+ * 文件在、只是没有页，比整个删掉更能说明「这里本来是这本书的分页」。
+ */
+export async function removeSlideMark(
+	videoPath: string,
+	input: { atMs: number },
+): Promise<SlideMarksFile | null> {
+	const current = await readSlideMarks(videoPath);
+	if (!current) return null;
+	const atMs = Math.max(0, Math.round(Number(input?.atMs) || 0));
+	const marks = current.marks.filter((mark) => mark.atMs !== atMs);
+	if (marks.length === current.marks.length) return current;
+	const file: SlideMarksFile = {
+		version: 1,
+		total: marks.reduce((max, mark) => Math.max(max, mark.total), 0),
+		// 书本身没变，只是少了几页：把「是哪份 pptx」留着，重录那一页还得靠它配对。
+		...(current.file ? { file: current.file } : {}),
+		...(current.app ? { app: current.app } : {}),
+		marks,
+	};
+	await writeFile(slideMarksPathFor(videoPath), `${JSON.stringify(file, null, "\t")}\n`, "utf8");
+	return marks.length > 0 ? file : null;
 }

@@ -207,6 +207,46 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		ipcRenderer.on("slides:event", listener);
 		return () => ipcRenderer.removeListener("slides:event", listener);
 	},
+	/** 录制中画笔：笔/橡皮/关、样式，以及撤销和清空。 */
+	setInkMode: (payload: {
+		mode?: import("./ink/state").InkMode;
+		style?: Partial<import("./ink/state").InkStyle>;
+	}) => {
+		return ipcRenderer.invoke("ink-set-mode", payload) as Promise<{
+			success: boolean;
+			mode: import("./ink/state").InkMode;
+			style: import("./ink/state").InkStyle;
+		}>;
+	},
+	inkCommand: (command: "undo" | "clear") => {
+		return ipcRenderer.invoke("ink-command", command) as Promise<{ success: boolean }>;
+	},
+	inkGetState: () => {
+		return ipcRenderer.invoke("ink-get-state") as Promise<{
+			success: boolean;
+			mode: import("./ink/state").InkMode;
+			style: import("./ink/state").InkStyle;
+		}>;
+	},
+	onInkState: (
+		callback: (state: {
+			mode: import("./ink/state").InkMode;
+			style: import("./ink/state").InkStyle;
+		}) => void,
+	) => {
+		const listener = (
+			_event: Electron.IpcRendererEvent,
+			state: { mode: import("./ink/state").InkMode; style: import("./ink/state").InkStyle },
+		) => callback(state);
+		ipcRenderer.on("ink-state", listener);
+		return () => ipcRenderer.removeListener("ink-state", listener);
+	},
+	onInkCommand: (callback: (command: "undo" | "clear") => void) => {
+		const listener = (_event: Electron.IpcRendererEvent, command: "undo" | "clear") =>
+			callback(command);
+		ipcRenderer.on("ink-command", listener);
+		return () => ipcRenderer.removeListener("ink-command", listener);
+	},
 	prepareCameraPreviewCapture: () =>
 		ipcRenderer.invoke("camera-preview:prepare-capture") as Promise<number | undefined>,
 	restoreCameraPreviewCapture: (token: number) =>
@@ -482,6 +522,26 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	clearPageRetake: () => {
 		return ipcRenderer.invoke("page-retake-clear");
 	},
+	/** 断电/崩溃后还没进工程的录像：清单、恢复、丢弃。 */
+	listPendingRecordings: () => {
+		return ipcRenderer.invoke("pending-recordings:list") as Promise<{
+			success: boolean;
+			takes?: (import("./recording/pendingTakes").PendingTake & { sizeBytes: number })[];
+			error?: string;
+		}>;
+	},
+	recoverPendingRecording: (recordingId: number) => {
+		return ipcRenderer.invoke("pending-recordings:recover", recordingId) as Promise<{
+			success: boolean;
+			take?: import("./recording/pendingTakes").PendingTake;
+			error?: string;
+		}>;
+	},
+	discardPendingRecording: (recordingId: number) => {
+		return ipcRenderer.invoke("pending-recordings:discard", recordingId) as Promise<{
+			success: boolean;
+		}>;
+	},
 	getCurrentRecordingSession: () => {
 		return ipcRenderer.invoke("get-current-recording-session");
 	},
@@ -494,6 +554,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 	addRecordingSlideMark: (videoPath: string, input: { atMs: number; index?: number; total?: number }) => {
 		return ipcRenderer.invoke("slides-add-mark", videoPath, input);
+	},
+	removeRecordingSlideMark: (videoPath: string, input: { atMs: number }) => {
+		return ipcRenderer.invoke("slides-remove-mark", videoPath, input);
 	},
 	readBinaryFile: (filePath: string) => {
 		return ipcRenderer.invoke("read-binary-file", filePath);

@@ -27,6 +27,7 @@ import { canRecordMicrophone, getPlatform } from "@/utils/platformUtils";
 import { type CameraDevice } from "../../hooks/useCameraDevices";
 import { useCameraHudSync } from "../../hooks/useCameraHudSync";
 import { useFloatingCameraPreview } from "../../hooks/useFloatingCameraPreview";
+import { useMicLevel } from "../../hooks/useMicLevel";
 import {
 	isPlaceholderMicrophoneLabel,
 	type MicrophoneDevice,
@@ -39,8 +40,8 @@ import { useUpdateBadge } from "../../hooks/useUpdateBadge";
 import type { WebcamQualityId } from "../../hooks/webcamCaptureTarget";
 import { requestCameraAccess } from "../../lib/requestCameraAccess";
 import { PhoneLinkPanel } from "../phone/PhoneLinkPanel";
-import { Toaster } from "../ui/sonner";
-import {
+import type { InkMode } from "../../../electron/ink/state";
+import { Toaster } from "../ui/sonner";import {
 	HudCameraButton,
 	HudCameraPreviewButton,
 	HudCursorButton,
@@ -52,6 +53,8 @@ import {
 	HudMicButton,
 	HudNotesButton,
 	HudNotice,
+	HudInkButton,
+	HudMicMeter,
 	HudPhoneButton,
 	HudRecordButton,
 	HudRecordingControls,
@@ -85,6 +88,38 @@ import { SlideShowBadge } from "./SlideShowBadge";
 // Locale list is computed once at module load; keeping the reference stable lets
 // the language menu sit behind a memo boundary.
 const AVAILABLE_LOCALES = getAvailableLocales();
+
+/** 一条未完成录像在 HUD 上的样子：主进程给的标记 + 它自己算出的体积。 */
+type PendingRecordingView = {
+	version: 1;
+	recordingId: number;
+	screenPath: string;
+	webcamPath?: string;
+	startedAtMs: number;
+	sourceName: string;
+	platform: string;
+	sizeBytes: number;
+};
+
+/** 「今天 21:03」——按用户自己的语言和时区说，不拼字符串。 */
+function pendingTakeTimeLabel(startedAtMs: number, locale: string): string {
+	try {
+		return new Intl.DateTimeFormat(locale, {
+			month: "numeric",
+			day: "numeric",
+			hour: "2-digit",
+			minute: "2-digit",
+		}).format(new Date(startedAtMs));
+	} catch {
+		return new Date(startedAtMs).toLocaleString();
+	}
+}
+
+/** 一段 40 分钟的录屏大约 168 MB，说秒数没人信，说体积才对得上自己那节课。 */
+function pendingTakeSizeLabel(sizeBytes: number): string {
+	const megabytes = Math.max(1, Math.round(sizeBytes / (1024 * 1024)));
+	return `${megabytes} MB`;
+}
 
 // Used only when the renderer can't see a real display (tests, headless).
 const FALLBACK_SCREEN_HEIGHT = 1080;
@@ -232,6 +267,115 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 	useEffect(() => {
 		void adoptPhoneLinkIfRunning();
 	}, []);
+
+	/**
+	 * 断电 / 崩溃留下的未完成录像。
+	 *
+	 * 只在挂载时问一次：这条提示的意义是「上次那条丢了，还能不能救回来」，
+	 * 录制中不该出现，而录完之后主进程会把它删掉，问一次就够了。
+	 * 「先放着」只是把这条提示收起来，标记留在盘上，下次启动还会问。
+	 */
+	const [pendingTake, setPendingTake] = useState<PendingRecordingView | null>(null);
+	const [pendingTakeBusy, setPendingTakeBusy] = useState(false);
+	useEffect(() => {
+		let cancelled = false;
+		const api = window.electronAPI;
+		if (!api?.listPendingRecordings) return;
+		void api
+			.listPendingRecordings()
+			.then((result) => {
+				if (cancelled || !result?.success) return;
+				const first = result.takes?.[0];
+				if (first) setPendingTake(first);
+			})
+			.catch(() => {
+				// 没有清单就是没有可恢复的东西，不值得打扰录制。
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	const recoverPendingTake = useCallback(async () => {
+		if (!pendingTake || pendingTakeBusy) return;
+		setPendingTakeBusy(true);
+		try {
+			const result = await window.electronAPI.recoverPendingRecording(pendingTake.recordingId);
+			if (!result?.success) {
+				toast.error(
+					t("pendingTake.failed", { reason: result?.error ?? "" }).trim(),
+				);
+				setPendingTake(null);
+				return;
+			}
+			// 和普通 take 完全同一条交接：槽位已经由主进程填好，编辑器打开时收走它。
+			setPendingTake(null);
+			await window.electronAPI.switchToEditor();
+		} finally {
+			setPendingTakeBusy(false);
+		}
+	}, [pendingTake, pendingTakeBusy, t]);
+
+	const dismissPendingTake = useCallback(() => {
+		// 标记留着：这条录像还在盘上，下次启动仍会问。
+		setPendingTake(null);
+	}, []);
+
+	/**
+	 * 录制中画笔。状态在这里而不在那扇画板窗里：HUD 是老师唯一看得见、点得到的
+	 * 控制面（画板窗本身是透明、穿透、非聚焦的），所以「是谁在接笔」由 HUD 决定。
+	 */
+	const [inkMode, setInkMode] = useState<InkMode>("off");
+	const applyInkMode = useCallback((next: InkMode) => {
+		setInkMode(next);
+		void window.electronAPI?.setInkMode?.({ mode: next });
+	}, []);
+
+	// 笔/橡皮的快捷键只在画笔开着时接管：否则 P 键会抢走幻灯片放映里本来属于它的键。
+	useEffect(() => {
+		if (inkMode === "off") return;
+		const handleKeyDown = (event: KeyboardEvent) => {
+			const target = event.target as HTMLElement | null;
+			if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))
+				return;
+			if (event.key === "Escape") {
+				event.preventDefault();
+				applyInkMode("off");
+				return;
+			}
+			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+				event.preventDefault();
+				void window.electronAPI?.inkCommand?.("undo");
+				return;
+			}
+			const lower = event.key.toLowerCase();
+			if ((lower === "p" || lower === "e") && !event.ctrlKey && !event.metaKey && !event.altKey) {
+				event.preventDefault();
+				applyInkMode(lower === "p" ? "pen" : "eraser");
+			}
+		};
+		window.addEventListener("keydown", handleKeyDown);
+		return () => window.removeEventListener("keydown", handleKeyDown);
+	}, [inkMode, applyInkMode]);
+
+	// 录完自动收笔：主进程也会关，但界面上的按钮不能还亮着「笔中」。
+	useEffect(() => {
+		if (recording) return;
+		setInkMode("off");
+	}, [recording]);
+
+	// 开录之前的麦克风试音。录音一旦开始就停：那时原生采集器自己占着麦。
+	const micLevel = useMicLevel(
+		microphoneEnabled && !recording && !saving && recordingPrefsLoaded,
+		microphoneDeviceId ?? null,
+	);
+	useEffect(() => {
+		if (!micLevel.warning) return;
+		toast.warning(
+			micLevel.warning === "clipping" ? t("micCheck.clipping") : t("micCheck.silent"),
+			{ id: `mic-${micLevel.warning}` },
+		);
+	}, [micLevel.warning, t]);
 
 	const isVertical = trayLayout === "vertical";
 	const hudLayout = useMemo(
@@ -1353,7 +1497,9 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 	const versionLabel = appInfo ? t("deviceSettings.version", { version: appInfo.version }) : null;
 
 	const showPresenterOverlayWarning = Boolean(recording && presenterOverlay?.cameraInterrupted);
+	const showPendingTakeNotice = Boolean(pendingTake && !recording && !saving);
 	const hasNotices =
+		showPendingTakeNotice ||
 		Boolean(systemLocaleSuggestion) ||
 		softwareEncoderFallbackNoticeVisible ||
 		showPresenterOverlayWarning;
@@ -1377,6 +1523,20 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 						{tCommon("presenterOverlay.interruptedDescription")}
 					</div>
 				</div>
+			)}
+			{showPendingTakeNotice && pendingTake && (
+				<HudNotice
+					title={t("pendingTake.title")}
+					description={t("pendingTake.description", {
+						size: pendingTakeSizeLabel(pendingTake.sizeBytes),
+						time: pendingTakeTimeLabel(pendingTake.startedAtMs, locale),
+					})}
+					dismissLabel={t("pendingTake.keep")}
+					confirmLabel={t("pendingTake.recover")}
+					onDismiss={dismissPendingTake}
+					onConfirm={() => void recoverPendingTake()}
+					confirmOnEnter={!isPopoverOpen && !pendingTakeBusy}
+				/>
 			)}
 			{systemLocaleSuggestion && (
 				<HudNotice
@@ -1571,6 +1731,13 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 									onClick={toggleMicrophone}
 								/>
 							)}
+							{microphoneOffered && microphoneEnabled && !recording && !saving && (
+								<HudMicMeter
+									fraction={micLevel.fraction}
+									hot={micLevel.warning === "clipping"}
+									name={t("micCheck.meter")}
+								/>
+							)}
 							<HudCameraButton
 								enabled={webcamEnabled}
 								locked={controlsLocked}
@@ -1615,10 +1782,49 @@ export function LaunchWindow({ isCompactHud = false }: { isCompactHud?: boolean 
 							/>
 						)}
 
-						<HudDivider vertical={isVertical} />
+						{/* 录制中才出现的画笔：它不是「录制设置」，是讲课的工具。 */}
+						{recording && (
+							<>
+								<div
+									className={`${styles.hudControlGroup} ${isVertical ? styles.hudControlGroupVertical : ""}`}
+								>
+									<HudInkButton
+										kind="pen"
+										active={inkMode === "pen"}
+										name={t("ink.pen")}
+										tooltip={t("ink.penTip")}
+										onClick={() => applyInkMode(inkMode === "pen" ? "off" : "pen")}
+									/>
+									<HudInkButton
+										kind="eraser"
+										active={inkMode === "eraser"}
+										name={t("ink.eraser")}
+										tooltip={t("ink.eraserTip")}
+										onClick={() => applyInkMode(inkMode === "eraser" ? "off" : "eraser")}
+									/>
+									{inkMode !== "off" && (
+										<>
+											<HudInkButton
+												kind="undo"
+												name={t("ink.undo")}
+												tooltip={t("ink.undoTip")}
+												onClick={() => void window.electronAPI?.inkCommand?.("undo")}
+											/>
+											<HudInkButton
+												kind="clear"
+												name={t("ink.clear")}
+												tooltip={t("ink.clearTip")}
+												onClick={() => void window.electronAPI?.inkCommand?.("clear")}
+											/>
+										</>
+									)}
+								</div>
+								<HudDivider vertical={isVertical} />
+							</>
+						)}
 
-						{/* 正在放映 PPT 时亮起的页码胶囊；退出放映自动消失。 */}
-						<SlideShowBadge />
+						{/* 正在放映 PPT 时亮起的页码胶囊；接不到放映时录制中变成「记一页」。 */}
+						<SlideShowBadge recording={recording} />
 
 						<HudRecordButton
 							recording={recording}

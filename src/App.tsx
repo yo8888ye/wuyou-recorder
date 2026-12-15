@@ -7,6 +7,7 @@ installBrowserShims();
 
 import { CountdownOverlay } from "./components/launch/CountdownOverlay.tsx";
 import { FloatingCameraPreview } from "./components/launch/FloatingCameraPreview";
+import { InkOverlay } from "./components/launch/InkOverlay";
 import { LaunchWindow } from "./components/launch/LaunchWindow";
 import { NotesWindow } from "./components/launch/NotesWindow.tsx";
 import { SourceSelector } from "./components/launch/SourceSelector";
@@ -53,7 +54,11 @@ export default function App() {
 			setWindowType(type);
 		}
 
-		if (["hud-overlay", "source-selector", "countdown-overlay", "camera-preview"].includes(type)) {
+		if (
+			["hud-overlay", "source-selector", "countdown-overlay", "camera-preview", "ink-overlay"].includes(
+				type,
+			)
+		) {
 			document.body.style.background = "transparent";
 			document.documentElement.style.background = "transparent";
 			document.getElementById("root")?.style.setProperty("background", "transparent");
@@ -92,6 +97,8 @@ export default function App() {
 				);
 			case "camera-preview":
 				return <FloatingCameraPreview />;
+			case "ink-overlay":
+				return <InkOverlay />;
 			case "source-selector":
 				return <SourceSelector />;
 			case "countdown-overlay":

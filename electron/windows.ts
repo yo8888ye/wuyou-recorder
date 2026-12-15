@@ -24,6 +24,7 @@ import {
 	sameRect,
 } from "./hudWindowBounds";
 import { getMainLocaleNames } from "./i18n";
+import { inkOverlayBounds } from "./ink/state";
 import { keepAlwaysOnTop, reassertAlwaysOnTop } from "./keepOnTop";
 import { followAcrossSpaces } from "./macSpaces";
 import { markSheetless } from "./messageBox";
@@ -880,6 +881,68 @@ export function createSourceSelectorWindow(): BrowserWindow {
 	} else {
 		win.loadFile(path.join(RENDERER_DIST, "index.html"), {
 			query: { windowType: "source-selector" },
+		});
+	}
+
+	markSheetless(win);
+	return win;
+}
+
+/**
+ * 录制时的画笔层：一扇覆盖所有显示器的透明窗口，**故意不做内容保护**。
+ *
+ * HUD 和笔记窗设了内容保护，所以它们永远不在录像里；这一扇正相反——画在上面的
+ * 线就是屏幕内容，WGC 的显示器捕获会把它拍进去，讲题时圈一下就直接落在视频里。
+ * 代价是只录单个窗口时它不在画面里（窗口捕获只拿那扇窗自己的表面），这件事要在
+ * 界面上说清楚。
+ *
+ * 平时鼠标必须穿透（off），否则老师点不动 PPT；只有进入笔/橡皮才接鼠标。
+ */
+export function createInkOverlayWindow(): BrowserWindow {
+	const bounds = inkOverlayBounds(screen.getAllDisplays().map((display) => display.bounds));
+
+	const win = new BrowserWindow({
+		x: bounds.x,
+		y: bounds.y,
+		width: Math.max(1, bounds.width),
+		height: Math.max(1, bounds.height),
+		frame: false,
+		transparent: true,
+		backgroundColor: "#00000000",
+		hasShadow: false,
+		resizable: false,
+		movable: false,
+		minimizable: false,
+		maximizable: false,
+		fullscreenable: false,
+		skipTaskbar: true,
+		alwaysOnTop: true,
+		focusable: false,
+		show: false,
+		// A display-spanning window is taller/wider than one screen by design.
+		enableLargerThanScreen: true,
+		webPreferences: {
+			preload: path.join(__dirname, "preload.mjs"),
+			additionalArguments: [ASSET_BASE_URL_ARG],
+			nodeIntegration: false,
+			contextIsolation: true,
+			backgroundThrottling: false,
+		},
+	});
+
+	// 不画的时候一个点击都不接。
+	win.setIgnoreMouseEvents(true, { forward: true });
+	// Above a full-screen slideshow, which is what the teacher is actually drawing on.
+	win.setAlwaysOnTop(true, "screen-saver");
+	win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+	followAcrossSpaces(win);
+	keepAlwaysOnTop(win);
+
+	if (VITE_DEV_SERVER_URL) {
+		win.loadURL(`${VITE_DEV_SERVER_URL}?windowType=ink-overlay`);
+	} else {
+		win.loadFile(path.join(RENDERER_DIST, "index.html"), {
+			query: { windowType: "ink-overlay" },
 		});
 	}
 
