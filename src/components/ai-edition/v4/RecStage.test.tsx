@@ -11,7 +11,25 @@ vi.mock("@/contexts/I18nContext", () => ({
 }));
 
 vi.mock("sonner", () => ({
-	toast: { error: vi.fn() },
+	toast: { error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+}));
+
+// The phone camera arrives as a WebRTC stream the recorder's device list never lists, so the
+// tests hand it in through the subscription the stage itself uses.
+const phoneStreamMock = vi.hoisted(() => ({
+	emit: null as null | ((stream: MediaStream | null) => void),
+	stream: null as MediaStream | null,
+}));
+vi.mock("@/lib/phoneLinkStream", () => ({
+	subscribePhoneStream: (listener: (stream: MediaStream | null) => void) => {
+		phoneStreamMock.emit = listener;
+		listener(phoneStreamMock.stream);
+		return () => {
+			phoneStreamMock.emit = null;
+		};
+	},
+	getPhoneCameraStream: () => phoneStreamMock.stream,
+	getPhoneMicTrack: () => null,
 }));
 
 // Whether the native helper can leave the system cursor out of the pixels. Its own answer (and
@@ -319,6 +337,35 @@ describe("RecStage controls", () => {
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(onStartRecording).toHaveBeenCalled();
 		expect(setRecordingPrefs).not.toHaveBeenCalledWith({ micEnabled: true });
+	});
+
+	// 真机：手机连上了、开关还关着，录完 session.json 里只有 screenVideoPath，主界面全灰。
+	it("turns the camera on by itself when the phone starts streaming with no computer camera", async () => {
+		const { getRecordingPrefs, setRecordingPrefs } = stubRecordingPrefs({ camEnabled: false });
+		renderRecStage();
+		await waitFor(() => expect(getRecordingPrefs).toHaveBeenCalled());
+
+		const phoneStream = { id: "phone" } as unknown as MediaStream;
+		phoneStreamMock.stream = phoneStream;
+		act(() => phoneStreamMock.emit?.(phoneStream));
+
+		await waitFor(() => expect(setRecordingPrefs).toHaveBeenCalledWith({ camEnabled: true }));
+		await waitFor(() => expect(toast.info).toHaveBeenCalled());
+		expect(pill("rec.camera")).toHaveAttribute("aria-pressed", "true");
+		// 别把这条流留给下一个用例：它会让后面的「没摄像头」判断全都变成「有手机」。
+		phoneStreamMock.stream = null;
+		act(() => phoneStreamMock.emit?.(null));
+	});
+
+	it("says the take will be screen-only when Start is pressed with the camera off", async () => {
+		const { getRecordingPrefs } = stubRecordingPrefs({ camEnabled: false });
+		const { onStartRecording } = renderRecStage();
+		await waitFor(() => expect(getRecordingPrefs).toHaveBeenCalled());
+
+		fireEvent.click(screen.getByRole("button", { name: /rec\.startRecording/ }));
+
+		await waitFor(() => expect(onStartRecording).toHaveBeenCalled());
+		expect(toast.warning).toHaveBeenCalled();
 	});
 
 	it("lets a second click during the microphone check take the first one back", async () => {

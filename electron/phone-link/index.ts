@@ -102,7 +102,12 @@ function bindDesk(target: WebContents) {
 }
 
 function send(target: WebContents, payload: unknown) {
-	if (!target.isDestroyed()) target.send(CHANNEL_EVENT, payload);
+	if (target.isDestroyed()) {
+		// 绑定的窗口已经没了：以前这里静默丢弃，真机上就表现为「手机已就绪、电脑一直连接中」。
+		console.warn(`[phone-link] desk window ${target.id} is gone, dropped: ${JSON.stringify(payload)}`);
+		return;
+	}
+	target.send(CHANNEL_EVENT, payload);
 }
 
 export function stopPhoneLinkOnQuit() {

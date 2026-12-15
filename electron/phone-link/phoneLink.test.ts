@@ -1,9 +1,9 @@
-import net from "node:net";
-import { request } from "node:https";
+import { X509Certificate } from "node:crypto";
 import { mkdtempSync } from "node:fs";
+import { request } from "node:https";
+import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { X509Certificate } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createSelfSignedCert } from "./cert";
 import { PhoneLinkServer } from "./server";
@@ -42,7 +42,10 @@ function postJson(url: string, body: unknown): Promise<{ status: number; body: s
 				port: parsed.port,
 				path: `${parsed.pathname}${parsed.search}`,
 				method: "POST",
-				headers: { "content-type": "application/json", "content-length": Buffer.byteLength(payload) },
+				headers: {
+					"content-type": "application/json",
+					"content-length": Buffer.byteLength(payload),
+				},
 				rejectUnauthorized: false,
 			},
 			(response) => {
@@ -91,7 +94,8 @@ function connectWs(
 		let buffer = Buffer.alloc(0);
 		let upgraded = false;
 		const frames: string[] = [];
-		const waiters: Array<{ text: string; resolve: (ok: boolean) => void; timer: NodeJS.Timeout }> = [];
+		const waiters: Array<{ text: string; resolve: (ok: boolean) => void; timer: NodeJS.Timeout }> =
+			[];
 
 		const check = (text: string) => {
 			for (let index = waiters.length - 1; index >= 0; index--) {
@@ -192,7 +196,9 @@ describe("phone link server", () => {
 			desk.close();
 			// 编辑端不再自己开 WebSocket：主进程把它当成 desk 端点，经 IPC 转发。
 			const bridge = server.bindDesk({ outbound: (message) => received.push(message) });
-			expect(received.some((message) => (message as { type?: string }).type === "ready")).toBe(true);
+			expect(received.some((message) => (message as { type?: string }).type === "ready")).toBe(
+				true,
+			);
 			expect(bridge.open).toBe(true);
 			// 没有手机时发来的信令不报错、也不外泄。
 			bridge.receive({ type: "offer", sdp: { type: "offer", sdp: "v=0" } });
@@ -252,9 +258,14 @@ describe("phone link over https long polling", () => {
 
 			bridge.receive({ type: "offer", sdp: { type: "offer", sdp: "v=0\r\n" } });
 			const second = await fetchInsecure(`${base}/api/poll?code=${code}&t=${Date.now()}`);
-			expect((JSON.parse(second.body) as Array<{ type?: string }>).some((m) => m.type === "offer")).toBe(true);
+			expect(
+				(JSON.parse(second.body) as Array<{ type?: string }>).some((m) => m.type === "offer"),
+			).toBe(true);
 
-			const ack = await postJson(`${base}/api/send?code=${code}`, { type: "answer", sdp: { type: "answer", sdp: "v=0" } });
+			const ack = await postJson(`${base}/api/send?code=${code}`, {
+				type: "answer",
+				sdp: { type: "answer", sdp: "v=0" },
+			});
 			expect(ack.status).toBe(204);
 			await new Promise((resolve) => setTimeout(resolve, 20));
 			expect(deskMessages.some((message) => message.type === "answer")).toBe(true);
@@ -267,4 +278,39 @@ describe("phone link over https long polling", () => {
 			server.stop();
 		}
 	});
+});
+
+describe("phone link after the phone goes away", () => {
+	it("rebuilds the long-poll channel once the watchdog hung the old one", async () => {
+		const server = await PhoneLinkServer.start({
+			certDir: mkdtempSync(join(tmpdir(), "wuyou-phone-repoll-")),
+			port: 18530,
+		});
+		try {
+			const deskMessages: Array<{ type?: string; [key: string]: unknown }> = [];
+			const bridge = server.bindDesk({
+				outbound: (message) => deskMessages.push(message as { type?: string }),
+			});
+			const base = `https://127.0.0.1:${server.info.port}/api`;
+			const code = server.info.code;
+			await fetchInsecure(`${base}/poll?code=${code}`);
+			expect(deskMessages.some((message) => message.type === "peer")).toBe(true);
+
+			// 手机合上页面后没有任何回调，只能靠 45s 没轮询来挂断；把计时器拨到过去，
+			// 让 watchdog 立刻动手（它每 5s 跑一次）。
+			const internals = server as unknown as { httpPhoneLastPoll: number };
+			internals.httpPhoneLastPoll = 0;
+			await new Promise((resolve) => setTimeout(resolve, 6000));
+
+			deskMessages.length = 0;
+			const again = await fetchInsecure(`${base}/poll?code=${code}`);
+			expect(again.status).toBe(200);
+			const batch = JSON.parse(again.body) as Array<{ type?: string; connected?: boolean }>;
+			expect(batch.some((message) => message.type === "peer" && message.connected)).toBe(true);
+			expect(deskMessages.some((message) => message.type === "peer")).toBe(true);
+			bridge.close();
+		} finally {
+			server.stop();
+		}
+	}, 20000);
 });

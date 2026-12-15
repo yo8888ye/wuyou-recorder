@@ -7,8 +7,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
 	createServer as createHttpServer,
-	type IncomingMessage,
 	type Server as HttpServer,
+	type IncomingMessage,
 	type ServerResponse,
 } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
@@ -62,6 +62,8 @@ export interface HttpPhoneBridge {
 	receive(message: unknown): void;
 	/** 电脑 → 手机：取出排队中的信令，没有就等 `timeoutMs` 再返回空数组。 */
 	drain(timeoutMs?: number): Promise<unknown[]>;
+	/** False once the watchdog hung this half up; the next poll has to build a new one. */
+	readonly open: boolean;
 }
 
 export interface DeskBridge {
@@ -115,6 +117,10 @@ export class PhoneLinkServer {
 	readonly info: PhoneLinkInfo;
 	private phone: WsConnection | null = null;
 	private desk: WsConnection | null = null;
+	/** The desk bridge's events. The phone's own arrival goes here too: closing the desk's
+	 *  socket (`this.events`) never learns about it, which left "连接中" on the PC while the
+	 *  phone said 已就绪 (real machine, 2.8.7). */
+	private deskEvents: PhoneLinkEvents = {};
 	private events: PhoneLinkEvents = {};
 	/** 手机这半边要么走 WebSocket，要么走 HTTPS 长轮询（见 HttpPhoneBridge）。 */
 	private httpPhone: HttpPhoneBridge | null = null;
@@ -136,7 +142,12 @@ export class PhoneLinkServer {
 		// The HTTPS request handler needs the instance for /api/poll & /api/send, but it is
 		// created before the instance exists — the holder bridges that.
 		const holder: { instance: PhoneLinkServer | null } = { instance: null };
-		const { server, port } = await listenWithFallback(pair, options.port ?? 8443, options.events, holder);
+		const { server, port } = await listenWithFallback(
+			pair,
+			options.port ?? 8443,
+			options.events,
+			holder,
+		);
 
 		const urls = (lanIps.length > 0 ? lanIps : ["127.0.0.1"]).map(
 			(ip) => `https://${ip}:${port}${PHONE_PATH}`,
@@ -187,7 +198,9 @@ export class PhoneLinkServer {
 		identity: { role: string; code: string },
 	) {
 		if (identity.code !== this.info.code) {
-			connection.send(JSON.stringify({ type: "error", message: "配对码不对，请核对电脑上显示的数字" }));
+			connection.send(
+				JSON.stringify({ type: "error", message: "配对码不对，请核对电脑上显示的数字" }),
+			);
 			connection.close();
 			return;
 		}
@@ -201,6 +214,7 @@ export class PhoneLinkServer {
 			this.phone?.close();
 			this.phone = connection;
 			events.onPhoneConnected?.();
+			this.deskEvents.onPhoneConnected?.();
 			this.broadcast({ type: "peer", connected: true });
 		}
 
@@ -213,6 +227,7 @@ export class PhoneLinkServer {
 			if (connection === this.phone) {
 				this.phone = null;
 				events.onPhoneDisconnected?.();
+				this.deskEvents.onPhoneDisconnected?.();
 				this.broadcast({ type: "peer", connected: false });
 			} else if (connection === this.desk) {
 				this.desk = null;
@@ -233,7 +248,10 @@ export class PhoneLinkServer {
 	 * same relay to the phone, same "a phone is already waiting" notice — so the
 	 * phone side cannot tell the difference.
 	 */
-	bindDesk(options: { outbound: (message: unknown) => void; events?: PhoneLinkEvents }): DeskBridge {
+	bindDesk(options: {
+		outbound: (message: unknown) => void;
+		events?: PhoneLinkEvents;
+	}): DeskBridge {
 		const messageListeners: Array<(text: string) => void> = [];
 		const closedListeners: Array<() => void> = [];
 		let open = true;
@@ -262,6 +280,7 @@ export class PhoneLinkServer {
 				closedListeners.push(listener);
 			},
 		};
+		this.deskEvents = options.events ?? {};
 		this.onSocket(connection, options.events ?? {}, { role: "desk", code: this.info.code });
 		return {
 			get open() {
@@ -285,7 +304,10 @@ export class PhoneLinkServer {
 		const code = url.searchParams.get("code") ?? "";
 		if (code !== this.info.code) {
 			console.warn(`[phone-link] api ${url.pathname} with a stale code ${code || "-"}`);
-			response.writeHead(403, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
+			response.writeHead(403, {
+				"content-type": "text/plain; charset=utf-8",
+				"cache-control": "no-store",
+			});
 			response.end("pairing code mismatch");
 			return true;
 		}
@@ -324,7 +346,10 @@ export class PhoneLinkServer {
 			void phone.drain(25_000).then((messages) => {
 				if (response.destroyed || response.writableEnded) return;
 				this.httpPhoneLastPoll = Date.now();
-				response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+				response.writeHead(200, {
+					"content-type": "application/json; charset=utf-8",
+					"cache-control": "no-store",
+				});
 				response.end(JSON.stringify(messages));
 			});
 			return true;
@@ -336,7 +361,14 @@ export class PhoneLinkServer {
 
 	/** 第一次轮询时才算「手机来了」，这样状态栏不会凭空点亮。 */
 	private ensureHttpPhone(): HttpPhoneBridge {
-		if (this.httpPhone) return this.httpPhone;
+		// 手机页面重开、或手机睡过去再回来时，上一个长轮询通道已经被 watchdog 挂断；
+		// 把它当活人用，就会永远停在「连接中」——手机自己第一次轮询成功、显示「已就绪」，
+		// 电脑这侧却再也不会收到 peer。所以挂断过的那一个直接丢掉，重新建。
+		if (this.httpPhone?.open) return this.httpPhone;
+		if (this.httpPhone) {
+			console.info("[phone-link] dropping a hung phone channel, waiting for the next poll");
+			this.httpPhone = null;
+		}
 		const queue: unknown[] = [];
 		let sink: ((text: string) => void) | null = null;
 		let waker: (() => void) | null = null;
@@ -360,6 +392,7 @@ export class PhoneLinkServer {
 			close: () => {
 				if (!open) return;
 				open = false;
+				console.info("[phone-link] phone channel closed (idle or page gone)");
 				if (this.httpPhoneWatchdog) {
 					clearInterval(this.httpPhoneWatchdog);
 					this.httpPhoneWatchdog = null;
@@ -380,6 +413,9 @@ export class PhoneLinkServer {
 			if (Date.now() - this.httpPhoneLastPoll > 45_000) connection.close();
 		}, 5_000);
 		this.httpPhone = {
+			get open() {
+				return open;
+			},
 			receive: (message) => sink?.(JSON.stringify(message)),
 			drain: (timeoutMs = 25_000) =>
 				new Promise<unknown[]>((resolve) => {

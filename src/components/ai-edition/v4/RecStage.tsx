@@ -19,18 +19,14 @@ import { AudioLevelMeter } from "@/components/ui/audio-level-meter";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useScopedT } from "@/contexts/I18nContext";
 import { useAudioLevelMeter } from "@/hooks/useAudioLevelMeter";
-import { useCameraDevices, type CameraDevice } from "@/hooks/useCameraDevices";
+import { type CameraDevice, useCameraDevices } from "@/hooks/useCameraDevices";
 import { useCameraPreviewStream } from "@/hooks/useCameraPreviewStream";
 import { useEditableCursorAvailable } from "@/hooks/useEditableCursorAvailable";
 import { useMicrophoneDevices } from "@/hooks/useMicrophoneDevices";
 import { usePortalOwnsSource } from "@/hooks/usePortalOwnsSource";
 import { canTurnCameraOn } from "@/lib/cameraAvailability";
 import { canTurnMicrophoneOn } from "@/lib/microphoneAvailability";
-import {
-	PHONE_CAMERA_DUAL_ID,
-	PHONE_CAMERA_ID,
-	isPhoneCameraId,
-} from "@/lib/phoneLinkDevices";
+import { isPhoneCameraId, PHONE_CAMERA_DUAL_ID, PHONE_CAMERA_ID } from "@/lib/phoneLinkDevices";
 import { subscribePhoneStream } from "@/lib/phoneLinkStream";
 import { canRecordMicrophone, getPlatform } from "@/utils/platformUtils";
 import styles from "./EditorShellV4.module.css";
@@ -231,7 +227,11 @@ export function RecStage({
 	const phoneSuffix = phoneLive ? "" : " · 未连接";
 	const cameraOptions: CameraDevice[] = [
 		{ deviceId: PHONE_CAMERA_ID, label: `手机摄像头（无线）${phoneSuffix}`, groupId: "phone" },
-		{ deviceId: PHONE_CAMERA_DUAL_ID, label: `手机＋电脑（双机位）${phoneSuffix}`, groupId: "phone" },
+		{
+			deviceId: PHONE_CAMERA_DUAL_ID,
+			label: `手机＋电脑（双机位）${phoneSuffix}`,
+			groupId: "phone",
+		},
 		...camDevices.devices.filter((d) => !isPhoneCameraId(d.deviceId)),
 	];
 	const usingPhone = isPhoneCameraId(camDevices.selectedDeviceId);
@@ -249,6 +249,20 @@ export function RecStage({
 		camDevices.selectedDeviceId,
 		camDevices.setSelectedDeviceId,
 	]);
+	// 手机连上了、电脑又没有摄像头，但人像开关还关着：这一场录下来就是纯屏幕，用户
+	// 回头一定以为「手机都连上了怎么没有人像」（真机：session.json 里只有 screenVideoPath）。
+	// 所以手机画面一到就替他把开关打开，并说一句话，而不是让他录完才发现。
+	const autoEnabledCameraFor = useRef<MediaStream | null>(null);
+	useEffect(() => {
+		if (!phoneStream || autoEnabledCameraFor.current === phoneStream) return;
+		// 有电脑摄像头的人不该被替做决定：他们关掉开关可能是为了只用屏幕。
+		if (camDevices.isLoading || camDevices.devices.length > 0) return;
+		autoEnabledCameraFor.current = phoneStream;
+		if (prefs.camEnabled) return;
+		updatePrefs({ camEnabled: true });
+		toast.info("手机已连接，已自动打开人像；只想要屏幕的话点一下开关关掉即可。");
+	}, [phoneStream, prefs.camEnabled, camDevices.isLoading, camDevices.devices.length]);
+
 	const { stream: cameraStream, error: cameraError } = useCameraPreviewStream({
 		enabled: prefs.camEnabled && !usingPhone,
 		deviceId: usingPhone ? undefined : camDevices.selectedDeviceId || undefined,
@@ -747,6 +761,16 @@ export function RecStage({
 					onClick={() => {
 						// The take is decided now: a microphone check still running must not turn it on.
 						micTurningOn.current = false;
+						// 手机在回传、人像开关却是关的：这一条只有屏幕。先开、开不了就明说，
+						// 别让用户录完半小时才发现主界面没有人像。
+						if (!prefs.camEnabled) {
+							if (phoneLive && camDevices.devices.length === 0) {
+								updatePrefs({ camEnabled: true });
+								toast.info("手机已连接，已自动打开人像");
+							} else {
+								toast.warning("人像开关是关的，这条只会录到屏幕，录完不会有人像。");
+							}
+						}
 						onStartRecording();
 					}}
 				>
