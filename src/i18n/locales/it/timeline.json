@@ -182,5 +182,13 @@
 			"shrink": "Layout shrink only, no fade",
 			"cut": "Instant, no transition"
 		}
+	},
+	"slidePage": {
+		"title": "Pagine PPT",
+		"lane": "Pagine PPT",
+		"page": "Pagina {{index}}",
+		"total": "{{total}} pagine",
+		"addHere": "Segna pagina qui",
+		"addHereHint": "Se la presentazione non viene rilevata, premi qui al cambio pagina"
 	}
 }

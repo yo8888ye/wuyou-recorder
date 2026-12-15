@@ -210,6 +210,7 @@ import {
 } from "../windowsCameraPreview";
 import { getSourcesByType, shouldEnumerateSourceTypesSeparately } from "./desktopSourceTypes";
 import { beginSlidesForTake, endSlidesForTake } from "../slides";
+import { addSlideMark, readSlideMarks } from "../slides/marksFile";
 import { registerNativeBridgeHandlers } from "./nativeBridge";
 import { createNativeMacMidCaptureErrorWatch } from "./nativeMacMidCaptureErrorWatch";
 import { registerRecordingPrefsHandlers } from "./recordingPrefs";
@@ -5313,6 +5314,53 @@ export function registerIpcHandlers(
 				: undefined;
 		return { success: true, session: currentRecordingSession, ...(warning ? { warning } : {}) };
 	});
+
+	// PPT 分页：读这条录制旁边的 `<video>.slides.json`，用 videoPath 找，所以不需要登记表。
+	// 只读和追加两条，都不碰 document——页标记是录制自身的元数据，换页不切素材。
+	ipcMain.handle("slides-read-marks", async (_event, videoPath: string) => {
+		try {
+			const normalized = normalizeVideoSourcePath(videoPath);
+			if (!normalized || !isPathAllowed(normalized)) {
+				return { success: false as const, error: "Video path has not been approved" };
+			}
+			const file = await readSlideMarks(normalized);
+			return file
+				? { success: true as const, file }
+				: { success: true as const, file: null };
+		} catch (err) {
+			return {
+				success: false as const,
+				error: err instanceof Error ? err.message : String(err),
+			};
+		}
+	});
+
+	/**
+	 * COM 被策略禁掉的机器上，老师按自己翻页的拍子手动补一页。
+	 * `atMs` 由渲染层按当前播放时间给，所以补出来的页和自动页落在同一根时间轴上。
+	 */
+	ipcMain.handle(
+		"slides-add-mark",
+		async (_event, videoPath: string, input: { atMs: number; index?: number; total?: number }) => {
+			try {
+				const normalized = normalizeVideoSourcePath(videoPath);
+				if (!normalized || !isPathAllowed(normalized)) {
+					return { success: false as const, error: "Video path has not been approved" };
+				}
+				const file = await addSlideMark(normalized, {
+					atMs: Number(input?.atMs) || 0,
+					index: Number.isFinite(Number(input?.index)) ? Number(input?.index) : undefined,
+					total: Number.isFinite(Number(input?.total)) ? Number(input?.total) : undefined,
+				});
+				return { success: true as const, file };
+			} catch (err) {
+				return {
+					success: false as const,
+					error: err instanceof Error ? err.message : String(err),
+				};
+			}
+		},
+	);
 
 	// returns the webcam path (if any) for a given screen video by
 	// reading its sibling session.json — drives the cameraTrack auto-link on

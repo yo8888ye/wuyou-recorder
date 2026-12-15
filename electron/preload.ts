@@ -478,6 +478,13 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	findRecordingCamera: (videoPath: string) => {
 		return ipcRenderer.invoke("find-recording-camera", videoPath);
 	},
+	/** PPT 分页：这条录制旁边的页标记。见 electron/slides/marksFile.ts。 */
+	readRecordingSlideMarks: (videoPath: string) => {
+		return ipcRenderer.invoke("slides-read-marks", videoPath);
+	},
+	addRecordingSlideMark: (videoPath: string, input: { atMs: number; index?: number; total?: number }) => {
+		return ipcRenderer.invoke("slides-add-mark", videoPath, input);
+	},
 	readBinaryFile: (filePath: string) => {
 		return ipcRenderer.invoke("read-binary-file", filePath);
 	},

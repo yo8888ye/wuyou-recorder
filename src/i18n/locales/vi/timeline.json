@@ -182,5 +182,13 @@
 			"shrink": "Layout shrink only, no fade",
 			"cut": "Instant, no transition"
 		}
+	},
+	"slidePage": {
+		"title": "Trang PPT",
+		"lane": "Trang PPT",
+		"page": "Trang {{index}}",
+		"total": "Tổng {{total}} trang",
+		"addHere": "Đánh dấu trang tại đây",
+		"addHereHint": "Khi không nhận diện được bài trình chiếu, bấm ở đây lúc chuyển trang"
 	}
 }

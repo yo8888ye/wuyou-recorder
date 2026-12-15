@@ -182,5 +182,13 @@
 			"shrink": "Layout shrink only, no fade",
 			"cut": "Instant, no transition"
 		}
+	},
+	"slidePage": {
+		"title": "صفحه‌های PPT",
+		"lane": "صفحه‌های PPT",
+		"page": "صفحه {{index}}",
+		"total": "{{total}} صفحه",
+		"addHere": "ثبت صفحه در اینجا",
+		"addHereHint": "اگر نمایش به‌طور خودکار شناسایی نشد، هنگام تغییر صفحه اینجا را بزنید"
 	}
 }

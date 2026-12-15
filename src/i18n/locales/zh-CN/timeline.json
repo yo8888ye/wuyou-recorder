@@ -182,5 +182,13 @@
 			"shrink": "只靠布局收缩，不做透明度",
 			"cut": "瞬间切换，无过渡"
 		}
+	},
+	"slidePage": {
+		"title": "PPT 分页",
+		"lane": "PPT 页段",
+		"page": "第 {{index}} 页",
+		"total": "共 {{total}} 页",
+		"addHere": "在这里记一页",
+		"addHereHint": "PPT 没被自动接上时，播放到这里按一下，就把这一页记下来"
 	}
 }

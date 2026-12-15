@@ -182,5 +182,13 @@
 			"shrink": "Layout shrink only, no fade",
 			"cut": "Instant, no transition"
 		}
+	},
+	"slidePage": {
+		"title": "Страницы PPT",
+		"lane": "Страницы PPT",
+		"page": "Страница {{index}}",
+		"total": "Всего {{total}} страниц",
+		"addHere": "Отметить страницу здесь",
+		"addHereHint": "Если показ не распознан, нажмите здесь в момент смены слайда"
 	}
 }

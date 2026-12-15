@@ -89,6 +89,7 @@ import { nativeBridgeClient } from "@/native/client";
 import { TransportBar } from "../TransportBar";
 import type { VideoSource } from "../VirtualPreview";
 import { CameraVisibilityLane } from "./CameraVisibilityLane";
+import { SlidePageLane } from "./SlidePageLane";
 import styles from "./EditorShellV4.module.css";
 import { LayoutLane } from "./LayoutLane";
 import { LayoutPicker } from "./LayoutPicker";
@@ -2486,6 +2487,8 @@ export function V4Timeline({
 								{tl.hasAnyCamera ? (
 									<CameraVisibilityLane tl={tl} total={total} pxPerSec={pxPerSec} />
 								) : null}
+								{/* PPT 页段：一条录屏按翻页时刻分段，点一下跳到那一页。没有分页文件时整行不出现。 */}
+								<SlidePageLane total={total} pxPerSec={pxPerSec} />
 								{/* Agent-written shader effects: one at a time, so one row. Only when the project
 								    has one: an agent writes them, nothing in the editor adds one, so an empty
 								    row would offer nothing. The shell grows by its height

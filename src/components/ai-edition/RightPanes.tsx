@@ -158,6 +158,7 @@ import { ASPECT_RATIO_PRESETS, type AspectRatio } from "@/utils/aspectRatioUtils
 import { useClickSound } from "../../hooks/useClickSound";
 import { useCanSegmentCamera } from "../../native/hooks/useSegmentationSupport";
 import { CameraVisibilityStrip } from "./CameraVisibilityStrip";
+import { SlidePageStrip } from "./SlidePageStrip";
 import { CaptionsPane } from "./CaptionsPane";
 import { ColorField } from "./ColorField";
 import { insertionsEnabled } from "./insertionsEnabled";
@@ -984,6 +985,7 @@ export function TranscriptPane({
 				{/* Camera marks belong to the project's time, not to its transcription, so
 				 * they stay visible (and addable) while the transcript is still empty. */}
 				<CameraVisibilityStrip />
+				<SlidePageStrip />
 				<div
 					style={{
 						display: "flex",
@@ -1036,6 +1038,7 @@ export function TranscriptPane({
 		>
 			{laneSwitch}
 			<CameraVisibilityStrip />
+			<SlidePageStrip />
 			{/* The gestures are invisible until tried: nothing on a plain word stream says
 			 * that double-click corrects and Backspace cuts. One muted line names them; the
 			 * ? popover above carries the long version (amber inserts, hover-bin restore). */}

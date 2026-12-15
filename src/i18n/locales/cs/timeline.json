@@ -182,5 +182,13 @@
 			"shrink": "Layout shrink only, no fade",
 			"cut": "Instant, no transition"
 		}
+	},
+	"slidePage": {
+		"title": "Snímky PPT",
+		"lane": "Snímky PPT",
+		"page": "Snímek {{index}}",
+		"total": "{{total}} snímků",
+		"addHere": "Označit snímek zde",
+		"addHereHint": "Pokud prezentace není rozpoznána, stiskněte zde při změně snímku"
 	}
 }

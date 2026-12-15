@@ -182,5 +182,13 @@
 			"shrink": "Layout shrink only, no fade",
 			"cut": "Instant, no transition"
 		}
+	},
+	"slidePage": {
+		"title": "PPT 페이지",
+		"lane": "PPT 페이지 구간",
+		"page": "{{index}}페이지",
+		"total": "총 {{total}}페이지",
+		"addHere": "여기에 페이지 기록",
+		"addHereHint": "슬라이드가 자동으로 인식되지 않을 때 이 지점에서 누르면 페이지가 기록됩니다"
 	}
 }

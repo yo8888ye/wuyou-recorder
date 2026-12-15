@@ -182,5 +182,13 @@
 			"shrink": "Layout shrink only, no fade",
 			"cut": "Instant, no transition"
 		}
+	},
+	"slidePage": {
+		"title": "PPT sayfaları",
+		"lane": "PPT sayfaları",
+		"page": "Sayfa {{index}}",
+		"total": "{{total}} sayfa",
+		"addHere": "Buraya sayfa işaretle",
+		"addHereHint": "Sunum otomatik algılanmazsa sayfa değişiminde buraya basın"
 	}
 }

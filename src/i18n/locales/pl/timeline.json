@@ -182,5 +182,13 @@
 			"shrink": "Layout shrink only, no fade",
 			"cut": "Instant, no transition"
 		}
+	},
+	"slidePage": {
+		"title": "Slajdy PPT",
+		"lane": "Slajdy PPT",
+		"page": "Slajd {{index}}",
+		"total": "{{total}} slajdów",
+		"addHere": "Zaznacz tu slajd",
+		"addHereHint": "Gdy pokaz nie jest wykrywany, naciśnij tu w momencie zmiany slajdu"
 	}
 }

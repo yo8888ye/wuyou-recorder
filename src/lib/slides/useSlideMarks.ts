@@ -1,0 +1,78 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
+import { slidePages } from "./slideMarks";
+import { type SlideMarksFile } from "./slideShow";
+
+/**
+ * 这条录制的 PPT 分页，从视频旁边的 sidecar 读。
+ *
+ * 页标记不写进 document：它们是「录制自带的场记」，换页不切素材，也不该进撤销栈——
+ * 这跟摄像头 sidecar 是同一套约定，录制文件一拷就把分页一起带走了。
+ */
+export interface SlideMarksState {
+	videoPath: string | null;
+	file: SlideMarksFile | null;
+	pages: ReturnType<typeof slidePages>;
+	reload: () => Promise<void>;
+	/** 在当前播放时间补一页（COM 没接上时的退路）。 */
+	addMarkAt: (timeSec: number) => Promise<void>;
+}
+
+export function useSlideMarks(): SlideMarksState {
+	const document = useProjectStore((s) => s.document);
+	const videoPath = useMemo(() => {
+		if (!document) return null;
+		const primary = document.assets.find((asset) => asset.id === document.project?.primaryAssetId);
+		const chosen = primary ?? document.assets.find((asset) => asset.kind === "video");
+		return chosen?.originalPath ?? null;
+	}, [document]);
+
+	const [file, setFile] = useState<SlideMarksFile | null>(null);
+
+	const reload = useCallback(async () => {
+		const bridge = globalThis.window?.electronAPI;
+		if (!videoPath || !bridge?.readRecordingSlideMarks) {
+			setFile(null);
+			return;
+		}
+		try {
+			const result = await bridge.readRecordingSlideMarks(videoPath);
+			setFile(result.success ? (result.file ?? null) : null);
+		} catch {
+			setFile(null);
+		}
+	}, [videoPath]);
+
+	useEffect(() => {
+		void reload();
+	}, [reload]);
+
+	const addMarkAt = useCallback(
+		async (timeSec: number) => {
+			const bridge = globalThis.window?.electronAPI;
+			if (!videoPath || !bridge?.addRecordingSlideMark) return;
+			try {
+				const result = await bridge.addRecordingSlideMark(videoPath, {
+					atMs: Math.max(0, Math.round(timeSec * 1000)),
+				});
+				if (result.success && result.file) setFile(result.file);
+			} catch {
+				// 写不进去（视频目录只读）：列表维持原样，不动用户已经看到的分页。
+			}
+		},
+		[videoPath],
+	);
+
+	// 片长取剪辑块的末端：页段最后一段要接到片尾，接错了就会画出不存在的空白页。
+	const durationSec = useMemo(
+		() =>
+			(document?.timeline?.clips ?? []).reduce(
+				(max, clip) => Math.max(max, clip.timelineEndSec),
+				0,
+			),
+		[document],
+	);
+	const pages = useMemo(() => slidePages(file, durationSec), [file, durationSec]);
+
+	return { videoPath, file, pages, reload, addMarkAt };
+}

@@ -182,5 +182,13 @@
 			"shrink": "Layout shrink only, no fade",
 			"cut": "Instant, no transition"
 		}
+	},
+	"slidePage": {
+		"title": "PPT ページ",
+		"lane": "PPT ページ",
+		"page": "{{index}} ページ",
+		"total": "全 {{total}} ページ",
+		"addHere": "ここにページを記録",
+		"addHereHint": "スライドが自動で認識されない時、この瞬間に押すとページが記録されます"
 	}
 }

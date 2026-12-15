@@ -440,6 +440,21 @@ interface Window {
 			/** Why this recording ended before it was stopped, when it did. */
 			warning?: string;
 		}>;
+		readRecordingSlideMarks: (
+			videoPath: string,
+		) => Promise<{
+			success: boolean;
+			file?: import("../src/lib/slides/slideShow").SlideMarksFile | null;
+			error?: string;
+		}>;
+		addRecordingSlideMark: (
+			videoPath: string,
+			input: { atMs: number; index?: number; total?: number },
+		) => Promise<{
+			success: boolean;
+			file?: import("../src/lib/slides/slideShow").SlideMarksFile;
+			error?: string;
+		}>;
 		findRecordingCamera: (videoPath: string) => Promise<{
 			success: boolean;
 			webcamVideoPath?: string;

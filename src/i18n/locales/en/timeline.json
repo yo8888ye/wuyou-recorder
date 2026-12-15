@@ -182,5 +182,13 @@
 			"shrink": "Layout shrink only, no fade",
 			"cut": "Instant, no transition"
 		}
+	},
+	"slidePage": {
+		"title": "PPT pages",
+		"lane": "PPT pages",
+		"page": "Page {{index}}",
+		"total": "{{total}} pages",
+		"addHere": "Mark a page here",
+		"addHereHint": "When the slideshow isn't detected automatically, press this at the moment the page changes and it is recorded"
 	}
 }
