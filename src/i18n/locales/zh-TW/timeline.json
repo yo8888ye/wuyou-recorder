@@ -189,6 +189,10 @@
 		"page": "第 {{index}} 頁",
 		"total": "共 {{total}} 頁",
 		"addHere": "在這裡記一頁",
-		"addHereHint": "PPT 沒被自動接上時，播放到這裡按一下，就把這一頁記下來"
+		"addHereHint": "PPT 沒被自動接上時，播放到這裡按一下，就把這一頁記下來",
+		"retake": "重錄這一頁",
+		"armedPage": "等你重錄第 {{index}} 頁",
+		"armCancel": "取消重錄",
+		"retakeHint": "現在按錄製條的開始，只講這一頁；講完按停，回來它就會換到這一頁的位置"
 	}
 }

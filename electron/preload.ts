@@ -472,6 +472,16 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	getCurrentVideoPath: () => {
 		return ipcRenderer.invoke("get-current-video-path");
 	},
+	/** 「重录这一页」的挂号与取回，见 handlers 里 page-retake-arm。 */
+	armPageRetake: (input: { projectId: string; pageIndex: number; startSec: number; endSec: number }) => {
+		return ipcRenderer.invoke("page-retake-arm", input);
+	},
+	getPageRetake: () => {
+		return ipcRenderer.invoke("page-retake-get");
+	},
+	clearPageRetake: () => {
+		return ipcRenderer.invoke("page-retake-clear");
+	},
 	getCurrentRecordingSession: () => {
 		return ipcRenderer.invoke("get-current-recording-session");
 	},

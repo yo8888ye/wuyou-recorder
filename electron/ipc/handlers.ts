@@ -189,6 +189,8 @@ import {
 	shouldEnumerateRecordingSources,
 	shouldPersistSelectedSource,
 } from "../recording-source-settings";
+import { beginSlidesForTake, endSlidesForTake } from "../slides";
+import { addSlideMark, readSlideMarks } from "../slides/marksFile";
 import { getSttManager } from "../stt";
 import { countToolCall } from "../usage-ping";
 import { usesWaylandBackend } from "../wayland";
@@ -209,8 +211,6 @@ import {
 	watchWindowsCameraPreview,
 } from "../windowsCameraPreview";
 import { getSourcesByType, shouldEnumerateSourceTypesSeparately } from "./desktopSourceTypes";
-import { beginSlidesForTake, endSlidesForTake } from "../slides";
-import { addSlideMark, readSlideMarks } from "../slides/marksFile";
 import { registerNativeBridgeHandlers } from "./nativeBridge";
 import { createNativeMacMidCaptureErrorWatch } from "./nativeMacMidCaptureErrorWatch";
 import { registerRecordingPrefsHandlers } from "./recordingPrefs";
@@ -727,6 +727,14 @@ let lastEnumeratedSources = new Map<string, DesktopCapturerSource>();
 const selectSourceGeneration = { value: 0 };
 let currentProjectPath: string | null = null;
 let currentRecordingSession: RecordingSession | null = null;
+
+/** 挂号中的「重录这一页」，见下面 page-retake-arm 的注释。 */
+let pageRetake: {
+	projectId: string;
+	pageIndex: number;
+	startSec: number;
+	endSec: number;
+} | null = null;
 
 // Durable source of truth for the mic/camera/system-audio/cursor/source
 // choices a user makes in the editor's Rec-mode stage, so the HUD window's
@@ -4196,7 +4204,10 @@ export function registerIpcHandlers(
 				// 手机/双机位的摄像头是渲染端 sidecar 录的，失败时以前只在控制台里说一声，
 				// 打包版里连控制台都没有 —— 这里记进行日志，真机出问题能直接看出来。
 				{
-					const size = await fs.stat(webcamVideoPath).then((st) => st.size).catch(() => -1);
+					const size = await fs
+						.stat(webcamVideoPath)
+						.then((st) => st.size)
+						.catch(() => -1);
 					console.info(
 						`[phone-link] webcam asset ${path.basename(webcamVideoPath)} streamed=${webcamStreamed} bytes=${payload.webcam.videoData?.byteLength ?? 0} fileSize=${size}`,
 					);
@@ -5304,6 +5315,49 @@ export function registerIpcHandlers(
 		return { success: true };
 	});
 
+	/**
+	 * 「重录这一页」的挂号处：编辑器点重录时把「哪一页」记在这里，课程老师接着去
+	 * 录制条上录这一页；录完编辑器重新打开时会先看这里，把那条 take 换进原来的位置，
+	 * 而不是另建一个新工程——重录一页不该把整节课开成两个工程。
+	 */
+	ipcMain.handle(
+		"page-retake-arm",
+		async (
+			_event,
+			input: { projectId: string; pageIndex: number; startSec: number; endSec: number },
+		) => {
+			const projectId = typeof input?.projectId === "string" ? input.projectId.trim() : "";
+			const startSec = Number(input?.startSec);
+			const endSec = Number(input?.endSec);
+			if (
+				!projectId ||
+				!Number.isFinite(startSec) ||
+				!Number.isFinite(endSec) ||
+				endSec <= startSec
+			) {
+				return { success: false as const, error: "Invalid page" };
+			}
+			pageRetake = {
+				projectId,
+				pageIndex: Number.isFinite(Number(input?.pageIndex)) ? Number(input.pageIndex) : 1,
+				startSec,
+				endSec,
+			};
+			return { success: true as const };
+		},
+	);
+
+	ipcMain.handle("page-retake-get", () => {
+		return pageRetake
+			? { success: true as const, retake: { ...pageRetake } }
+			: { success: false as const };
+	});
+
+	ipcMain.handle("page-retake-clear", () => {
+		pageRetake = null;
+		return { success: true as const };
+	});
+
 	ipcMain.handle("get-current-recording-session", () => {
 		if (!currentRecordingSession) {
 			return { success: false };
@@ -5324,9 +5378,7 @@ export function registerIpcHandlers(
 				return { success: false as const, error: "Video path has not been approved" };
 			}
 			const file = await readSlideMarks(normalized);
-			return file
-				? { success: true as const, file }
-				: { success: true as const, file: null };
+			return file ? { success: true as const, file } : { success: true as const, file: null };
 		} catch (err) {
 			return {
 				success: false as const,

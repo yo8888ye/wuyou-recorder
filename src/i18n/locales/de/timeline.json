@@ -189,6 +189,10 @@
 		"page": "Seite {{index}}",
 		"total": "{{total}} Seiten",
 		"addHere": "Seite hier markieren",
-		"addHereHint": "Wenn die Präsentation nicht erkannt wird, hier drücken – die Seite wird notiert"
+		"addHereHint": "Wenn die Präsentation nicht erkannt wird, hier drücken – die Seite wird notiert",
+		"retake": "Diese Seite neu aufnehmen",
+		"armedPage": "Warte auf Neuaufnahme von Seite {{index}}",
+		"armCancel": "Abbrechen",
+		"retakeHint": "Jetzt auf der Leiste auf Aufnahme drücken und nur diese Seite erklären; stoppen – dann ersetzt sie diese Seite"
 	}
 }

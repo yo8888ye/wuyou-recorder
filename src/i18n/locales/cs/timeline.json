@@ -189,6 +189,10 @@
 		"page": "Snímek {{index}}",
 		"total": "{{total}} snímků",
 		"addHere": "Označit snímek zde",
-		"addHereHint": "Pokud prezentace není rozpoznána, stiskněte zde při změně snímku"
+		"addHereHint": "Pokud prezentace není rozpoznána, stiskněte zde při změně snímku",
+		"retake": "Nahrát tento snímek znovu",
+		"armedPage": "Čeká se na nové nahrání snímku {{index}}",
+		"armCancel": "Zrušit",
+		"retakeHint": "Teď stiskněte nahrávání na liště a vykládejte jen tento snímek; zastavte a nahradí tento snímek"
 	}
 }

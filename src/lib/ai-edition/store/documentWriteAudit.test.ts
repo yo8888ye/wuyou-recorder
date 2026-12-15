@@ -119,22 +119,11 @@ const DECLARED: WritePath[] = [
 		"gesture",
 	),
 
-
 	// A camera mark's transition, restyled from the transcript pane (effect, easing,
 	// duration, pop amount). One edit of one mark — an undo step.
-	w(
-		"src/components/ai-edition/CameraVisibilityStrip.tsx",
-		"applyFx",
-		"save",
-		"gesture",
-	),
+	w("src/components/ai-edition/CameraVisibilityStrip.tsx", "applyFx", "save", "gesture"),
 	// 显示 / 隐藏 stamped at the playhead: placing or removing the face is the edit.
-	w(
-		"src/components/ai-edition/CameraVisibilityStrip.tsx",
-		"toggle",
-		"save",
-		"gesture",
-	),
+	w("src/components/ai-edition/CameraVisibilityStrip.tsx", "toggle", "save", "gesture"),
 	// The project's names and terms for Whisper (#1023), saved when the field loses focus.
 	w("src/components/ai-edition/v4/MediaStage.tsx", "MediaStage", "save", "gesture"),
 
@@ -156,6 +145,9 @@ const DECLARED: WritePath[] = [
 		"save",
 		"gesture",
 	),
+	// 「重录这一页」把手录的 take 换进原来那一页的位置。一次性、用户明确要求，所以记一步：
+	// Ctrl+Z 就该退回原来的那一页，而不是把整节课退回去。
+	w("src/components/ai-edition/recordingImport.ts", "applyPendingPageRetake", "save", "gesture"),
 	// Renaming the project from the title field.
 	w("src/components/ai-edition/NewEditorShell.tsx", "handleRenameProject", "save", "gesture"),
 	// Ctrl+S / File > Save.

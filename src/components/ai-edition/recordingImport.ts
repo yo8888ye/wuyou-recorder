@@ -16,6 +16,7 @@
 
 import type { CursorTelemetryPoint } from "@/components/video-editor/types";
 import { createId } from "@/lib/ai-edition/document/ids";
+import { replacePageWithTake } from "@/lib/ai-edition/document/slideRetake";
 import { clipAwaitsProbedDuration } from "@/lib/ai-edition/document/timeline";
 import type { AxcutDocument } from "@/lib/ai-edition/schema";
 import {
@@ -444,4 +445,76 @@ export async function importPendingRecording(
 		}
 		throw error;
 	}
+}
+
+/**
+ * 「重录这一页」的回程：编辑器重新打开时，先看挂号处有没有待换的页。
+ *
+ * 有的话这条 take 不新建工程——那是「重录一页」和「重录一节课」的区别，
+ * 换的是原来那一页的时长区间，片长不变，后面的剪辑、缩放、页标记全都不动。
+ *
+ * 无论成败都返回 true（消费掉了），因为放它继续走会拿这条 take 另开一个工程。
+ */
+export async function applyPendingPageRetake(
+	onWarning?: (message: string) => void,
+): Promise<boolean> {
+	const api = window.electronAPI;
+	if (!api?.getPageRetake) return false;
+	let retake: { projectId: string; pageIndex: number; startSec: number; endSec: number } | null =
+		null;
+	try {
+		const answer = await api.getPageRetake();
+		retake = answer.success && answer.retake ? answer.retake : null;
+	} catch {
+		return false;
+	}
+	if (!retake) return false;
+	let session: Awaited<ReturnType<NonNullable<typeof api.getCurrentRecordingSession>>> | undefined;
+	try {
+		session = api.getCurrentRecordingSession ? await api.getCurrentRecordingSession() : undefined;
+	} catch {
+		session = undefined;
+	}
+	const videoPath = session?.success ? session.session?.screenVideoPath : undefined;
+	// 挂号先摘掉：即便下面失败，也不能让这条 take 在下次打开时又被当成重录。
+	await api.clearPageRetake().catch(() => undefined);
+	if (!videoPath) {
+		onWarning?.("重录这一页：没拿到这次的录制文件");
+		return true;
+	}
+	try {
+		const store = useProjectStore.getState();
+		await store.loadProject(retake.projectId);
+		const asset = await store.addAsset(videoPath, `重录 第 ${retake.pageIndex} 页`);
+		if (!asset?.durationSec) {
+			onWarning?.("重录这一页：读不到补录的时长，原片没动");
+			return true;
+		}
+		const document = useProjectStore.getState().document;
+		if (!document) {
+			onWarning?.("重录这一页：原来的工程没能打开，补录留在了视频目录里");
+			return true;
+		}
+		const result = replacePageWithTake(document, {
+			startSec: retake.startSec,
+			endSec: retake.endSec,
+			takeAssetId: asset.id,
+			takeDurationSec: asset.durationSec,
+		});
+		if (result.usedSec <= 0) {
+			onWarning?.("重录这一页：这一页的时间点找不到对应片段，原片没动");
+			return true;
+		}
+		await store.saveDocument(result.document, { history: true });
+		if (result.truncated) {
+			onWarning?.(
+				`重录比这一页长，多出的 ${Math.round(asset.durationSec - result.usedSec)} 秒已裁掉；想留长一点就在时间线上把这页拉长`,
+			);
+		}
+		// 这条 take 已经被工程接走，清掉会话槽，免得编辑器下次再打开时又把它当新录制导入。
+		await api.setCurrentRecordingSession?.(null).catch(() => undefined);
+	} catch (error) {
+		onWarning?.(`重录这一页失败：${error instanceof Error ? error.message : String(error)}`);
+	}
+	return true;
 }

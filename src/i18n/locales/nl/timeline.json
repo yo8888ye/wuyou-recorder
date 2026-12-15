@@ -189,6 +189,10 @@
 		"page": "Pagina {{index}}",
 		"total": "{{total}} pagina's",
 		"addHere": "Markeer hier een pagina",
-		"addHereHint": "Wordt de presentatie niet herkend, druk hier bij de paginawissel"
+		"addHereHint": "Wordt de presentatie niet herkend, druk hier bij de paginawissel",
+		"retake": "Deze pagina opnieuw opnemen",
+		"armedPage": "Wacht op het opnieuw opnemen van pagina {{index}}",
+		"armCancel": "Annuleren",
+		"retakeHint": "Druk nu op opnemen in de balk en leg alleen deze pagina uit; stop en ze vervangt deze pagina"
 	}
 }

@@ -189,6 +189,10 @@
 		"page": "Page {{index}}",
 		"total": "{{total}} pages",
 		"addHere": "Marquer une page ici",
-		"addHereHint": "Si la présentation n'est pas détectée, appuyez ici au moment du changement de page"
+		"addHereHint": "Si la présentation n'est pas détectée, appuyez ici au moment du changement de page",
+		"retake": "Réenregistrer cette page",
+		"armedPage": "En attente du réenregistrement de la page {{index}}",
+		"armCancel": "Annuler",
+		"retakeHint": "Appuyez maintenant sur Enregistrer dans la barre et n'expliquez que cette page ; arrêtez, elle remplace cette page"
 	}
 }

@@ -189,6 +189,10 @@
 		"page": "Página {{index}}",
 		"total": "{{total}} páginas",
 		"addHere": "Marcar página aquí",
-		"addHereHint": "Si la presentación no se detecta sola, pulsa aquí al cambiar de página"
+		"addHereHint": "Si la presentación no se detecta sola, pulsa aquí al cambiar de página",
+		"retake": "Regrabar esta página",
+		"armedPage": "Esperando que regrabes la página {{index}}",
+		"armCancel": "Cancelar",
+		"retakeHint": "Pulsa grabar en la barra ahora y explica solo esta página; al parar, sustituye esta página"
 	}
 }

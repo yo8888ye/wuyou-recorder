@@ -4,16 +4,17 @@ import { toFileUrl } from "@/components/video-editor/projectPersistence";
 import { useEditorDialogActions } from "@/contexts/EditorDialogsContext";
 import { useScopedT } from "@/contexts/I18nContext";
 import { useShortcuts } from "@/contexts/ShortcutsContext";
+import { usePhoneLink } from "@/hooks/usePhoneLink";
 import {
 	AUDIO_ROW_EXPANSION_PX,
 	computeAudioRowCount,
 } from "@/lib/ai-edition/document/audioTracks";
+import { markHesitationWords as markFillersInDocument } from "@/lib/ai-edition/document/fillerWords";
 import { createId } from "@/lib/ai-edition/document/ids";
 import {
 	documentAfterProbedDuration,
 	PLACEHOLDER_DURATION_SEC,
 } from "@/lib/ai-edition/document/timeline";
-import { markHesitationWords as markFillersInDocument } from "@/lib/ai-edition/document/fillerWords";
 import {
 	type InsertSide,
 	insertDocumentWord,
@@ -39,7 +40,6 @@ import {
 } from "@/lib/ai-edition/store/transcriptionStore";
 import { useUndoRedoShortcuts } from "@/lib/ai-edition/store/undo";
 import { future as redoStack, past as undoStack } from "@/lib/ai-edition/store/undoStack";
-import { usePhoneLink } from "@/hooks/usePhoneLink";
 import { useSequentialTimelineOps } from "@/lib/ai-edition/store/useSequentialTimelineOps";
 import { useTimeline } from "@/lib/ai-edition/store/useTimeline";
 import { isGeneratedAssetId } from "@/lib/ai-edition/timeline/clip-parts";
@@ -61,10 +61,10 @@ import { nativeBridgeClient } from "@/native";
 import type { AiEditionProjectSummary, AiEditionRecordingsDisposal } from "@/native/contracts";
 import { resolveVisibleClips } from "@/native/sceneDescription";
 import { useNativePlaybackSync } from "@/native/useNativePlaybackSync";
+import { PhoneLinkPanel } from "../phone/PhoneLinkPanel";
 import { ExportDialog } from "./ExportDialog";
 import { importProjectFile } from "./importProjectFile";
 import { insertionsEnabled } from "./insertionsEnabled";
-import { PhoneLinkPanel } from "../phone/PhoneLinkPanel";
 import { ManageRecordingsModal } from "./ManageRecordingsModal";
 import {
 	EditClipModal,
@@ -75,7 +75,11 @@ import {
 	type UnsavedChoice,
 } from "./Modals";
 import { Preview } from "./Preview";
-import { importPendingRecording, maybeSaveFreshRecordingAutoZooms } from "./recordingImport";
+import {
+	applyPendingPageRetake,
+	importPendingRecording,
+	maybeSaveFreshRecordingAutoZooms,
+} from "./recordingImport";
 import { AddAudioLayerDialog } from "./v4/AddAudioLayerDialog";
 import v4 from "./v4/EditorShellV4.module.css";
 import { type EditorMode, EditorTopBar } from "./v4/EditorTopBar";
@@ -455,6 +459,15 @@ export function NewEditorShell() {
 		initRef.current = true;
 		void (async () => {
 			if (!window.electronAPI) return;
+			try {
+				// 「重录这一页」的回程先于新录制导入：这条 take 属于已有工程，不另开工程。
+				if (await applyPendingPageRetake((warning) => toast.warning(warning))) return;
+			} catch (err) {
+				toast.error("重录这一页没能接上", {
+					description: err instanceof Error ? err.message : String(err),
+				});
+				return;
+			}
 			try {
 				if (await importPendingRecording((warning) => toast.warning(warning))) {
 					toast.success("Recording added to a new project");
@@ -1906,9 +1919,9 @@ export function NewEditorShell() {
 						</>
 					) : mode === "media" ? (
 						<MediaStage
-						onAddToTimeline={handleDropAsset}
-						onCollectFromPhone={() => setPhoneLinkOpen(true)}
-					/>
+							onAddToTimeline={handleDropAsset}
+							onCollectFromPhone={() => setPhoneLinkOpen(true)}
+						/>
 					) : (
 						<RecStage
 							onStartRecording={() => void handleNewRecording()}

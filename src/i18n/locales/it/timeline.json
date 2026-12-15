@@ -189,6 +189,10 @@
 		"page": "Pagina {{index}}",
 		"total": "{{total}} pagine",
 		"addHere": "Segna pagina qui",
-		"addHereHint": "Se la presentazione non viene rilevata, premi qui al cambio pagina"
+		"addHereHint": "Se la presentazione non viene rilevata, premi qui al cambio pagina",
+		"retake": "Riregistra questa pagina",
+		"armedPage": "In attesa della riregistrazione della pagina {{index}}",
+		"armCancel": "Annulla",
+		"retakeHint": "Premi registra sulla barra ora e spiega solo questa pagina; fermati e sostituirà questa pagina"
 	}
 }

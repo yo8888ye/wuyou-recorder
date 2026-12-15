@@ -440,6 +440,17 @@ interface Window {
 			/** Why this recording ended before it was stopped, when it did. */
 			warning?: string;
 		}>;
+		armPageRetake: (input: {
+			projectId: string;
+			pageIndex: number;
+			startSec: number;
+			endSec: number;
+		}) => Promise<{ success: boolean; error?: string }>;
+		getPageRetake: () => Promise<{
+			success: boolean;
+			retake?: { projectId: string; pageIndex: number; startSec: number; endSec: number };
+		}>;
+		clearPageRetake: () => Promise<{ success: boolean }>;
 		readRecordingSlideMarks: (
 			videoPath: string,
 		) => Promise<{

@@ -189,6 +189,10 @@
 		"page": "Page {{index}}",
 		"total": "{{total}} pages",
 		"addHere": "Mark a page here",
-		"addHereHint": "When the slideshow isn't detected automatically, press this at the moment the page changes and it is recorded"
+		"addHereHint": "When the slideshow isn't detected automatically, press this at the moment the page changes and it is recorded",
+		"retake": "Re-record this page",
+		"armedPage": "Waiting for you to re-record page {{index}}",
+		"armCancel": "Cancel",
+		"retakeHint": "Press record on the bar now and teach only this page; stop when done and it replaces this page"
 	}
 }

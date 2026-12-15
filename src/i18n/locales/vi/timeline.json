@@ -189,6 +189,10 @@
 		"page": "Trang {{index}}",
 		"total": "Tổng {{total}} trang",
 		"addHere": "Đánh dấu trang tại đây",
-		"addHereHint": "Khi không nhận diện được bài trình chiếu, bấm ở đây lúc chuyển trang"
+		"addHereHint": "Khi không nhận diện được bài trình chiếu, bấm ở đây lúc chuyển trang",
+		"retake": "Ghi lại trang này",
+		"armedPage": "Đang chờ bạn ghi lại trang {{index}}",
+		"armCancel": "Huỷ",
+		"retakeHint": "Giờ hãy bấm ghi trên thanh và chỉ giảng trang này; dừng lại là nó thay trang này"
 	}
 }

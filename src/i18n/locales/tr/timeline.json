@@ -189,6 +189,10 @@
 		"page": "Sayfa {{index}}",
 		"total": "{{total}} sayfa",
 		"addHere": "Buraya sayfa işaretle",
-		"addHereHint": "Sunum otomatik algılanmazsa sayfa değişiminde buraya basın"
+		"addHereHint": "Sunum otomatik algılanmazsa sayfa değişiminde buraya basın",
+		"retake": "Bu sayfayı yeniden kaydet",
+		"armedPage": "{{index}}. sayfanın yeniden kaydı bekleniyor",
+		"armCancel": "İptal",
+		"retakeHint": "Şimdi çubuktan kaydı başlat ve yalnızca bu sayfayı anlat; durdur, bu sayfanın yerini alır"
 	}
 }

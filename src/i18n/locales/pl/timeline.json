@@ -189,6 +189,10 @@
 		"page": "Slajd {{index}}",
 		"total": "{{total}} slajdów",
 		"addHere": "Zaznacz tu slajd",
-		"addHereHint": "Gdy pokaz nie jest wykrywany, naciśnij tu w momencie zmiany slajdu"
+		"addHereHint": "Gdy pokaz nie jest wykrywany, naciśnij tu w momencie zmiany slajdu",
+		"retake": "Nagraj ten slajd ponownie",
+		"armedPage": "Czekam na ponowne nagranie slajdu {{index}}",
+		"armCancel": "Anuluj",
+		"retakeHint": "Naciśnij teraz nagrywanie na pasku i omów tylko ten slajd; zatrzymaj — zastąpi ten slajd"
 	}
 }
