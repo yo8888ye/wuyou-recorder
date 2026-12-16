@@ -1,10 +1,11 @@
-import { BookmarkPlus, RotateCcw, Trash2, X } from "lucide-react";
+import { BookmarkPlus, Play, RotateCcw, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { toFileUrl } from "@/components/video-editor/projectPersistence";
 import { useScopedT } from "@/contexts/I18nContext";
 import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
 import { formatSec } from "@/lib/ai-edition/timeline/format";
+import { requestPagePlay } from "@/lib/ai-edition/ui/pagePlayback";
 import {
 	type FacetRequest,
 	subscribeFacetRequest,
@@ -151,15 +152,31 @@ export function SlidePageStrip() {
 								}}
 								title={page.notes ?? page.title ?? t("slidePage.page", { index: page.index })}
 							>
-								{/* 这一页的画面：就是这条视频自己的帧，不另存图片，视频一拷就跟着走。 */}
-								<video
-									className={styles.thumb}
-									src={`${toFileUrl(videoPath)}#t=${page.startSec.toFixed(2)}`}
-									preload="metadata"
-									muted
-									playsInline
-									aria-hidden
-								/>
+								{/* 这一页的画面：就是这条视频自己的帧，不另存图片，视频一拷就跟着走。
+								    悬停时浮出一个播放键：只演这一页，到页尾自己停——判重录对不对，靠看这一段。 */}
+								<span className={styles.thumbWrap}>
+									<video
+										className={styles.thumb}
+										src={`${toFileUrl(videoPath)}#t=${page.startSec.toFixed(2)}`}
+										preload="metadata"
+										muted
+										playsInline
+										aria-hidden
+									/>
+									<button
+										type="button"
+										className={styles.thumbPlay}
+										data-testid="slide-page-play"
+										title={t("slidePage.playPage")}
+										aria-label={`${t("slidePage.playPage")} · ${t("slidePage.page", { index: page.index })}`}
+										onClick={(event) => {
+											event.stopPropagation();
+											requestPagePlay({ startSec: page.startSec, endSec: page.endSec });
+										}}
+									>
+										<Play size={12} aria-hidden />
+									</button>
+								</span>
 								<span className={styles.pageIndex}>
 									{page.manual ? "＋" : ""}
 									{page.index}

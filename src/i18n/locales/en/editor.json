@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "Recordings folder",
 		"resetRecordingsFolder": "Reset to default",
-		"recordingsFolderFailed": "Couldn't switch to that folder"
+		"recordingsFolderFailed": "Couldn't switch to that folder",
+		"smartDenoise": "Smart denoise",
+		"smartDenoiseShort": "Noise floor",
+		"smartDenoiseTip": "Cuts the steady hum of an air conditioner or fan and leaves your voice alone. Applied while recording, so it cannot be undone afterwards.",
+		"smartDenoiseOn": "Smart denoise on: the steady noise floor is being suppressed.",
+		"smartDenoiseOff": "Smart denoise off: the take keeps the microphone's raw noise floor."
 	},
 	"mediaStage": {
 		"library": "Media library",

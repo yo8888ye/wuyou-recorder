@@ -206,6 +206,7 @@
 		"markNowHint": "When the slideshow page cannot be read: after finishing a slide, press this to mark the page in this take",
 		"paneHelp": "Uma gravação contínua, cortada em páginas a cada troca de slide. Cada linha é uma página: o clique leva até ela, ↻ regrava só essa página (as outras ficam), 🗑 remove apenas a marca da página, não um quadro. Se a apresentação nunca foi detectada, use «Marcar uma página aqui» na cabeça de reprodução.",
 		"paneTip": "Clique na linha = ir para essa página · ↻ regravar esta página · 🗑 remove só a marca",
-		"armed": "Na fila: regravar a página {{index}}"
+		"armed": "Na fila: regravar a página {{index}}",
+		"playPage": "Reproduzir esta página"
 	}
 }

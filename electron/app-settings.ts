@@ -30,6 +30,15 @@ export interface RecordingPreferences {
 	 * behaviour it gates has been on for every such installation.
 	 */
 	autoZoomEnabled: boolean;
+	/**
+	 * 麦克风的智能降噪（Chromium/Windows 自带的那套谱减）。
+	 *
+	 * 缺省 on：这一项一直是这样跑的，只是以前写死在 getUserMedia 里、没有开关。
+	 * 关掉它录的是原声，底噪更诚实但更吵——老师自己判断。
+	 */
+	micDenoise: boolean;
+	/** 自动增益。关掉是刻意的：它会把我压下去的底噪重新抬回来。 */
+	micAutoGain: boolean;
 }
 
 export const DEFAULT_RECORDING_PREFERENCES: RecordingPreferences = {
@@ -44,6 +53,8 @@ export const DEFAULT_RECORDING_PREFERENCES: RecordingPreferences = {
 	cursorCaptureMode: "editable-overlay",
 	hideDesktopIcons: false,
 	autoZoomEnabled: true,
+	micDenoise: true,
+	micAutoGain: false,
 };
 
 export interface RecordingSourceDescriptor {
@@ -123,6 +134,8 @@ function parseRecording(raw: RawSettings): RecordingPreferences {
 				: DEFAULT_RECORDING_PREFERENCES.cursorCaptureMode,
 		hideDesktopIcons: bool(raw.hideDesktopIcons, DEFAULT_RECORDING_PREFERENCES.hideDesktopIcons),
 		autoZoomEnabled: bool(raw.autoZoomEnabled, DEFAULT_RECORDING_PREFERENCES.autoZoomEnabled),
+		micDenoise: bool(raw.micDenoise, DEFAULT_RECORDING_PREFERENCES.micDenoise),
+		micAutoGain: bool(raw.micAutoGain, DEFAULT_RECORDING_PREFERENCES.micAutoGain),
 	};
 }
 

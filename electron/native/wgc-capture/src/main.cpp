@@ -58,6 +58,8 @@ struct CaptureConfig {
     std::string microphoneDeviceId;
     std::string microphoneDeviceName;
     double microphoneGain = 1.0;
+    // 「智能降噪」开关：由设置面板写入，缺省关（老版本行为不变）。
+    bool microphoneDenoise = false;
     std::string webcamDeviceId;
     std::string webcamDeviceName;
     std::string webcamDirectShowClsid;
@@ -592,6 +594,7 @@ bool parseConfig(const std::string& json, CaptureConfig& config) {
     config.microphoneDeviceId = findString(json, "microphoneDeviceId");
     config.microphoneDeviceName = findString(json, "microphoneDeviceName");
     config.microphoneGain = findDouble(json, "microphoneGain", 1.0);
+    config.microphoneDenoise = findBool(json, "microphoneDenoise", false);
     config.webcamDeviceId = findString(json, "webcamDeviceId");
     config.webcamDeviceName = findString(json, "webcamDeviceName");
     config.webcamDirectShowClsid = findString(json, "webcamDirectShowClsid");
@@ -1424,6 +1427,7 @@ int wmain(int argc, wchar_t* argv[]) {
             config.captureSystemAudio,
             config.captureMic,
             config.microphoneGain,
+            config.microphoneDenoise && config.captureMic,
             [&](const BYTE* data, DWORD byteCount, int64_t timestampHns, int64_t durationHns) {
                 if (!encoder.writeAudio(data, byteCount, timestampHns, durationHns)) {
                     encodeFailed = true;

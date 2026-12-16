@@ -894,4 +894,36 @@ describe("RecStage names and tooltips", () => {
 		expect(screen.queryByText("rec.autoZoom")).toBeNull();
 		expect(screen.queryByTestId("rec-auto-zoom-button")).toBeNull();
 	});
+
+	// 「智能降噪」是录制页麦克风段的新开关：录之前定，写进 recording-settings.json，
+	// 原生 helper 和浏览器后备路径都按它跑（helper 自己开麦，浏览器约束到不了它）。
+	it("shows smart denoise on by default and stores the choice when switched off", async () => {
+		const { getRecordingPrefs, setRecordingPrefs } = stubRecordingPrefs({ micEnabled: true });
+		renderRecStage();
+		await waitFor(() => expect(getRecordingPrefs).toHaveBeenCalled());
+
+		const button = pill("rec.smartDenoise");
+		expect(button).toHaveAttribute("aria-pressed", "true");
+
+		fireEvent.click(button);
+
+		expect(setRecordingPrefs).toHaveBeenCalledWith({ micDenoise: false });
+		expect(pill("rec.smartDenoise")).toHaveAttribute("aria-pressed", "false");
+		// 每个开关都给一句反馈，不是默默换状态。
+		expect(toast.info).toHaveBeenCalledWith("rec.smartDenoiseOff");
+	});
+
+	it("reads a stored smart-denoise choice instead of defaulting it back on", async () => {
+		stubRecordingPrefs({ micEnabled: true, micDenoise: false });
+		renderRecStage();
+		await waitFor(() => expect(pill("rec.smartDenoise")).toHaveAttribute("aria-pressed", "false"));
+	});
+
+	// 关着麦克风时这一行仍要在：它是给「下一次录制」定的，不该跟着麦克风开关消失。
+	it("keeps the smart-denoise row reachable while the microphone is off", async () => {
+		stubRecordingPrefs({ micEnabled: false });
+		renderRecStage();
+		await screen.findByText("rec.smartDenoise");
+		expect(screen.queryByText("rec.smartDenoise")).not.toBeNull();
+	});
 });

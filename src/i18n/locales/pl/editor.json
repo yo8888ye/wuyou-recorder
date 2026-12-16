@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "Folder nagrań",
 		"resetRecordingsFolder": "Przywróć domyślny",
-		"recordingsFolderFailed": "Nie udało się przełączyć na ten folder"
+		"recordingsFolderFailed": "Nie udało się przełączyć na ten folder",
+		"smartDenoise": "Inteligentne redukcja szumów",
+		"smartDenoiseShort": "Szum tła",
+		"smartDenoiseTip": "Wycisza jednostajny szum klimatyzacji lub wentylatora, nie ruszając głosu. Działa podczas nagrywania, więc nie da się tego cofnąć później.",
+		"smartDenoiseOn": "Redukcja szumów włączona: jednostajny szum tła jest wyciszany.",
+		"smartDenoiseOff": "Redukcja szumów wyłączona: nagranie zachowuje surowy szum mikrofonu."
 	},
 	"mediaStage": {
 		"library": "Media library",

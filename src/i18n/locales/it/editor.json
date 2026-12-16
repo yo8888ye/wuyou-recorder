@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "Cartella registrazioni",
 		"resetRecordingsFolder": "Ripristina predefinito",
-		"recordingsFolderFailed": "Impossibile passare a quella cartella"
+		"recordingsFolderFailed": "Impossibile passare a quella cartella",
+		"smartDenoise": "Riduzione del rumore intelligente",
+		"smartDenoiseShort": "Rumore di fondo",
+		"smartDenoiseTip": "Attenua il ronzio costante di condizionatore o ventola e lascia intatta la voce. Si applica durante la registrazione, quindi non si può togliere dopo.",
+		"smartDenoiseOn": "Riduzione del rumore attiva: il rumore di fondo costante viene attenuato.",
+		"smartDenoiseOff": "Riduzione del rumore disattivata: la registrazione mantiene il rumore grezzo del microfono."
 	},
 	"mediaStage": {
 		"library": "Media library",

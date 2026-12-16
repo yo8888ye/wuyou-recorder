@@ -206,6 +206,7 @@
 		"markNowHint": "When the slideshow page cannot be read: after finishing a slide, press this to mark the page in this take",
 		"paneHelp": "Jedno souvislé natáčení rozdělené na stránky v místech změny snímku. Každý řádek je jedna stránka: klik tam přeskočí, ↻ přetočí jen tuto stránku (ostatní zůstanou), 🗑 smaže jen značku stránky, ani snímek obrazu. Pokud se prezentace nikdy nenačetla, použijte „Značku stránky zde“ u přehrávací hlavy.",
 		"paneTip": "Klik na řádek = skočit tam · ↻ přetočit tuto stránku · 🗑 smazat jen značku",
-		"armed": "Připraveno: čeká přetočení stránky {{index}}"
+		"armed": "Připraveno: čeká přetočení stránky {{index}}",
+		"playPage": "Přehrát tuto stránku"
 	}
 }

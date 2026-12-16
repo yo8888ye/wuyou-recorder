@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "Dossier des enregistrements",
 		"resetRecordingsFolder": "Réinitialiser par défaut",
-		"recordingsFolderFailed": "Impossible de passer à ce dossier"
+		"recordingsFolderFailed": "Impossible de passer à ce dossier",
+		"smartDenoise": "Réduction de bruit intelligente",
+		"smartDenoiseShort": "Bruit de fond",
+		"smartDenoiseTip": "Atténue le ronronnement constant d'une climatisation ou d'un ventilateur sans toucher à la voix. Appliqué pendant l'enregistrement : impossible à retirer ensuite.",
+		"smartDenoiseOn": "Réduction de bruit active : le bruit de fond constant est atténué.",
+		"smartDenoiseOff": "Réduction de bruit désactivée : l'enregistrement garde le bruit brut du micro."
 	},
 	"mediaStage": {
 		"library": "Media library",

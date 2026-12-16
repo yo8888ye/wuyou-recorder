@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "Kayıt klasörü",
 		"resetRecordingsFolder": "Varsayılana sıfırla",
-		"recordingsFolderFailed": "O klasöre geçilemedi"
+		"recordingsFolderFailed": "O klasöre geçilemedi",
+		"smartDenoise": "Akıllı gürültü azaltma",
+		"smartDenoiseShort": "Taban gürültü",
+		"smartDenoiseTip": "Klima veya fanın sürekli uğultusunu keser, sesinize dokunmaz. Kayıt sırasında uygulanır, sonradan geri alınamaz.",
+		"smartDenoiseOn": "Gürültü azaltma açık: sürekli taban gürültü bastırılıyor.",
+		"smartDenoiseOff": "Gürültü azaltma kapalı: kayıt mikrofonun ham gürültüsünü korur."
 	},
 	"mediaStage": {
 		"library": "Media library",

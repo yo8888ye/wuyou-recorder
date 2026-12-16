@@ -206,6 +206,7 @@
 		"markNowHint": "When the slideshow page cannot be read: after finishing a slide, press this to mark the page in this take",
 		"paneHelp": "Một bản ghi liên tục, được cắt thành từng trang tại mỗi lần chuyển slide. Mỗi dòng là một trang: bấm để nhảy tới, ↻ chỉ ghi lại trang đó (các trang khác giữ nguyên), 🗑 chỉ xoá dấu trang, không mất một khung hình. Nếu bài trình chiếu chưa từng được nhận diện, dùng «Đánh dấu một trang tại đây» ở đầu phát.",
 		"paneTip": "Bấm dòng = nhảy tới trang đó · ↻ ghi lại trang này · 🗑 chỉ xoá dấu",
-		"armed": "Đã đánh dấu: chờ ghi lại trang {{index}}"
+		"armed": "Đã đánh dấu: chờ ghi lại trang {{index}}",
+		"playPage": "Phát trang này"
 	}
 }

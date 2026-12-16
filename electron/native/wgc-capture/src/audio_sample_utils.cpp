@@ -898,6 +898,7 @@ AudioMixer::AudioMixer(
     bool includeSystem,
     bool includeMicrophone,
     double microphoneGain,
+    bool microphoneDenoise,
     OutputCallback output)
     : format_(format),
       systemFormat_(systemFormat),
@@ -905,7 +906,16 @@ AudioMixer::AudioMixer(
       includeSystem_(includeSystem),
       includeMicrophone_(includeMicrophone),
       microphoneGain_(microphoneGain),
-      output_(std::move(output)) {}
+      microphoneDenoiseEnabled_(microphoneDenoise),
+      output_(std::move(output)) {
+    // 降噪跑在 MIX 的目标格式上：先按目标格式配置一次，之后每包就地处理。
+    microphoneDenoise_.configure(
+        format_.sampleRate,
+        format_.channels,
+        format_.bitsPerSample / 8,
+        format_.subtype == MFAudioFormat_Float,
+        microphoneDenoise);
+}
 
 AudioMixer::~AudioMixer() {
     stop();
@@ -1019,9 +1029,11 @@ void AudioMixer::pushMicrophone(const BYTE* data, DWORD byteCount) {
         // in: the queue would hold a flat-topped signal and the mix would add
         // further distortion on top of it, with whatever headroom the opposite
         // polarity of the system stream offered already destroyed.
+        // 降噪在麦克风包里就地做（转换到目标格式之后、进队列之前）：系统声不进这条
+        // 路径，混音的回授也不可能被这个开关影响。
         append(
             microphoneQueue_, microphoneStarved_, data, byteCount, microphoneFormat_, 1.0,
-            microphoneDecimator_);
+            microphoneDecimator_, microphoneDenoiseEnabled_ ? &microphoneDenoise_ : nullptr);
     }
     cv_.notify_all();
 }
@@ -1049,6 +1061,9 @@ void AudioMixer::append(
     }
 
     convertAudioWithGain(data, byteCount, sourceFormat, format_, gain, gainBuffer_, decimator);
+    if (denoise) {
+        denoise->processBytes(gainBuffer_.data(), gainBuffer_.size());
+    }
     // A source that ran dry is coming back: loopback after a silence, or a device
     // that stalled for longer than the cushion. Its packet belongs at now, which
     // is as far ahead of what mixLoop has taken as real time is -- the cushion

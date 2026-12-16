@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "녹화 폴더",
 		"resetRecordingsFolder": "기본값으로 재설정",
-		"recordingsFolderFailed": "해당 폴더로 전환하지 못했습니다"
+		"recordingsFolderFailed": "해당 폴더로 전환하지 못했습니다",
+		"smartDenoise": "스마트 노이즈 제거",
+		"smartDenoiseShort": "저잡음",
+		"smartDenoiseTip": "에어컨이나 선풍기 같은 지속음을 줄이고 목소리는 건드리지 않습니다. 녹음 중에 적용되므로 나중에 되돌릴 수 없습니다.",
+		"smartDenoiseOn": "스마트 노이즈 제거 켜짐: 일정한 잡음이 줄어듭니다.",
+		"smartDenoiseOff": "스마트 노이즈 제거 꺼짐: 마이크 원음으로 녹음됩니다."
 	},
 	"mediaStage": {
 		"library": "Media library",

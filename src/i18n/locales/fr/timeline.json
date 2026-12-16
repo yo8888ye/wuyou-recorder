@@ -206,6 +206,7 @@
 		"markNowHint": "When the slideshow page cannot be read: after finishing a slide, press this to mark the page in this take",
 		"paneHelp": "Un enregistrement continu, découpé en pages à chaque changement de diapositive. Chaque ligne est une page : un clic y amène, ↻ réenregistre uniquement cette page (les autres ne bougent pas), 🗑 retire seulement le repère de page, pas une image. Si le diaporama n’a jamais été détecté, utilisez « Marquer une page ici » à la tête de lecture.",
 		"paneTip": "Clic = aller à cette page · ↻ réenregistrer cette page · 🗑 retirer le repère seulement",
-		"armed": "En attente : réenregistrement de la page {{index}}"
+		"armed": "En attente : réenregistrement de la page {{index}}",
+		"playPage": "Lire cette page"
 	}
 }

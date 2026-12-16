@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "录制文件夹",
 		"resetRecordingsFolder": "恢复默认设置",
-		"recordingsFolderFailed": "无法切换到该文件夹"
+		"recordingsFolderFailed": "无法切换到该文件夹",
+		"smartDenoise": "智能降噪",
+		"smartDenoiseShort": "压底噪",
+		"smartDenoiseTip": "压掉空调、风扇这类持续的嗡嗡声，人声不动：录之前就生效，录完再进后期也改不了。",
+		"smartDenoiseOn": "已打开智能降噪：稳态底噪会被压下去。",
+		"smartDenoiseOff": "已关闭智能降噪：录的是麦克风原声，底噪会保留。"
 	},
 	"mediaStage": {
 		"library": "素材库",

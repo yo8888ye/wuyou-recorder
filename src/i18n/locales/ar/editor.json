@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "مجلد التسجيلات",
 		"resetRecordingsFolder": "إعادة التعيين إلى الافتراضي",
-		"recordingsFolderFailed": "تعذّر التبديل إلى هذا المجلد"
+		"recordingsFolderFailed": "تعذّر التبديل إلى هذا المجلد",
+		"smartDenoise": "تقليل الضوضاء الذكي",
+		"smartDenoiseShort": "ضجيج الخلفية",
+		"smartDenoiseTip": "يُخفض الأزيز الثابت من المكيّف أو المروحة دون المساس بالصوت. يُطبّق أثناء التسجيل، فلا يمكن إلغاؤه بعده.",
+		"smartDenoiseOn": "تقليل الضوضاء مفعّل: يُخفض ضجيج الخلفية الثابت.",
+		"smartDenoiseOff": "تقليل الضوضاء متوقف: يحفظ التسجيل ضجيج الميكروفون الأصلي."
 	},
 	"mediaStage": {
 		"library": "Media library",

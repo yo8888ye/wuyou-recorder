@@ -58,6 +58,11 @@ import {
 import { firstTimelineBusyView } from "@/lib/ai-edition/transcription/status";
 import { matchesShortcut } from "@/lib/shortcuts";
 import { subscribeFacetRequest } from "@/lib/ai-edition/ui/facetRequest";
+import {
+	type PagePlayRequest,
+	subscribePagePlayRequest,
+	takePendingPagePlayRequest,
+} from "@/lib/ai-edition/ui/pagePlayback";
 import { formatSec } from "@/lib/ai-edition/timeline/format";
 import { useSlideMarks } from "@/lib/slides/useSlideMarks";
 import { nativeBridgeClient } from "@/native";
@@ -642,12 +647,38 @@ export function NewEditorShell() {
 		[setCurrentTime, canSeek],
 	);
 
+// 页目录缩略图上的播放键：只演这一页，到页尾自己停（「这一页重录对不对」靠看这一段）。
+	// null = 没有正在进行的「按页播放」。
+	const pageStopAtRef = useRef<number | null>(null);
 	const handleTimeChange = useCallback(
 		(timeSec: number) => {
 			setCurrentTime(timeSec);
+			const stopAt = pageStopAtRef.current;
+			if (stopAt != null && timeSec >= stopAt) {
+				pageStopAtRef.current = null;
+				videoElement?.pause();
+			}
 		},
-		[setCurrentTime],
+		[setCurrentTime, videoElement],
 	);
+
+	// 页目录里点了「播放这一页」：跳过去、开始播，并把页尾记成停点。
+	useEffect(() => {
+		const startPagePlay = (request: PagePlayRequest) => {
+			if (!videoElement) return false;
+			pageStopAtRef.current = request.endSec;
+			handleSeek(request.startSec, false);
+			void videoElement.play().catch(() => {
+				// 自动播放策略或换片打断了 play：没播起来也不需要收拾什么
+			});
+			return true;
+		};
+		const unsubscribe = subscribePagePlayRequest(startPagePlay);
+		// 编辑器还没挂载时点的播放键：那条请求留给这里补做一次。
+		const missed = takePendingPagePlayRequest();
+		if (missed) startPagePlay(missed);
+		return unsubscribe;
+	}, [videoElement, handleSeek]);
 
 	// Same race as `useSequentialTimelineOps` — see that file's header. `insertClipAt` is a
 	// read-modify-write of the whole document, so two adds in flight at once both read the
@@ -738,6 +769,8 @@ export function NewEditorShell() {
 		// Resume the microphone and picture together from the voiceover bar.
 		if (voiceoverPausedRef.current) return;
 		if (!videoElement) return;
+		// 手动播放不受「按页播放」的页尾限制。
+		pageStopAtRef.current = null;
 		if (videoElement.paused) {
 			const playhead = useProjectStore.getState().currentTimeSec;
 			const duration = totalVirtualDuration(clipsForEndedRef.current);

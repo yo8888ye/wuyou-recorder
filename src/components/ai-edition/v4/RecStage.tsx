@@ -9,6 +9,7 @@ import {
 	Mic as MicOn,
 	MonitorSmartphone,
 	MousePointer2,
+	Sparkles,
 	Volume2,
 	VolumeX,
 	ZoomIn,
@@ -42,6 +43,8 @@ interface RecordingPrefsState {
 	cursorCaptureMode: "editable-overlay" | "system";
 	hideDesktopIcons: boolean;
 	autoZoomEnabled: boolean;
+	micDenoise: boolean;
+	micAutoGain: boolean;
 }
 
 const DEFAULT_PREFS: RecordingPrefsState = {
@@ -55,6 +58,8 @@ const DEFAULT_PREFS: RecordingPrefsState = {
 	cursorCaptureMode: "editable-overlay",
 	hideDesktopIcons: false,
 	autoZoomEnabled: true,
+	micDenoise: true,
+	micAutoGain: false,
 };
 
 /** The last segment of a Windows or POSIX path; a drive root keeps its letter. */
@@ -584,6 +589,33 @@ export function RecStage({
 								>
 									{prefs.micEnabled ? t("rec.on") : t("rec.off")}
 								</button>
+							</div>
+						</div>
+					) : null}
+
+					{canRecordMicrophone() ? (
+						<div className={styles.recRow}>
+							<div id={rowLabelId("denoise")} className={styles.recRowLabel}>
+								<Sparkles size={15} />
+								{t("rec.smartDenoise")}
+							</div>
+							<div className={styles.recRowControl}>
+								<span className={styles.recRowMuted}>{t("rec.smartDenoiseShort")}</span>
+								<Tooltip content={t("rec.smartDenoiseTip")} side="top">
+									<button
+										type="button"
+										className={`${styles.recToggleBtn}${prefs.micDenoise ? ` ${styles.on}` : ""}`}
+										aria-labelledby={rowLabelId("denoise")}
+										aria-pressed={prefs.micDenoise}
+										onClick={() => {
+											const next = !prefs.micDenoise;
+											updatePrefs({ micDenoise: next });
+											toast.info(next ? t("rec.smartDenoiseOn") : t("rec.smartDenoiseOff"));
+										}}
+									>
+										{prefs.micDenoise ? t("rec.on") : t("rec.off")}
+									</button>
+								</Tooltip>
 							</div>
 						</div>
 					) : null}

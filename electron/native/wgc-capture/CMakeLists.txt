@@ -38,6 +38,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_executable(wgc-capture
   src/audio_sample_utils.cpp
   src/audio_sample_utils.h
+  src/mic_denoise.cpp
+  src/mic_denoise.h
   src/capture_session.h
   src/desktop_icon_cover.cpp
   src/desktop_icon_cover.h
@@ -116,6 +118,8 @@ target_link_libraries(cursor-sampler PRIVATE
 add_executable(audio_sample_utils_test
   src/audio_sample_utils.cpp
   src/audio_sample_utils.h
+  src/mic_denoise.cpp
+  src/mic_denoise.h
   src/audio_sample_utils_test.cpp
 )
 
@@ -136,6 +140,15 @@ target_link_libraries(audio_sample_utils_test PRIVATE
   ole32
   winmm
 )
+
+# 降噪本身是纯 C++，这条测试不带 Windows 依赖，CI 里和 audio_sample_utils_test 一起跑。
+add_executable(mic_denoise_test
+  src/mic_denoise.cpp
+  src/mic_denoise.h
+  src/mic_denoise_test.cpp
+)
+target_compile_definitions(mic_denoise_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_options(mic_denoise_test PRIVATE /EHsc /W4 /utf-8)
 
 add_executable(webcam_format_test
   src/webcam_format.cpp

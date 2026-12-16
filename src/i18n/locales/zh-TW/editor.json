@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "錄製資料夾",
 		"resetRecordingsFolder": "重設為預設值",
-		"recordingsFolderFailed": "無法切換到該資料夾"
+		"recordingsFolderFailed": "無法切換到該資料夾",
+		"smartDenoise": "智慧降噪",
+		"smartDenoiseShort": "壓底噪",
+		"smartDenoiseTip": "壓掉空調、風扇這類持續的嗡嗡聲，人聲不動：錄之前就生效，錄完再進後期也改不了。",
+		"smartDenoiseOn": "已開啟智慧降噪：穩態底噪會被壓下去。",
+		"smartDenoiseOff": "已關閉智慧降噪：錄的是麥克風原聲，底噪會保留。"
 	},
 	"mediaStage": {
 		"library": "素材庫",

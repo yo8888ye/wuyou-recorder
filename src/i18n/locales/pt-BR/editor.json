@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "Pasta de gravações",
 		"resetRecordingsFolder": "Redefinir para o padrão",
-		"recordingsFolderFailed": "Não foi possível mudar para essa pasta"
+		"recordingsFolderFailed": "Não foi possível mudar para essa pasta",
+		"smartDenoise": "Redução de ruído inteligente",
+		"smartDenoiseShort": "Ruído de fundo",
+		"smartDenoiseTip": "Atenua o zumbido constante do ar-condicionado ou do ventilador e não mexe na voz. Aplicado durante a gravação, então não dá para remover depois.",
+		"smartDenoiseOn": "Redução de ruído ativada: o ruído de fundo constante é atenuado.",
+		"smartDenoiseOff": "Redução de ruído desativada: a gravação mantém o ruído original do microfone."
 	},
 	"mediaStage": {
 		"library": "Media library",

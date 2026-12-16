@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "پوشهٔ ضبط‌ها",
 		"resetRecordingsFolder": "بازنشانی به پیش‌فرض",
-		"recordingsFolderFailed": "انتخاب این پوشه ممکن نشد"
+		"recordingsFolderFailed": "انتخاب این پوشه ممکن نشد",
+		"smartDenoise": "کاهش هوشمند نویز",
+		"smartDenoiseShort": "نویز زمینه",
+		"smartDenoiseTip": "وزوز یکنواخت کولر یا پنکه را کم می‌کند و به صدا کاری ندارد. هنگام ضبط اعمال می‌شود، پس بعداً قابل برگشت نیست.",
+		"smartDenoiseOn": "کاهش نویز روشن است: نویز یکنواخت زمینه کم می‌شود.",
+		"smartDenoiseOff": "کاهش نویز خاموش است: ضبط نویز خام میکروفون را نگه می‌دارد."
 	},
 	"mediaStage": {
 		"library": "Media library",

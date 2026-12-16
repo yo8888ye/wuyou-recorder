@@ -23,6 +23,8 @@ export type NativeWindowsRecordingRequest = {
 			deviceId?: string;
 			deviceName?: string;
 			gain: number;
+			/** 「智能降噪」：helper 在麦克风进入混音前就地跑高通 + 软膝噪声闸。 */
+			denoise?: boolean;
 		};
 	};
 	webcam: {

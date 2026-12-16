@@ -62,6 +62,26 @@ describe("app settings store", () => {
 		);
 	});
 
+	// 「智能降噪」：老设置文件里没有这个键时读作「开」（这正是它一直以来的行为），
+	// 关掉后要能跨重启留住——否则老师每次开录都要再关一遍。
+	it("reads a missing smart-denoise key as on and persists the choice", () => {
+		const dir = temp();
+		const file = path.join(dir, "recording-settings.json");
+		const store = new AppSettingsStore(dir);
+		expect(store.getSnapshot().recording.micDenoise).toBe(true);
+		expect(store.getSnapshot().recording.micAutoGain).toBe(false);
+
+		store.setRecordingPreferences({ micDenoise: false });
+		expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ micDenoise: false });
+		expect(new AppSettingsStore(dir).getSnapshot().recording.micDenoise).toBe(false);
+
+		writeFileSync(file, JSON.stringify({ micEnabled: true }), "utf8");
+		expect(store.getSnapshot().recording.micDenoise).toBe(true);
+		// 写坏的类型不会被当成「开」或「关」猜过去：读回默认值。
+		writeFileSync(file, JSON.stringify({ micDenoise: 1 }), "utf8");
+		expect(store.getSnapshot().recording.micDenoise).toBe(true);
+	});
+
 	it("stores the last source beside the recording preferences", () => {
 		const dir = temp();
 		const store = new AppSettingsStore(dir);

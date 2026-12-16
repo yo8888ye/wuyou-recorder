@@ -24,6 +24,8 @@ const defaults: RecordingPrefs = {
 	cursorCaptureMode: "editable-overlay",
 	hideDesktopIcons: false,
 	autoZoomEnabled: true,
+	micDenoise: true,
+	micAutoGain: false,
 };
 let dir: string;
 beforeEach(() => {
@@ -59,12 +61,13 @@ describe("recording preferences IPC", () => {
 		expect(first.get().micEnabled).toBe(false);
 		expect(first.get().camDeviceName).toBeNull();
 		expect(first.set({ camDeviceName: "Camera A" }).camDeviceName).toBe("Camera A");
-		first.set({ micEnabled: true, micDeviceId: "temporary-device" });
+		first.set({ micEnabled: true, micDeviceId: "temporary-device", micDenoise: false });
 		const disk = JSON.parse(readFileSync(path.join(dir, "recording-settings.json"), "utf8"));
 		expect(disk).toMatchObject({
 			camDeviceName: "Camera A",
 			micEnabled: true,
 			micDeviceId: "temporary-device",
+			micDenoise: false,
 		});
 		const restarted = start();
 		expect(restarted.get()).toEqual({
@@ -72,6 +75,7 @@ describe("recording preferences IPC", () => {
 			camDeviceName: "Camera A",
 			micEnabled: true,
 			micDeviceId: "temporary-device",
+			micDenoise: false,
 		});
 		restarted.set({ camDeviceName: "Camera B" });
 		expect(start().get().camDeviceName).toBe("Camera B");

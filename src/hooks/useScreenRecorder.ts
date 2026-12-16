@@ -330,6 +330,9 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	const [elapsedSeconds, setElapsedSeconds] = useState(0);
 	const [microphoneEnabled, setMicrophoneEnabled] = useState(false);
 	const [microphoneDeviceId, setMicrophoneDeviceId] = useState<string | undefined>(undefined);
+	/** 智能降噪：缺省 on（沿用旧行为），设置面板可关。 */
+	const [microphoneDenoise, setMicrophoneDenoise] = useState(true);
+	const [microphoneAutoGain, setMicrophoneAutoGain] = useState(false);
 	const [microphoneDeviceName, setMicrophoneDeviceName] = useState<string | undefined>(undefined);
 	const [webcamDeviceId, setWebcamDeviceId] = useState<string | undefined>(undefined);
 	const [webcamQuality, setWebcamQuality] = useState<WebcamQualityId>(DEFAULT_WEBCAM_QUALITY);
@@ -364,6 +367,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			camQuality?: WebcamQualityId | null;
 			systemAudioEnabled: boolean;
 			cursorCaptureMode: CursorCaptureMode;
+			micDenoise?: boolean;
+			micAutoGain?: boolean;
 		}) => {
 			if (cancelled) return;
 			// Not applied where a take cannot record the microphone (#700): it would ask
@@ -371,6 +376,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			setMicrophoneEnabled(prefs.micEnabled && canRecordMicrophone());
 			setMicrophoneDeviceId(prefs.micDeviceId ?? undefined);
 			setMicrophoneDeviceName(prefs.micDeviceName ?? undefined);
+			setMicrophoneDenoise(prefs.micDenoise ?? true);
+			setMicrophoneAutoGain(prefs.micAutoGain ?? false);
 			const isCliRecord =
 				typeof window !== "undefined" &&
 				new URLSearchParams(window.location.search).get("windowType") === "cli-record";
@@ -1601,6 +1608,9 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 						deviceName: isPhoneMicId(microphoneDeviceId) ? undefined : microphoneDeviceName,
 						// Boosted only when the mic has to sit over system audio.
 						gain: nativeMicrophoneGain(systemAudioEnabled),
+						// 设置面板的「智能降噪」：原生 helper 自己开麦克风，浏览器那套
+						// noiseSuppression 约束到不了它那里，所以这个开关必须随请求带过去。
+						denoise: microphoneDenoise,
 					},
 				},
 				webcam: {
@@ -2353,17 +2363,19 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 						microphoneFromPhone.current = false;
 						try {
 							return await navigator.mediaDevices.getUserMedia({
+								// 智能降噪 / 自动增益都走设置面板（见 RecStage 的「智能降噪」开关）：
+								// 以前这三项写死全开，老师没法选原声，也没法躲开 NS 的「水下音」。
 								audio: microphoneDeviceId && !phoneMicSelected
 									? {
 											deviceId: { exact: microphoneDeviceId },
 											echoCancellation: true,
-											noiseSuppression: true,
-											autoGainControl: true,
+											noiseSuppression: microphoneDenoise,
+											autoGainControl: microphoneAutoGain,
 										}
 									: {
 											echoCancellation: true,
-											noiseSuppression: true,
-											autoGainControl: true,
+											noiseSuppression: microphoneDenoise,
+											autoGainControl: microphoneAutoGain,
 										},
 								video: false,
 							});

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mic_denoise.h"
 #include "mf_encoder.h"
 
 #include <Windows.h>
@@ -230,6 +231,7 @@ public:
         bool includeSystem,
         bool includeMicrophone,
         double microphoneGain,
+        bool microphoneDenoise,
         OutputCallback output);
     ~AudioMixer();
 
@@ -251,7 +253,8 @@ private:
         DWORD byteCount,
         const AudioInputFormat& sourceFormat,
         double gain,
-        AudioDecimatorState& decimator);
+        AudioDecimatorState& decimator,
+        MicrophoneDenoise* denoise = nullptr);
     bool pop(std::vector<BYTE>& queue, bool& starved, std::vector<BYTE>& chunk, size_t byteCount);
     void resetSources();
     void mixLoop();
@@ -262,6 +265,9 @@ private:
     bool includeSystem_ = false;
     bool includeMicrophone_ = false;
     double microphoneGain_ = 1.0;
+    // 麦克风「智能降噪」：只在麦克风流上跑，系统声原样走。
+    MicrophoneDenoise microphoneDenoise_{};
+    bool microphoneDenoiseEnabled_ = false;
     OutputCallback output_;
     std::mutex mutex_;
     std::condition_variable cv_;

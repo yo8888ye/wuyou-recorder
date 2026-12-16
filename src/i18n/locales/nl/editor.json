@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "Map voor opnames",
 		"resetRecordingsFolder": "Standaard herstellen",
-		"recordingsFolderFailed": "Kon niet overschakelen naar die map"
+		"recordingsFolderFailed": "Kon niet overschakelen naar die map",
+		"smartDenoise": "Slimme ruisonderdrukking",
+		"smartDenoiseShort": "Ruisvloer",
+		"smartDenoiseTip": "Demt het gelijkmatige gebrom van airco of ventilator en laat de stem met rust. Wordt tijdens de opname toegepast, dus daarna niet meer terug te draaien.",
+		"smartDenoiseOn": "Ruisonderdrukking aan: de gelijkmatige ruisvloer wordt gedempt.",
+		"smartDenoiseOff": "Ruisonderdrukking uit: de opname behoudt de ruwe microfoonruis."
 	},
 	"mediaStage": {
 		"library": "Media library",

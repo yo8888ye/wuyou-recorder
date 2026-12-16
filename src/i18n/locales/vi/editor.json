@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "Thư mục bản ghi",
 		"resetRecordingsFolder": "Đặt lại về mặc định",
-		"recordingsFolderFailed": "Không thể chuyển sang thư mục đó"
+		"recordingsFolderFailed": "Không thể chuyển sang thư mục đó",
+		"smartDenoise": "Giảm ồn thông minh",
+		"smartDenoiseShort": "Nền ồn",
+		"smartDenoiseTip": "Cắt tiếng ù đều của máy lạnh hoặc quạt, không đụng vào giọng nói. Áp dụng ngay khi ghi nên sau đó không gỡ được.",
+		"smartDenoiseOn": "Đã bật giảm ồn: tiếng ồn nền đều đặn bị nén lại.",
+		"smartDenoiseOff": "Đã tắt giảm ồn: bản ghi giữ nguyên tiếng ồn gốc của micro."
 	},
 	"mediaStage": {
 		"library": "Media library",

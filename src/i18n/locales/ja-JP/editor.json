@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "録画フォルダー",
 		"resetRecordingsFolder": "デフォルトに戻す",
-		"recordingsFolderFailed": "そのフォルダーに切り替えられませんでした"
+		"recordingsFolderFailed": "そのフォルダーに切り替えられませんでした",
+		"smartDenoise": "スマートノイズ除去",
+		"smartDenoiseShort": "暗騒音",
+		"smartDenoiseTip": "エアコンやファンのような持続音だけを抑え、声は変えません。録音時に掛かるので、あとから外すことはできません。",
+		"smartDenoiseOn": "スマートノイズ除去をオン：定常的な暗騒音を抑えます。",
+		"smartDenoiseOff": "スマートノイズ除去をオフ：マイクの原音のまま録音します。"
 	},
 	"mediaStage": {
 		"library": "Media library",

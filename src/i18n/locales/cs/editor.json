@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "Složka pro nahrávky",
 		"resetRecordingsFolder": "Obnovit výchozí",
-		"recordingsFolderFailed": "Přepnutí do této složky se nezdařilo"
+		"recordingsFolderFailed": "Přepnutí do této složky se nezdařilo",
+		"smartDenoise": "Chytré potlačení šumu",
+		"smartDenoiseShort": "Šum pozadí",
+		"smartDenoiseTip": "Potlačí stálé hučení klimatizace nebo ventilátoru a hlas nechá být. Působí už při nahrávání, takže se to později nedá vypnout.",
+		"smartDenoiseOn": "Potlačení šumu zapnuto: stálý šum pozadí je potlačen.",
+		"smartDenoiseOff": "Potlačení šumu vypnuto: nahrávka si nechá surový šum mikrofonu."
 	},
 	"mediaStage": {
 		"library": "Media library",

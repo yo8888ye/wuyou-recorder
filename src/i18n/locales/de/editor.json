@@ -145,7 +145,12 @@
 		},
 		"recordingsFolder": "Ordner für Aufnahmen",
 		"resetRecordingsFolder": "Auf Standard zurücksetzen",
-		"recordingsFolderFailed": "Wechsel zu diesem Ordner fehlgeschlagen"
+		"recordingsFolderFailed": "Wechsel zu diesem Ordner fehlgeschlagen",
+		"smartDenoise": "Intelligente Rauschunterdrückung",
+		"smartDenoiseShort": "Grundrauschen",
+		"smartDenoiseTip": "Dämpft das gleichmäßige Brummen von Klimaanlage oder Lüfter und lässt die Stimme unangetastet. Wirkt während der Aufnahme, danach nicht mehr rückgängig zu machen.",
+		"smartDenoiseOn": "Rauschunterdrückung an: das gleichmäßige Grundrauschen wird gedämpft.",
+		"smartDenoiseOff": "Rauschunterdrückung aus: die Aufnahme behält das rohe Mikrofonrauschen."
 	},
 	"mediaStage": {
 		"library": "Media library",
