@@ -1045,7 +1045,8 @@ void AudioMixer::append(
     DWORD byteCount,
     const AudioInputFormat& sourceFormat,
     double gain,
-    AudioDecimatorState& decimator) {
+    AudioDecimatorState& decimator,
+    MicrophoneDenoise* denoise) {
     if (!data || byteCount == 0) {
         return;
     }
