@@ -1,10 +1,11 @@
 import { BookmarkPlus, RotateCcw, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { toFileUrl } from "@/components/video-editor/projectPersistence";
 import { useScopedT } from "@/contexts/I18nContext";
 import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
 import { formatSec } from "@/lib/ai-edition/timeline/format";
+import { subscribeFacetRequest } from "@/lib/ai-edition/ui/facetRequest";
 import { slidePageAt } from "@/lib/slides/slideMarks";
 import { useSlideMarks } from "@/lib/slides/useSlideMarks";
 import styles from "./v4/SlidePages.module.css";
@@ -32,8 +33,10 @@ export function SlidePageStrip() {
 	const projectId = useProjectStore((s) => s.document?.project.id ?? null);
 	const { videoPath, file, pages, addMarkAt, removeMarkAt } = useSlideMarks();
 	const [armedPage, setArmedPage] = useState<number | null>(null);
-	// 没有视频（空工程）就没什么可分的页：这时整块不出现是对的。
-	if (!videoPath) return null;
+	// 时间轴上点了页段，会 request 到「转录」并带上页起点：这里滚到那一行、闪一下。
+	// 那一行原本可能滚动区外面，不滚过去等于什么都没发生。
+	const rowRefs = useRef(new Map<number, HTMLDivElement>());
+	const [flashStartSec, setFlashStartSec] = useState<number | null>(null);
 	const active = slidePageAt(pages, currentTimeSec);
 	const total = file?.total || pages.reduce((max, page) => Math.max(max, page.total), 0);
 
@@ -56,6 +59,28 @@ export function SlidePageStrip() {
 		await globalThis.window?.electronAPI?.clearPageRetake?.();
 		setArmedPage(null);
 	};
+
+	// 时间轴上「点页段」/「右键重录」在这里落地：定位 + 必要的挂号。
+	// 依赖里带 pages 与 arm，是因为请求发出的时刻列表可能已经变了（刚删过一页）。
+	useEffect(
+		() =>
+			subscribeFacetRequest((request) => {
+				if (request.facet !== "transcript" || request.pageStartSec == null) return;
+				const page = pages.find(
+					(candidate) => Math.abs(candidate.startSec - (request.pageStartSec ?? 0)) < 0.01,
+				);
+				if (!page) return;
+				setFlashStartSec(page.startSec);
+				rowRefs.current.get(page.startSec)?.scrollIntoView({ block: "nearest" });
+				if (request.arm) void arm(page.index, page.startSec, page.endSec);
+				window.setTimeout(() => setFlashStartSec(null), 1600);
+			}),
+		[pages, arm],
+	);
+
+	// 没有视频（空工程）就没什么可分的页：这时整块不出现是对的。
+	// 放在所有 hook 之后：下面的 effect 订阅了时间轴的请求，提前 return 会让它有时不注册。
+	if (!videoPath) return null;
 
 	return (
 		<div className={styles.strip} data-testid="slide-page-strip">
@@ -96,7 +121,17 @@ export function SlidePageStrip() {
 						return (
 							<div
 								key={`${page.index}-${page.startSec}`}
-								className={`${styles.pageRow}${isActive ? ` ${styles.pageRowActive}` : ""}`}
+								ref={(node) => {
+									if (node) rowRefs.current.set(page.startSec, node);
+									else rowRefs.current.delete(page.startSec);
+								}}
+								className={[
+									styles.pageRow,
+									isActive ? styles.pageRowActive : "",
+									flashStartSec === page.startSec ? styles.pageRowFlash : "",
+								]
+									.filter(Boolean)
+									.join(" ")}
 								role="button"
 								tabIndex={0}
 								onClick={() => setCurrentTime(page.startSec)}
@@ -128,7 +163,7 @@ export function SlidePageStrip() {
 								<button
 									type="button"
 									className={styles.retake}
-									title={t("slidePage.retake")}
+									title={`${t("slidePage.retake")} · ${t("slidePage.retakeHint")}`}
 									aria-label={t("slidePage.retake")}
 									onClick={(event) => {
 										event.stopPropagation();

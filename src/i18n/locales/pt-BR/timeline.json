@@ -186,6 +186,9 @@
 	"slidePage": {
 		"title": "Páginas PPT",
 		"lane": "Páginas PPT",
+		"laneTip": "Clique para ir à página e abrir a lista dela à direita; clique com o botão direito para excluir ou regravar; passe o mouse para marcar uma página na posição de reprodução",
+		"markedAtToast": "Página marcada em {{time}}",
+		"segmentHint": "Clique = ir aqui e abrir a lista; botão direito = excluir / regravar",
 		"page": "Página {{index}}",
 		"total": "{{total}} páginas",
 		"addHere": "Marcar página aqui",

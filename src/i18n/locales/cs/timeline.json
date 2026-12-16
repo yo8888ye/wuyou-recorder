@@ -186,6 +186,9 @@
 	"slidePage": {
 		"title": "Snímky PPT",
 		"lane": "Snímky PPT",
+		"laneTip": "Klik skočí na stránku a otevře její seznam vpravo; pravé tlačítko smaže nebo nahraje znovu; najetím označíte stránku v místě přehrávání",
+		"markedAtToast": "Stránka označena v {{time}}",
+		"segmentHint": "Klik = přejít a otevřít seznam; pravé = smazat / nahrát znovu",
 		"page": "Snímek {{index}}",
 		"total": "{{total}} snímků",
 		"addHere": "Označit snímek zde",

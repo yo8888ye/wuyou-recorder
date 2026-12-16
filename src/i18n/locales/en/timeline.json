@@ -186,6 +186,9 @@
 	"slidePage": {
 		"title": "PPT pages",
 		"lane": "PPT pages",
+		"laneTip": "Click a page to jump to it and open its page list on the right; right-click to delete or retake; hover to mark a page at the playhead",
+		"markedAtToast": "Marked a page at {{time}}",
+		"segmentHint": "Click = jump here and open the page list; right-click = delete / retake",
 		"page": "Page {{index}}",
 		"total": "{{total}} pages",
 		"addHere": "Mark a page here",

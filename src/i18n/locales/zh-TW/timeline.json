@@ -186,6 +186,9 @@
 	"slidePage": {
 		"title": "PPT 分頁",
 		"lane": "PPT 頁段",
+		"laneTip": "點頁段跳到那一頁並打開右側分頁；右鍵可刪頁或重錄；游標停在這裡可在播放頭處記一頁",
+		"markedAtToast": "已在 {{time}} 記一頁",
+		"segmentHint": "點=跳到這一頁並打開右側分頁；右鍵=刪頁 / 重錄",
 		"page": "第 {{index}} 頁",
 		"total": "共 {{total}} 頁",
 		"addHere": "在這裡記一頁",

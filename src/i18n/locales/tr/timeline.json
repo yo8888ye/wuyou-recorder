@@ -186,6 +186,9 @@
 	"slidePage": {
 		"title": "PPT sayfaları",
 		"lane": "PPT sayfaları",
+		"laneTip": "Tıklamak o sayfaya atlar ve sağda sayfa listesini açar; sağ tık silme veya yeniden kayıt; fareyle üzerine gelince oynatma konumunda sayfa işaretlenir",
+		"markedAtToast": "{{time}} konumunda sayfa işaretlendi",
+		"segmentHint": "Tık = buraya git ve listeyi aç; sağ tık = sil / yeniden kaydet",
 		"page": "Sayfa {{index}}",
 		"total": "{{total}} sayfa",
 		"addHere": "Buraya sayfa işaretle",

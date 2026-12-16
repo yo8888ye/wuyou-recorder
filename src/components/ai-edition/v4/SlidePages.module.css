@@ -255,3 +255,102 @@
 .laneAdd:hover {
 	background: color-mix(in oklab, var(--accent) 10%, transparent);
 }
+
+/* 悬停在页段轨道上、跟着播放头浮出来的「记一页」。
+   放轨道里是因为它记的是「这一刻」，不是面板开关；播放头一动它就跟着走。 */
+.laneAddAt {
+	position: absolute;
+	top: 3px;
+	transform: translateX(-50%);
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	height: 18px;
+	padding: 0 6px;
+	border: 1px solid color-mix(in oklab, var(--accent) 55%, transparent);
+	border-radius: 5px;
+	background: white;
+	color: var(--accent);
+	font: 600 11px var(--font-body);
+	cursor: pointer;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+	z-index: 3;
+}
+
+.laneAddAt:hover {
+	background: color-mix(in oklab, var(--accent) 10%, white);
+}
+
+/* 右键页段弹出的两项菜单：位置跟着鼠标（`position: fixed` 才不会被轨道裁掉）。 */
+.menu {
+	position: fixed;
+	z-index: 50;
+	min-width: 132px;
+	padding: 4px;
+	border: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+	border-radius: 8px;
+	background: var(--surface-0, #fff);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.menuItem {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	height: 28px;
+	padding: 0 8px;
+	border: none;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--fg-2);
+	font: 500 12px var(--font-body);
+	text-align: left;
+	cursor: pointer;
+}
+
+.menuItem:hover {
+	background: color-mix(in oklab, var(--accent) 12%, transparent);
+	color: var(--accent);
+}
+
+.menuDanger:hover {
+	background: color-mix(in oklab, #ef4444 12%, transparent);
+	color: #ef4444;
+}
+
+/* 从时间轴跳过来时，那一行闪一下：否则面板滚过去，老师也不知道该看哪一条。 */
+.pageRowFlash {
+	animation: slidePageFlash 1.6s ease-out;
+}
+
+@keyframes slidePageFlash {
+	0% {
+		background: color-mix(in oklab, var(--accent) 34%, transparent);
+	}
+	70% {
+		background: color-mix(in oklab, var(--accent) 18%, transparent);
+	}
+	100% {
+		background: transparent;
+	}
+}
+
+/* 悬停在页段上时的「点=跳页，右键=删页/重录」：只说一遍就够，所以做得像标签而不像按钮。
+   pointer-events: none —— 它压在最右边那段页段上，不能把点击吞掉。 */
+.laneHint {
+	position: absolute;
+	right: 6px;
+	top: 3px;
+	padding: 0 6px;
+	height: 18px;
+	display: inline-flex;
+	align-items: center;
+	border-radius: 5px;
+	background: color-mix(in oklab, white 82%, transparent);
+	color: var(--meta);
+	font: 500 11px var(--font-body);
+	white-space: nowrap;
+	pointer-events: none;
+	z-index: 2;
+}

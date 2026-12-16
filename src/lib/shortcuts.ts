@@ -5,6 +5,7 @@ export const SHORTCUT_ACTIONS = [
 	"addSpeed",
 	"addCameraFullscreen",
 	"addAnnotation",
+	"addSlidePage",
 	"addAudio",
 	"addVoiceover",
 	"deleteSelected",
@@ -115,6 +116,8 @@ export const DEFAULT_SHORTCUTS: ShortcutsConfig = {
 	addSpeed: { key: "s" },
 	addCameraFullscreen: { key: "c" },
 	addAnnotation: { key: "a" },
+	// PPT 分页：在播放头这一帧记一页（COM 没接上放映时的正门，接上了也允许手动补）。
+	addSlidePage: { key: "g" },
 	addAudio: { key: "m" },
 	// Record a voiceover over the timeline from the playhead.
 	addVoiceover: { key: "v" },
@@ -131,6 +134,7 @@ export const SHORTCUT_LABELS: Record<ShortcutAction, string> = {
 	addSpeed: "Add Speed",
 	addCameraFullscreen: "Change layout here",
 	addAnnotation: "Add Annotation",
+	addSlidePage: "Mark Slide Page",
 	addAudio: "Add Audio",
 	addVoiceover: "Record Voiceover",
 	deleteSelected: "Delete Selected",

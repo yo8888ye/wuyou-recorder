@@ -186,6 +186,9 @@
 	"slidePage": {
 		"title": "Pagine PPT",
 		"lane": "Pagine PPT",
+		"laneTip": "Un clic salta alla pagina e apre l'elenco a destra; clic destro per eliminare o rifare; passando il mouse puoi segnare una pagina nella posizione di riproduzione",
+		"markedAtToast": "Pagina segnata a {{time}}",
+		"segmentHint": "Clic = vai qui e apri l'elenco; clic destro = elimina / rifai",
 		"page": "Pagina {{index}}",
 		"total": "{{total}} pagine",
 		"addHere": "Segna pagina qui",

@@ -186,6 +186,9 @@
 	"slidePage": {
 		"title": "Slajdy PPT",
 		"lane": "Slajdy PPT",
+		"laneTip": "Klik przenosi do strony i otwiera jej listę po prawej; prawy przycisk usuwa lub nagrywa od nowa; najedź, aby oznaczyć stronę w miejscu kursora",
+		"markedAtToast": "Oznaczono stronę w {{time}}",
+		"segmentHint": "Klik = przejdź i otwórz listę; prawy = usuń / nagraj ponownie",
 		"page": "Slajd {{index}}",
 		"total": "{{total}} slajdów",
 		"addHere": "Zaznacz tu slajd",

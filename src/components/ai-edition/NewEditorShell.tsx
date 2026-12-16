@@ -57,6 +57,9 @@ import {
 } from "@/lib/ai-edition/timeline/virtual-preview";
 import { firstTimelineBusyView } from "@/lib/ai-edition/transcription/status";
 import { matchesShortcut } from "@/lib/shortcuts";
+import { subscribeFacetRequest } from "@/lib/ai-edition/ui/facetRequest";
+import { formatSec } from "@/lib/ai-edition/timeline/format";
+import { useSlideMarks } from "@/lib/slides/useSlideMarks";
 import { nativeBridgeClient } from "@/native";
 import type { AiEditionProjectSummary, AiEditionRecordingsDisposal } from "@/native/contracts";
 import { resolveVisibleClips } from "@/native/sceneDescription";
@@ -212,6 +215,7 @@ export async function runLoadedMetadataWrite(
 
 export function NewEditorShell() {
 	const te = useScopedT("editor");
+	const tTimeline = useScopedT("timeline");
 	useMcpDocumentHost();
 	const document = useProjectStore((s) => s.document);
 	const projectId = useProjectStore((s) => s.projectId);
@@ -307,6 +311,17 @@ export function NewEditorShell() {
 	);
 	const [inspectorOpen, setInspectorOpen] = useState(true);
 	const [facet, setFacet] = useState<Facet>("effects");
+	// 时间线上的页段点一下会 request 到「转录」：面板开哪个由这里管，
+	// 所以订阅放在这一层，别让每个组件自己记一份「现在开的是哪个面」。
+	useEffect(
+		() =>
+			subscribeFacetRequest((request) => {
+				setFacet(request.facet);
+				// 面板收起来的时候切 facet 等于什么都没发生，所以请求一到就把它打开。
+				if (request.pageStartSec !== undefined) setInspectorOpen(true);
+			}),
+		[],
+	);
 	const [openProjectOpen, setOpenProjectOpen] = useState(false);
 	const [manageRecordingsOpen, setManageRecordingsOpen] = useState(false);
 	const [newProjectOpen, setNewProjectOpen] = useState(false);
@@ -322,6 +337,9 @@ export function NewEditorShell() {
 	} | null>(null);
 	const unsavedPromptRef = useRef<typeof unsavedPrompt>(null);
 	const { shortcuts, isMac, openConfig: openShortcutsConfig } = useShortcuts();
+	// PPT 分页的「记一页」要在播放头这一帧落点，所以在这里读它——时间轴那一行只是把同一条
+	// 命令画成按钮，快捷键和按钮走的是同一个 addMarkAt。
+	const { addMarkAt: addSlideMarkAt } = useSlideMarks();
 	// The actions half of the dialog context, not the section: this component only ever *opens*
 	// one, and subscribing it to the open state would re-render the whole editor — timeline,
 	// preview, transport — twice per dialog interaction. Whether a dialog is open is a question
@@ -1655,6 +1673,18 @@ export function NewEditorShell() {
 			if (matchesShortcut(e, shortcuts.addSpeed, isMac)) {
 				e.preventDefault();
 				void tl.addSpeed(newRegionDurationSec());
+				return;
+			}
+			// PPT 分页：在播放头记一页。接不到放映的机器上这是唯一的正门，所以给一个键，
+			// 并且按下去要有回声——页目录在右侧、可能收着，不给提示就像没记上。
+			if (matchesShortcut(e, shortcuts.addSlidePage, isMac)) {
+				e.preventDefault();
+				const atSec = useProjectStore.getState().currentTimeSec;
+				void addSlideMarkAt(atSec).then((written) => {
+					if (!written) return;
+					// 记没记上要有回声：页目录在右侧、可能收着，按下去没反应会让人以为键坏了。
+					toast.success(tTimeline("slidePage.markedAtToast", { time: formatSec(atSec) }));
+				});
 				return;
 			}
 			if (matchesShortcut(e, shortcuts.addCameraFullscreen, isMac)) {

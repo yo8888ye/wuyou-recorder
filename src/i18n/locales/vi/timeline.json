@@ -186,6 +186,9 @@
 	"slidePage": {
 		"title": "Trang PPT",
 		"lane": "Trang PPT",
+		"laneTip": "Nhấp để nhảy tới trang và mở danh sách trang bên phải; nhấp chuột phải để xóa hoặc ghi lại; rê chuột để đánh dấu trang tại vị trí phát",
+		"markedAtToast": "Đã đánh dấu trang tại {{time}}",
+		"segmentHint": "Nhấp = đến đây và mở danh sách; chuột phải = xóa / ghi lại",
 		"page": "Trang {{index}}",
 		"total": "Tổng {{total}} trang",
 		"addHere": "Đánh dấu trang tại đây",

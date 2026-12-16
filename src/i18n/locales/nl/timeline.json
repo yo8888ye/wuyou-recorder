@@ -186,6 +186,9 @@
 	"slidePage": {
 		"title": "PPT-pagina's",
 		"lane": "PPT-pagina's",
+		"laneTip": "Klik springt naar de pagina en opent rechts de paginalijst; rechtsklik om te verwijderen of opnieuw op te nemen; zweef om een pagina op de afspeelkop te markeren",
+		"markedAtToast": "Pagina gemarkeerd op {{time}}",
+		"segmentHint": "Klik = hierheen en lijst openen; rechtsklik = verwijderen / opnieuw",
 		"page": "Pagina {{index}}",
 		"total": "{{total}} pagina's",
 		"addHere": "Markeer hier een pagina",

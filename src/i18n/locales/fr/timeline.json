@@ -186,6 +186,9 @@
 	"slidePage": {
 		"title": "Pages PPT",
 		"lane": "Pages PPT",
+		"laneTip": "Un clic saute à la page et ouvre sa liste à droite ; clic droit pour supprimer ou refaire ; survol pour marquer une page à la position de lecture",
+		"markedAtToast": "Page marquée à {{time}}",
+		"segmentHint": "Clic = y aller et ouvrir la liste ; clic droit = supprimer / refaire",
 		"page": "Page {{index}}",
 		"total": "{{total}} pages",
 		"addHere": "Marquer une page ici",

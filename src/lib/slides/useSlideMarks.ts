@@ -14,8 +14,8 @@ export interface SlideMarksState {
 	file: SlideMarksFile | null;
 	pages: ReturnType<typeof slidePages>;
 	reload: () => Promise<void>;
-	/** 在当前播放时间补一页（COM 没接上时的退路）。 */
-	addMarkAt: (timeSec: number) => Promise<void>;
+	/** 在当前播放时间补一页（COM 没接上时的退路）。返回是否真的写进了文件。 */
+	addMarkAt: (timeSec: number) => Promise<boolean>;
 	/** 删掉某一页的标记：页段按相邻标记算，删一条就是「这一页不存在」。 */
 	removeMarkAt: (timeSec: number) => Promise<void>;
 }
@@ -52,14 +52,19 @@ export function useSlideMarks(): SlideMarksState {
 	const addMarkAt = useCallback(
 		async (timeSec: number) => {
 			const bridge = globalThis.window?.electronAPI;
-			if (!videoPath || !bridge?.addRecordingSlideMark) return;
+			if (!videoPath || !bridge?.addRecordingSlideMark) return false;
 			try {
 				const result = await bridge.addRecordingSlideMark(videoPath, {
 					atMs: Math.max(0, Math.round(timeSec * 1000)),
 				});
-				if (result.success && result.file) setFile(result.file);
+				if (result.success && result.file) {
+					setFile(result.file);
+					return true;
+				}
+				return false;
 			} catch {
 				// 写不进去（视频目录只读）：列表维持原样，不动用户已经看到的分页。
+				return false;
 			}
 		},
 		[videoPath],

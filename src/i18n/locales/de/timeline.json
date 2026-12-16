@@ -186,6 +186,9 @@
 	"slidePage": {
 		"title": "PPT-Seiten",
 		"lane": "PPT-Seiten",
+		"laneTip": "Klicken springt zur Seite und öffnet rechts die Seitenliste; Rechtsklick zum Löschen oder Neuaufnehmen; Hovern markiert eine Seite an der Abspielposition",
+		"markedAtToast": "Seite bei {{time}} markiert",
+		"segmentHint": "Klick = hierher springen und Liste öffnen; Rechtsklick = löschen / neu aufnehmen",
 		"page": "Seite {{index}}",
 		"total": "{{total}} Seiten",
 		"addHere": "Seite hier markieren",
