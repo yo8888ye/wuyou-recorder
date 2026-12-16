@@ -208,6 +208,8 @@ target_compile_options(webcam_snapshot_test PRIVATE /EHsc /W4 /utf-8)
 add_executable(mf_encoder_color_test
   src/audio_sample_utils.cpp
   src/audio_sample_utils.h
+  src/mic_denoise.cpp
+  src/mic_denoise.h
   src/mf_encoder.cpp
   src/mf_encoder.h
   src/mf_encoder_color_test.cpp
