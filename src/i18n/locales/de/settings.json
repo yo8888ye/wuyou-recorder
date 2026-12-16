@@ -340,8 +340,10 @@
 			"layout": "Kamera-Layout: Position, Form und Größe der Kamera",
 			"audio": "Audio: Ausgangspegel des ganzen Videos",
 			"cursor": "Cursor: Stil, Größe und Effekte",
-			"transcript": "Transkript: Wörter bearbeiten, um das Video zu schneiden"
-		}
+			"transcript": "Transkript: Wörter bearbeiten, um das Video zu schneiden",
+			"slides": "Folien: welche Seite wann läuft; eine Seite neu aufnehmen oder löschen"
+		},
+		"slides": "Folien"
 	},
 	"crop": {
 		"title": "Zuschneiden",

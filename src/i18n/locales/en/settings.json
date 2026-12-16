@@ -342,8 +342,10 @@
 			"layout": "Camera layout: position, shape and size of the camera",
 			"audio": "Audio: output level of the whole video",
 			"cursor": "Cursor: style, size and effects",
-			"transcript": "Transcript: edit the words to cut the video"
-		}
+			"transcript": "Transcript: edit the words to cut the video",
+			"slides": "Slides: which page plays when; re-record or delete one page"
+		},
+		"slides": "Slides"
 	},
 	"crop": {
 		"title": "Crop",

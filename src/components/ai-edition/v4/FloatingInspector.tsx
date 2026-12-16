@@ -19,6 +19,7 @@ import {
 	type LucideIcon,
 	MousePointer2,
 	Pencil,
+	Presentation,
 	Scissors,
 	SlidersHorizontal,
 	Sparkles,
@@ -85,6 +86,7 @@ import {
 	LayoutPane,
 	SliderCell,
 	Toggle,
+	SlidesPane,
 	TranscriptPane,
 	VideoEffectsPane,
 } from "../RightPanes";
@@ -103,7 +105,7 @@ type TimelineApi = ReturnType<typeof useTimeline>;
 // They were never a separate concern from the transcript — they RENDER it — and two
 // tabs meant two entry points to transcription, one of which ("transcribe video",
 // on the caption tab) was the only one many users ever found. See issue #560.
-export type Facet = "effects" | "layout" | "audio" | "cursor" | "transcript";
+export type Facet = "effects" | "layout" | "audio" | "cursor" | "transcript" | "slides";
 
 const FACETS: Array<{ id: Facet; labelKey: string; icon: typeof SlidersHorizontal }> = [
 	// Background is a SECTION of this facet now, not a facet of its own — see
@@ -113,6 +115,9 @@ const FACETS: Array<{ id: Facet; labelKey: string; icon: typeof SlidersHorizonta
 	{ id: "audio", labelKey: "audio.title", icon: AudioLines },
 	{ id: "cursor", labelKey: "cursor.title", icon: MousePointer2 },
 	{ id: "transcript", labelKey: "facets.transcript", icon: FileText },
+	// Pages are the recording's structure, not its words: the directory has its own door instead
+	// of living inside the transcript, where looking at sentences always showed it too.
+	{ id: "slides", labelKey: "facets.slides", icon: Presentation },
 ];
 
 // The rail is a column against the right edge, so its tooltips open to the left: above or below
@@ -166,6 +171,7 @@ export function FloatingInspector({
 		audio: ts("facets.tips.audio"),
 		cursor: ts("facets.tips.cursor"),
 		transcript: ts("facets.tips.transcript"),
+		slides: ts("facets.tips.slides"),
 	};
 	const facet = facets.some(({ id }) => id === chosenFacet) ? chosenFacet : facets[0].id;
 	const [clipPickerOpen, setClipPickerOpen] = useState(false);
@@ -1637,6 +1643,7 @@ function FacetBody({
 	if (facet === "audio") return wrap(collapse, <AudioPane />);
 	if (facet === "cursor") return wrap(collapse, <CursorPane />);
 	if (facet === "transcript") return wrap(collapse, <TranscriptPane {...transcriptProps} />);
+	if (facet === "slides") return wrap(collapse, <SlidesPane />);
 	// `effects` is the fallthrough rather than a branch of its own: the union has no
 	// tail left now that captions is a popover, and a `never` check here would only
 	// restate what the type already says.

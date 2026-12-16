@@ -20,6 +20,7 @@ import {
 	Monitor,
 	MousePointerClick,
 	Music,
+	Presentation,
 	RotateCcw,
 	Scissors,
 	Sliders,
@@ -830,6 +831,22 @@ function CaptionSettingsButton({ onOpen }: { onOpen: () => void }) {
 	);
 }
 
+/**
+ * 「PPT 分页」自己的面板：页目录、每页的重录与删页。
+ *
+ * 它曾经挂在转录面板里，只是因为那里有个能放缩略图列表的滚动区；页是录制的**结构**，
+ * 转录是录制的**文字**，两件事没有关系——看句子不该顺带看见页目录，管分页也不该先切到转录。
+ * 所以这里给它一个自己的入口（右侧竖排图标的最后一枚，演示屏图标）。
+ */
+export function SlidesPane() {
+	const tt = useScopedT("timeline");
+	return (
+		<Pane title={tt("slidePage.title")} icon={<Presentation size={16} />} helpText={tt("slidePage.paneHelp")}>
+			<SlidePageStrip />
+		</Pane>
+	);
+}
+
 export function TranscriptPane({
 	clips,
 	audioTracks,
@@ -985,7 +1002,6 @@ export function TranscriptPane({
 				{/* Camera marks belong to the project's time, not to its transcription, so
 				 * they stay visible (and addable) while the transcript is still empty. */}
 				<CameraVisibilityStrip />
-				<SlidePageStrip />
 				<div
 					style={{
 						display: "flex",
@@ -1038,7 +1054,6 @@ export function TranscriptPane({
 		>
 			{laneSwitch}
 			<CameraVisibilityStrip />
-			<SlidePageStrip />
 			{/* The gestures are invisible until tried: nothing on a plain word stream says
 			 * that double-click corrects and Backspace cuts. One muted line names them; the
 			 * ? popover above carries the long version (amber inserts, hover-bin restore). */}

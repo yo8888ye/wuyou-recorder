@@ -152,6 +152,7 @@ describe("FloatingInspector", () => {
 				["settings.layout.title", "settings.facets.tips.layout"],
 				["settings.audio.title", "settings.facets.tips.audio"],
 				["settings.facets.transcript", "settings.facets.tips.transcript"],
+				["settings.facets.slides", "settings.facets.tips.slides"],
 				["editor.editClipDialog.title", "editor.inspector.editClipTip"],
 			];
 			for (const [name, tip] of names) {

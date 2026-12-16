@@ -203,6 +203,9 @@
 		"deleteHint": "Removes the page mark only, never the footage",
 		"markNow": "Mark page",
 		"marked": "{{count}} pages marked",
-		"markNowHint": "When the slideshow page cannot be read: after finishing a slide, press this to mark the page in this take"
+		"markNowHint": "When the slideshow page cannot be read: after finishing a slide, press this to mark the page in this take",
+		"paneHelp": "Eén doorlopende opname, op elke diawissel in pagina’s gesneden. Elke rij is een pagina: klik springt daarheen, ↻ neemt alleen die pagina opnieuw op (de rest blijft), 🗑 verwijdert alleen de paginamarkering, geen beeld. Is de presentatie nooit herkend, gebruik „Hier een pagina markeren” bij de afspeelkop.",
+		"paneTip": "Rij klikken = naar die pagina · ↻ deze pagina opnieuw opnemen · 🗑 alleen de markering weg",
+		"armed": "Klaar: pagina {{index}} opnieuw opnemen"
 	}
 }

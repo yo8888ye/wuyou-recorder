@@ -5,7 +5,11 @@ import { toFileUrl } from "@/components/video-editor/projectPersistence";
 import { useScopedT } from "@/contexts/I18nContext";
 import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
 import { formatSec } from "@/lib/ai-edition/timeline/format";
-import { subscribeFacetRequest } from "@/lib/ai-edition/ui/facetRequest";
+import {
+	type FacetRequest,
+	subscribeFacetRequest,
+	takePendingFacetRequest,
+} from "@/lib/ai-edition/ui/facetRequest";
 import { slidePageAt } from "@/lib/slides/slideMarks";
 import { useSlideMarks } from "@/lib/slides/useSlideMarks";
 import styles from "./v4/SlidePages.module.css";
@@ -33,7 +37,7 @@ export function SlidePageStrip() {
 	const projectId = useProjectStore((s) => s.document?.project.id ?? null);
 	const { videoPath, file, pages, addMarkAt, removeMarkAt } = useSlideMarks();
 	const [armedPage, setArmedPage] = useState<number | null>(null);
-	// 时间轴上点了页段，会 request 到「转录」并带上页起点：这里滚到那一行、闪一下。
+	// 时间轴上点了页段，会 request 到「PPT 分页」并带上页起点：这里滚到那一行、闪一下。
 	// 那一行原本可能滚动区外面，不滚过去等于什么都没发生。
 	const rowRefs = useRef(new Map<number, HTMLDivElement>());
 	const [flashStartSec, setFlashStartSec] = useState<number | null>(null);
@@ -62,21 +66,25 @@ export function SlidePageStrip() {
 
 	// 时间轴上「点页段」/「右键重录」在这里落地：定位 + 必要的挂号。
 	// 依赖里带 pages 与 arm，是因为请求发出的时刻列表可能已经变了（刚删过一页）。
-	useEffect(
-		() =>
-			subscribeFacetRequest((request) => {
-				if (request.facet !== "transcript" || request.pageStartSec == null) return;
-				const page = pages.find(
-					(candidate) => Math.abs(candidate.startSec - (request.pageStartSec ?? 0)) < 0.01,
-				);
-				if (!page) return;
-				setFlashStartSec(page.startSec);
-				rowRefs.current.get(page.startSec)?.scrollIntoView({ block: "nearest" });
-				if (request.arm) void arm(page.index, page.startSec, page.endSec);
-				window.setTimeout(() => setFlashStartSec(null), 1600);
-			}),
-		[pages, arm],
-	);
+	useEffect(() => {
+		const apply = (request: FacetRequest) => {
+			if (request.facet !== "slides" || request.pageStartSec == null) return false;
+			const page = pages.find(
+				(candidate) => Math.abs(candidate.startSec - (request.pageStartSec ?? 0)) < 0.01,
+			);
+			if (!page) return false;
+			setFlashStartSec(page.startSec);
+			rowRefs.current.get(page.startSec)?.scrollIntoView({ block: "nearest" });
+			if (request.arm) void arm(page.index, page.startSec, page.endSec);
+			window.setTimeout(() => setFlashStartSec(null), 1600);
+			return true;
+		};
+		const unsubscribe = subscribeFacetRequest(apply);
+		// 面板原来收着：广播发生在它挂载之前，没人接。这里把那条请求补做一遍。
+		const missed = takePendingFacetRequest("slides");
+		if (missed) apply(missed);
+		return unsubscribe;
+	}, [pages, arm]);
 
 	// 没有视频（空工程）就没什么可分的页：这时整块不出现是对的。
 	// 放在所有 hook 之后：下面的 effect 订阅了时间轴的请求，提前 return 会让它有时不注册。
@@ -85,10 +93,8 @@ export function SlidePageStrip() {
 	return (
 		<div className={styles.strip} data-testid="slide-page-strip">
 			<div className={styles.stripHead}>
-				<span>
-					{t("slidePage.title")}
-					{pages.length > 0 ? ` · ${t("slidePage.total", { total })}` : ""}
-				</span>
+				{/* 面板头已经写着「PPT 分页」，这里只报数，不再重复一遍标题。 */}
+				<span>{pages.length > 0 ? t("slidePage.total", { total }) : ""}</span>
 				<button
 					type="button"
 					className={styles.addButton}
@@ -99,6 +105,8 @@ export function SlidePageStrip() {
 					<span>{t("slidePage.addHere")}</span>
 				</button>
 			</div>
+			{/* 一屏之内说完这页目录能干什么：点行跳页、↻ 重录、🗑 只删标记。 */}
+			<p className={styles.stripTip}>{t("slidePage.paneTip")}</p>
 			{armedPage !== null ? (
 				<div className={styles.armed}>
 					<RotateCcw size={12} aria-hidden />

@@ -340,8 +340,10 @@
 			"layout": "Rozvržení kamery: poloha, tvar a velikost kamery",
 			"audio": "Zvuk: výstupní úroveň celého videa",
 			"cursor": "Kurzor: styl, velikost a efekty",
-			"transcript": "Přepis: upravujte slova a stříhejte video"
-		}
+			"transcript": "Přepis: upravujte slova a stříhejte video",
+			"slides": "Snímky: která stránka běží a kdy; přetočit nebo smazat jednu stránku"
+		},
+		"slides": "Snímky"
 	},
 	"crop": {
 		"title": "Oříznutí",

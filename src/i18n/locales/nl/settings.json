@@ -340,8 +340,10 @@
 			"layout": "Cameralay-out: positie, vorm en grootte van de camera",
 			"audio": "Audio: uitvoerniveau van de hele video",
 			"cursor": "Cursor: stijl, grootte en effecten",
-			"transcript": "Transcriptie: bewerk de woorden om de video te knippen"
-		}
+			"transcript": "Transcriptie: bewerk de woorden om de video te knippen",
+			"slides": "Dia’s: welke pagina wanneer loopt; één pagina opnieuw opnemen of verwijderen"
+		},
+		"slides": "Dia’s"
 	},
 	"crop": {
 		"title": "Bijsnijden",

@@ -57,12 +57,12 @@ describe("SlidePageLane gestures", () => {
 		harness.state.currentTimeSec = 0;
 	});
 
-	it("clicking a page seeks to it and opens the transcript pane on that page", () => {
+	it("clicking a page seeks to it and opens the slides pane on that page", () => {
 		render(<SlidePageLane total={30} pxPerSec={10} />);
 		fireEvent.click(screen.getByTestId("slide-page-segment-2"));
 		expect(harness.setCurrentTime).toHaveBeenCalledWith(10);
 		expect(harness.requestFacet).toHaveBeenCalledWith({
-			facet: "transcript",
+			facet: "slides",
 			pageStartSec: 10,
 		});
 	});
@@ -78,7 +78,7 @@ describe("SlidePageLane gestures", () => {
 		expect(harness.removeMarkAt).toHaveBeenCalledWith(20);
 	});
 
-	it("retaking from the menu hands the arming to the transcript pane", () => {
+	it("retaking from the menu hands the arming to the slides pane", () => {
 		render(<SlidePageLane total={30} pxPerSec={10} />);
 		fireEvent.contextMenu(screen.getByTestId("slide-page-segment-1"), {
 			clientX: 0,
@@ -86,7 +86,7 @@ describe("SlidePageLane gestures", () => {
 		});
 		fireEvent.click(screen.getByText("slidePage.retake"));
 		expect(harness.requestFacet).toHaveBeenCalledWith({
-			facet: "transcript",
+			facet: "slides",
 			pageStartSec: 0,
 			arm: true,
 		});

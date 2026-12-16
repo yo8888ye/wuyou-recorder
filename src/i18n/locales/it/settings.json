@@ -340,8 +340,10 @@
 			"layout": "Disposizione camera: posizione, forma e dimensione della fotocamera",
 			"audio": "Audio: livello di uscita di tutto il video",
 			"cursor": "Cursore: stile, dimensione ed effetti",
-			"transcript": "Trascrizione: modifica le parole per tagliare il video"
-		}
+			"transcript": "Trascrizione: modifica le parole per tagliare il video",
+			"slides": "Diapositive: quale pagina va e quando; registra di nuovo o elimina una pagina"
+		},
+		"slides": "Diapositive"
 	},
 	"crop": {
 		"title": "Ritaglia",

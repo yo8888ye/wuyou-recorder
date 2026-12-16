@@ -340,8 +340,10 @@
 			"layout": "Layout da câmera: posição, formato e tamanho da câmera",
 			"audio": "Áudio: nível de saída de todo o vídeo",
 			"cursor": "Cursor: estilo, tamanho e efeitos",
-			"transcript": "Transcrição: edite as palavras para cortar o vídeo"
-		}
+			"transcript": "Transcrição: edite as palavras para cortar o vídeo",
+			"slides": "Slides: qual página entra e quando; regravar ou excluir uma página"
+		},
+		"slides": "Slides"
 	},
 	"crop": {
 		"title": "Cortar",

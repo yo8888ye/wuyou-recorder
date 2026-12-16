@@ -340,8 +340,10 @@
 			"layout": "Kamera düzeni: kameranın konumu, şekli ve boyutu",
 			"audio": "Ses: tüm videonun çıkış seviyesi",
 			"cursor": "İmleç: stil, boyut ve efektler",
-			"transcript": "Metin Dökümü: videoyu kesmek için kelimeleri düzenleyin"
-		}
+			"transcript": "Metin Dökümü: videoyu kesmek için kelimeleri düzenleyin",
+			"slides": "Slaytlar: hangi sayfa ne zaman; tek sayfayı yeniden kaydet veya sil"
+		},
+		"slides": "Slaytlar"
 	},
 	"crop": {
 		"title": "Kırpma",

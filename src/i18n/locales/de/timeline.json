@@ -203,6 +203,9 @@
 		"deleteHint": "Removes the page mark only, never the footage",
 		"markNow": "Mark page",
 		"marked": "{{count}} pages marked",
-		"markNowHint": "When the slideshow page cannot be read: after finishing a slide, press this to mark the page in this take"
+		"markNowHint": "When the slideshow page cannot be read: after finishing a slide, press this to mark the page in this take",
+		"paneHelp": "Eine durchgehende Aufnahme, an jedem Folienwechsel in Seiten geschnitten. Jede Zeile ist eine Seite: Klick springt dorthin, ↻ nimmt nur diese Seite neu auf (die anderen bleiben), 🗑 entfernt nur die Seitenmarke, kein Bild. Wurde die Präsentation nie erkannt, hilft „Hier eine Seite markieren“ an der Abspielposition.",
+		"paneTip": "Zeile klicken = dorthin springen · ↻ diese Seite neu aufnehmen · 🗑 nur die Marke löschen",
+		"armed": "Vorgemerkt: Seite {{index}} neu aufnehmen"
 	}
 }

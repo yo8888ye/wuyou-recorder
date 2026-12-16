@@ -340,8 +340,10 @@
 			"layout": "Disposition caméra : position, forme et taille de la caméra",
 			"audio": "Audio : niveau de sortie de toute la vidéo",
 			"cursor": "Curseur : style, taille et effets",
-			"transcript": "Transcription : modifiez les mots pour couper la vidéo"
-		}
+			"transcript": "Transcription : modifiez les mots pour couper la vidéo",
+			"slides": "Diapositives : quelle page passe quand ; réenregistrer ou supprimer une page"
+		},
+		"slides": "Diapositives"
 	},
 	"crop": {
 		"title": "Recadrage",

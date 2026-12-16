@@ -16,8 +16,8 @@ import styles from "./SlidePages.module.css";
  * 一条录屏到底，所以这里画的不是剪辑块，而是页段：第 3 页从 02:31 演到 03:05，点一下跳过去。
  * 页段只有宽度够的时候才写字，窄了就只剩一个小块——一节课几十页时挤成一排字反而读不出来。
  *
- * 三种操作都落在这条轨道上，不必先跑到右边的转录面板：
- * - **点页段**：跳到这一页开头，同时把右侧面板切到「转录」并滚到这一页的行（那一页会闪一下）；
+ * 三种操作都落在这条轨道上，不必先跑到右边的分页面板：
+ * - **点页段**：跳到这一页开头，同时把右侧面板切到「PPT 分页」并滚到这一页的行（那一页会闪一下）；
  * - **右键页段**：菜单里「重录这一页」「删掉这一页」，和页目录里的两个按钮是同一套动作；
  * - **鼠标停在轨道上**：播放头位置浮出一个「记一页」，按一下就把播放头这一刻记成一页。
  *
@@ -126,9 +126,9 @@ export function SlidePageLane({ total, pxPerSec }: { total: number; pxPerSec: nu
 						onClick={(event) => {
 							event.stopPropagation();
 							setCurrentTime(page.startSec);
-							// 同一个手势里把那页的讲稿摆到眼前：点时间轴十有八九是想看这一页说了什么。
+							// 同一个手势里把这一页摆到眼前：点时间轴十有八九是想看看这一页怎么录的。
 							requestFacet({
-								facet: "transcript",
+								facet: "slides",
 								pageStartSec: page.startSec,
 							});
 						}}
@@ -183,9 +183,9 @@ export function SlidePageLane({ total, pxPerSec }: { total: number; pxPerSec: nu
 						onClick={() => {
 							const startSec = menu.startSec;
 							closeMenu();
-							// 挂号重录交给转录面板：它已经管着「等你重录第 N 页」的横幅和 toast，
+							// 挂号重录交给分页面板：它已经管着「等你重录第 N 页」的横幅和 toast，
 							// 这里只负责把意图递过去，免得两处各记一份。
-							requestFacet({ facet: "transcript", pageStartSec: startSec, arm: true });
+							requestFacet({ facet: "slides", pageStartSec: startSec, arm: true });
 						}}
 					>
 						<RotateCcw size={12} aria-hidden />

@@ -80,8 +80,17 @@
 .pages {
 	display: flex;
 	flex-direction: column;
-	max-height: 160px;
+	/* 自成面板之后，列表不必再挤在 160px 里：面板自己的滚动区才是边界。 */
+	max-height: min(52vh, 520px);
 	overflow-y: auto;
+}
+
+/* 面板顶上一行灰字：这页目录能干什么。 */
+.stripTip {
+	margin: 0;
+	padding: 0 4px 2px;
+	font: 400 12px/1.5 var(--font-body);
+	color: var(--muted);
 }
 
 .pageRow {

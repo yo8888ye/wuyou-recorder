@@ -340,8 +340,10 @@
 			"layout": "Układ kamery: położenie, kształt i rozmiar kamery",
 			"audio": "Dźwięk: poziom wyjściowy całego wideo",
 			"cursor": "Kursor: styl, rozmiar i efekty",
-			"transcript": "Transkrypcja: edytuj słowa, aby przyciąć wideo"
-		}
+			"transcript": "Transkrypcja: edytuj słowa, aby przyciąć wideo",
+			"slides": "Slajdy: która strona i kiedy; ponagraj lub usuń jedną stronę"
+		},
+		"slides": "Slajdy"
 	},
 	"crop": {
 		"title": "Kadrowanie",
