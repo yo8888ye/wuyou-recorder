@@ -1434,7 +1434,7 @@ int wmain(int argc, wchar_t* argv[]) {
                     return false;
                 }
                 return true;
-            }),
+            },
             config.microphoneDenoise && config.captureMic);
         if (!audioMixer->start()) {
             std::cerr << "ERROR: Failed to start native audio mixer" << std::endl;
