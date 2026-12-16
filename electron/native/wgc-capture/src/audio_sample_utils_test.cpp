@@ -1290,7 +1290,7 @@ void runResampleContinuityFixedTests() {
         const AudioInputFormat sysFmt = makeFormat(MFAudioFormat_Float, 44100, 2, 32);
         const AudioInputFormat micFmt = makeFormat(MFAudioFormat_Float, 48000, 2, 32);
         AudioMixer mixer(
-            mixFmt, sysFmt, micFmt, true, true, 1.0, false,
+            mixFmt, sysFmt, micFmt, true, true, 1.0,
             [](const BYTE*, DWORD, int64_t, int64_t) { return true; });
 
         const std::vector<BYTE> sysSignal = stereoFloatDualSine(44100, 997.0, 501.0, 0.5, 4321);

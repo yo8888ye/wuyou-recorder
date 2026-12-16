@@ -1427,7 +1427,6 @@ int wmain(int argc, wchar_t* argv[]) {
             config.captureSystemAudio,
             config.captureMic,
             config.microphoneGain,
-            config.microphoneDenoise && config.captureMic,
             [&](const BYTE* data, DWORD byteCount, int64_t timestampHns, int64_t durationHns) {
                 if (!encoder.writeAudio(data, byteCount, timestampHns, durationHns)) {
                     encodeFailed = true;
@@ -1435,8 +1434,8 @@ int wmain(int argc, wchar_t* argv[]) {
                     return false;
                 }
                 return true;
-            });
-
+            }),
+            config.microphoneDenoise && config.captureMic);
         if (!audioMixer->start()) {
             std::cerr << "ERROR: Failed to start native audio mixer" << std::endl;
             return false;

@@ -231,8 +231,8 @@ public:
         bool includeSystem,
         bool includeMicrophone,
         double microphoneGain,
-        bool microphoneDenoise,
-        OutputCallback output);
+        OutputCallback output,
+        bool microphoneDenoise = false);
     ~AudioMixer();
 
     AudioMixer(const AudioMixer&) = delete;

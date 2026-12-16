@@ -898,8 +898,8 @@ AudioMixer::AudioMixer(
     bool includeSystem,
     bool includeMicrophone,
     double microphoneGain,
-    bool microphoneDenoise,
-    OutputCallback output)
+    OutputCallback output,
+    bool microphoneDenoise)
     : format_(format),
       systemFormat_(systemFormat),
       microphoneFormat_(microphoneFormat),
@@ -908,6 +908,7 @@ AudioMixer::AudioMixer(
       microphoneGain_(microphoneGain),
       microphoneDenoiseEnabled_(microphoneDenoise),
       output_(std::move(output)) {
+    // 形参在末尾带默认值，既有调用点（含测试）不用改；只有 main.cpp 显式传。
     // 降噪跑在 MIX 的目标格式上：先按目标格式配置一次，之后每包就地处理。
     microphoneDenoise_.configure(
         format_.sampleRate,
