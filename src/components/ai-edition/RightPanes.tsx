@@ -164,6 +164,7 @@ import { CaptionsPane } from "./CaptionsPane";
 import { ColorField } from "./ColorField";
 import { insertionsEnabled } from "./insertionsEnabled";
 import styles from "./NewEditorShell.module.css";
+import tp from "./TranscriptPane.module.css";
 import { useRecordedCursorTypes } from "./recordedCursorTypes";
 import { useTranscriptionLabel } from "./TranscriptionStatus";
 import { transcriptionBusyLabel } from "./transcriptionBusyLabel";
@@ -841,7 +842,11 @@ function CaptionSettingsButton({ onOpen }: { onOpen: () => void }) {
 export function SlidesPane() {
 	const tt = useScopedT("timeline");
 	return (
-		<Pane title={tt("slidePage.title")} icon={<Presentation size={16} />} helpText={tt("slidePage.paneHelp")}>
+		<Pane
+			title={tt("slidePage.title")}
+			icon={<Presentation size={16} />}
+			helpText={tt("slidePage.paneHelp")}
+		>
 			<SlidePageStrip />
 		</Pane>
 	);
@@ -1057,16 +1062,10 @@ export function TranscriptPane({
 			{/* The gestures are invisible until tried: nothing on a plain word stream says
 			 * that double-click corrects and Backspace cuts. One muted line names them; the
 			 * ? popover above carries the long version (amber inserts, hover-bin restore). */}
-			<p
-				style={{
-					margin: 0,
-					padding: "2px 4px 6px",
-					font: "400 12px/1.5 var(--font-body)",
-					color: "var(--muted)",
-				}}
-			>
-				{editingHint}
-			</p>
+			<div className={tp.tHint}>
+				<HelpCircle size={13} className={tp.tHintIcon} aria-hidden="true" />
+				<span>{editingHint}</span>
+			</div>
 			{sections.map((section, idx) => (
 				<TranscriptClipBlock
 					key={section.clip.id}
@@ -1476,62 +1475,12 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 	);
 
 	return (
-		<span
-			style={{
-				display: "block",
-				marginBottom: 16,
-			}}
-		>
-			<span
-				style={{
-					display: "flex",
-					alignItems: "center",
-					flexWrap: "wrap",
-					gap: 8,
-					padding: "0 4px 4px",
-					borderBottom: "1px solid var(--border-soft)",
-					marginBottom: 6,
-				}}
-			>
-				<span
-					style={{
-						width: 22,
-						height: 22,
-						display: "inline-flex",
-						alignItems: "center",
-						justifyContent: "center",
-						background: "var(--accent-soft)",
-						color: "var(--accent)",
-						borderRadius: "var(--r-sm)",
-						font: "700 12px/1 var(--font-body)",
-						fontVariantNumeric: "tabular-nums",
-						flexShrink: 0,
-					}}
-				>
-					{index + 1}
-				</span>
-				<span style={{ minWidth: 0, flex: 1 }}>
-					<span
-						style={{
-							display: "block",
-							font: "600 13px/1.2 var(--font-body)",
-							color: "var(--fg)",
-							overflow: "hidden",
-							textOverflow: "ellipsis",
-							whiteSpace: "nowrap",
-						}}
-					>
-						{filename}
-					</span>
-					<span
-						style={{
-							display: "block",
-							font: "400 12px/1.3 var(--font-body)",
-							fontVariantNumeric: "tabular-nums",
-							color: "var(--muted)",
-							marginTop: 2,
-						}}
-					>
+		<span className={tp.tBlock}>
+			<div className={tp.tHead}>
+				<span className={tp.tIdx}>{index + 1}</span>
+				<span className={tp.tTitle}>
+					<span className={tp.tName}>{filename}</span>
+					<span className={tp.tMeta}>
 						{ts("transcript.clipLabel", { index: index + 1 })} · {sourceRangeLabel}
 					</span>
 				</span>
@@ -1552,54 +1501,67 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 						{busyLabel ?? ts("transcript.transcribing")}
 					</span>
 				) : null}
-				{!busy && words.length > 0 ? (
-					<span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+			</div>
+			{!busy && words.length > 0 ? (
+				<div className={tp.tTools}>
+					<div className={tp.tFilters}>
 						<PaneQuickButton
 							label={`全选（${words.length} 词）`}
 							onPress={() => pickWords(words.map((cw) => cw.id))}
+							className={`${tp.tChip} ${tp.tSeg}`}
 						>
-							全选
+							<span>全选</span>
+							<span className={`${tp.tCount} ${tp.tCountMuted}`}>{words.length}</span>
 						</PaneQuickButton>
 						<PaneQuickButton
 							label={`选中口头禅（${fillerWords.length}）`}
 							onPress={() => pickWords(fillerWords.map((cw) => cw.id))}
 							disabled={fillerWords.length === 0}
-							tone="var(--warn)"
+							className={`${tp.tChip} ${tp.tChipWarn} ${tp.tSeg}`}
 						>
-							口头禅 {fillerWords.length}
+							<span>口头禅</span>
+							<span className={tp.tCount}>{fillerWords.length}</span>
 						</PaneQuickButton>
 						<PaneQuickButton
 							label={`选中犹豫词（${hedgeWords.length}）`}
 							onPress={() => pickWords(hedgeWords.map((cw) => cw.id))}
 							disabled={hedgeWords.length === 0}
-							tone="var(--warn)"
+							className={`${tp.tChip} ${tp.tChipWarn} ${tp.tSeg}`}
 						>
-							犹豫 {hedgeWords.length}
+							<span>犹豫</span>
+							<span className={tp.tCount}>{hedgeWords.length}</span>
 						</PaneQuickButton>
 						<PaneQuickButton
 							label={`选中静音（${silenceWords.length}）`}
 							onPress={() => pickWords(silenceWords.map((cw) => cw.id))}
 							disabled={silenceWords.length === 0}
+							className={`${tp.tChip} ${tp.tSeg}`}
 						>
-							静音 {silenceWords.length}
+							<span>静音</span>
+							<span className={`${tp.tCount} ${tp.tCountMuted}`}>{silenceWords.length}</span>
 						</PaneQuickButton>
+					</div>
+					<div className={`${tp.tRow} ${tp.tRowEnd}`}>
 						<PaneQuickButton
 							label="先给这段转写标一次口头禅（旧的工程没有标过）"
 							onPress={() => onMarkFillers(clip.assetId)}
+							className={tp.tChip}
 						>
-							标口头禅
+							<span>标口头禅</span>
 						</PaneQuickButton>
 						<PaneQuickButton
 							label={`剪掉选中的 ${picked.length} 个词（连续段分别剪）`}
 							onPress={cutPicked}
 							disabled={picked.length === 0}
-							tone="var(--danger)"
+							className={`${tp.tChip} ${tp.tChipDanger}`}
 						>
-							剪掉所选{picked.length > 0 ? ` ${picked.length}` : ""}
+							<Scissors size={13} aria-hidden="true" />
+							<span>剪掉所选</span>
+							{picked.length > 0 ? <span className={tp.tCount}>{picked.length}</span> : null}
 						</PaneQuickButton>
-					</span>
-				) : null}
-			</span>
+					</div>
+				</div>
+			) : null}
 			{words.length === 0 ? (
 				// A still is never transcribed, so the regenerate advice does not apply to it.
 				asset && isStillAsset(asset) && !busy ? null : (
@@ -1635,26 +1597,10 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 					onKeyDown={handleKeyDown}
 					onPaste={handlePaste}
 					onPointerUp={handlePointerUp}
-					style={{
-						// Inline so a split clip reads as one sentence rather than one line per
-						// piece. The block that fronts a run still owns the header above it.
-						display: "inline",
-						padding: "4px 4px",
-						font: "400 13px/1.65 var(--font-body)",
-						color: "var(--fg)",
-						textWrap: "pretty",
-						// Read-only while its transcript is being regenerated: the cursor
-						// and the wash are what stop it from reading as an editor that
-						// ignores you (see the `busy` note on TranscriptPane).
-						cursor: busy ? "progress" : "text",
-						opacity: busy ? 0.6 : 1,
-						outline: "none",
-						// no overflow on the per-clip editor — the
-						// parent paneBody (already overflow-y: auto) is the
-						// single scroll container for the whole transcript.
-						// Scrolling within the editor would create a nested
-						// scrollbar that breaks the cue auto-scroll UX.
-					}}
+					// 版式在 CSS module 里（字号/行距/内距）；busy 时的 cursor 与淡出由
+					// `.tStream[aria-busy="true"]` 接管。每段自带一张卡，所以这里可以整块排，
+					// 不必再 inline 拼成一句。
+					className={tp.tStream}
 				>
 					{words.map((cw) => {
 						const field =
@@ -1806,6 +1752,7 @@ const TranscriptWord = memo(function TranscriptWord({
 					contentEditable={false}
 					data-word-id={cw.id}
 					data-silence="true"
+					className={`${tp.tSil} ${tp.tSilCut}`}
 					title={ts("transcript.restoreSilence", { duration })}
 					aria-label={ts("transcript.restoreSilence", { duration })}
 					onClick={(e) => {
@@ -1818,19 +1765,6 @@ const TranscriptWord = memo(function TranscriptWord({
 							durationSec: 0,
 						});
 					}}
-					style={{
-						display: "inline-flex",
-						alignItems: "center",
-						margin: "0 3px 2px 0",
-						padding: "1px 6px",
-						borderRadius: 999,
-						border: "1px solid var(--danger)",
-						background: "var(--danger-soft)",
-						color: "var(--danger)",
-						font: "600 11px/1.5 var(--font-mono)",
-						textDecoration: "line-through",
-						cursor: "pointer",
-					}}
 				>
 					{label}
 				</button>
@@ -1842,6 +1776,7 @@ const TranscriptWord = memo(function TranscriptWord({
 				contentEditable={false}
 				data-word-id={cw.id}
 				data-silence="true"
+				className={tp.tSil}
 				title={ts("transcript.trimSilence", { duration })}
 				aria-label={ts("transcript.trimSilence", { duration })}
 				onClick={(e) => {
@@ -1850,18 +1785,6 @@ const TranscriptWord = memo(function TranscriptWord({
 						...toRawSpan(cw.word.startSec, cw.word.endSec),
 						`Skip silence ${formatMs(cw.word.startSec * 1000)}-${formatMs(cw.word.endSec * 1000)}.`,
 					);
-				}}
-				style={{
-					display: "inline-flex",
-					alignItems: "center",
-					margin: "0 3px 2px 0",
-					padding: "1px 6px",
-					borderRadius: 999,
-					border: "1px dashed var(--border-hi)",
-					background: "transparent",
-					color: "var(--muted)",
-					font: "500 11px/1.5 var(--font-mono)",
-					cursor: "pointer",
 				}}
 			>
 				{label}
@@ -2207,12 +2130,15 @@ function PaneQuickButton({
 	children,
 	disabled,
 	tone,
+	className,
 }: {
 	label: string;
 	onPress: () => void;
 	children: ReactNode;
 	disabled?: boolean;
 	tone?: string;
+	/** 版式类，来自面板自己的 CSS module（转录面板用它换成浅底胶囊）。 */
+	className?: string;
 }) {
 	return (
 		<Tooltip content={label}>
@@ -2221,22 +2147,27 @@ function PaneQuickButton({
 				contentEditable={false}
 				aria-label={label}
 				disabled={disabled}
+				className={className}
 				onClick={(event) => {
 					event.preventDefault();
 					event.stopPropagation();
 					onPress();
 				}}
-				style={{
-					padding: "2px 7px",
-					border: `1px solid ${tone ? tone : "var(--border-hi)"}`,
-					borderRadius: 999,
-					background: "transparent",
-					color: tone ?? "var(--muted)",
-					font: "500 11px/1.4 var(--font-body)",
-					cursor: disabled ? "not-allowed" : "pointer",
-					opacity: disabled ? 0.45 : 1,
-					whiteSpace: "nowrap",
-				}}
+				style={
+					className
+						? { cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.45 : 1 }
+						: {
+								padding: "2px 7px",
+								border: `1px solid ${tone ? tone : "var(--border-hi)"}`,
+								borderRadius: 999,
+								background: "transparent",
+								color: tone ?? "var(--muted)",
+								font: "500 11px/1.4 var(--font-body)",
+								cursor: disabled ? "not-allowed" : "pointer",
+								opacity: disabled ? 0.45 : 1,
+								whiteSpace: "nowrap",
+							}
+				}
 			>
 				{children}
 			</button>
