@@ -65,19 +65,23 @@ void testFloorComesDown() {
     }
 }
 
-void testLoudNoiseIsLeftAlone() {
+void testLoudSteadyNoiseIsSuppressed() {
     const uint32_t rate = 48000;
-    const size_t frames = rate;
-    auto samples = makeSignal(0.018, 0.0, rate, frames);  // 响底噪（-35 dBFS）已经不是底噪了
-    const double before = rmsDb(samples, 0, frames);
+    const size_t frames = rate * 2;
+    auto samples = makeSignal(0.018, 0.0, rate, frames);  // 响底噪（-35 dBFS），稳态、宽频
+    // 前 0.3 秒是「学噪声」的放行段，量稳态就看后半段
+    const size_t from = frames * 4 / 10;
+    const double before = rmsDb(samples, from, frames);
 
     MicrophoneDenoise denoise;
     denoise.configure(rate, 1, 4, true, true);
     denoise.processBytes(reinterpret_cast<uint8_t*>(samples.data()), samples.size() * sizeof(float));
 
-    const double after = rmsDb(samples, 0, frames);
-    expect(after <= before + 0.5, "loud noise is not made louder");
-    expect(after >= before - 3.0, "loud noise is not gated away");
+    // 有了谱减，-35 dBFS 的稳态宽频噪声本来就该被压下去（以前只有闸，压不动）。
+    // 但不能压成 0：留着 -18 dB 的增益底，听感上是「变轻」而不是「切断」。
+    const double after = rmsDb(samples, from, frames);
+    expect(after <= before - 8.0, "loud steady noise drops at least 8 dB");
+    expect(after >= before - 32.0, "loud steady noise keeps a floor, not zeroed");
 }
 
 void testDisabledIsPassThrough() {
@@ -119,7 +123,7 @@ void testPcm16RoundTrip() {
 
 int main() {
     testFloorComesDown();
-    testLoudNoiseIsLeftAlone();
+    testLoudSteadyNoiseIsSuppressed();
     testDisabledIsPassThrough();
     testPcm16RoundTrip();
     if (failures == 0) {
