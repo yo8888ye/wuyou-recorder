@@ -699,9 +699,11 @@
 	flex-direction: column;
 	min-height: 0;
 }
-/* 图标条带：56px 宽、图标下面带名字。
-   3.2.x 的图标条是 38px 的无名方块，老师要在六个图标之间认位置；带名字之后
-   「画面合成 / 摄像头布局 / 音频 / 光标 / 转录文本 / PPT 分页」一眼能读出来。 */
+/* 图标条带：56px 宽、图标下面带名字，名字是两个字。
+   照 `录课界面优化/编辑器界面原型.html` 的 `.rail` 来：图标 22、名字 10.5px 单行、
+   上下 7/5 内距、间距 4，一个方块约 52 高。名字一长就折行——「音频后/期」那样
+   两行挤在一起正是这一版要消掉的毛病，所以名字走 `facets.rail.*` 的两字短名，
+   长标题留给面板自己的表头。 */
 .facetRail {
 	pointer-events: auto;
 	order: 1;
@@ -712,23 +714,31 @@
 	flex: 0 0 56px;
 	width: 56px;
 	height: 100%;
-	padding: 8px 0;
+	padding: 8px 0 10px;
 	background: var(--surface-1);
 	border: 0;
 	border-right: 1px solid var(--border);
 	border-radius: 0;
 	box-shadow: none;
 	box-sizing: border-box;
+	/* 窗口矮（768 高）时检查器只有三百来像素，八个方块放不下：让它自己滚，别把「剪辑」顶出画面。
+	   滚动条藏起来，条带本身就是一个窄列，露出滚动条更乱。 */
+	overflow-y: auto;
+	overflow-x: hidden;
+	scrollbar-width: none;
+}
+.facetRail::-webkit-scrollbar {
+	width: 0;
+	height: 0;
 }
 .facetRail button {
 	width: 48px;
-	min-height: 40px;
-	padding: 4px 2px 3px;
+	padding: 7px 2px 5px;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 2px;
+	gap: 4px;
 	border-radius: 10px;
 	color: var(--muted);
 	background: transparent;
@@ -737,13 +747,19 @@
 	cursor: pointer;
 	transition: background var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
 }
+.facetRail button :global(svg) {
+	flex: none;
+	display: block;
+}
 .facetRail button span {
-	font-size: 10px;
-	line-height: 1.15;
-	letter-spacing: -0.01em;
+	font-size: 10.5px;
+	line-height: 1.2;
+	letter-spacing: 0;
 	text-align: center;
-	max-width: 48px;
-	overflow-wrap: anywhere;
+	max-width: 44px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .facetRail button:hover {
 	background: var(--surface-3);
@@ -753,6 +769,18 @@
 	color: #fff;
 	background: var(--accent);
 	box-shadow: 0 4px 12px rgba(36, 86, 230, 0.28);
+}
+/* 分面在上，动作压底：原型里「录制 / 设置」也是被一段空白顶到最下面的。 */
+.railSpacer {
+	flex: 1 1 auto;
+	min-height: 0;
+}
+.railDivide {
+	width: 32px;
+	height: 1px;
+	flex: none;
+	margin: 4px 0 6px;
+	background: var(--border);
 }
 
 /* ─── TIMELINE FOOTER ──────────────────────────────────────────────── */

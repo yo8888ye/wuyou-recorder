@@ -345,7 +345,17 @@
 			"audioPost": "Audio post: denoise the recording and warm up the voice"
 		},
 		"slides": "Folien",
-		"audioPost": "Audio post"
+		"audioPost": "Audio post",
+		"rail": {
+			"effects": "Compose",
+			"layout": "Camera",
+			"audio": "Audio",
+			"audioPost": "Post",
+			"cursor": "Cursor",
+			"transcript": "Text",
+			"slides": "Pages",
+			"clip": "Clip"
+		}
 	},
 	"crop": {
 		"title": "Zuschneiden",

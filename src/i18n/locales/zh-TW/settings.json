@@ -345,7 +345,17 @@
 			"audioPost": "音频后期：录完之后降噪、把人声调厚调清"
 		},
 		"slides": "PPT 分頁",
-		"audioPost": "音频后期"
+		"audioPost": "音频后期",
+		"rail": {
+			"effects": "合成",
+			"layout": "人像",
+			"audio": "音訊",
+			"audioPost": "後製",
+			"cursor": "游標",
+			"transcript": "轉錄",
+			"slides": "分頁",
+			"clip": "剪輯"
+		}
 	},
 	"crop": {
 		"title": "裁剪",

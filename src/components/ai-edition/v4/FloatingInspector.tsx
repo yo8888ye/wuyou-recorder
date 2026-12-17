@@ -30,7 +30,7 @@ import {
 	ZoomIn,
 } from "lucide-react";
 import type { ComponentProps } from "react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TOOLTIP_GAP_PX, Tooltip } from "@/components/ui/tooltip";
@@ -115,20 +115,59 @@ export type Facet =
 	| "transcript"
 	| "slides";
 
-const FACETS: Array<{ id: Facet; labelKey: string; icon: typeof SlidersHorizontal }> = [
+// `railKey` is the rail's own two-character name, `labelKey` the pane's title. The rail is 56px
+// wide: a title like "音频后期" wraps into two broken lines there, which is what made the column
+// look like a pile of text. The prototype answers it with 分页 / 合成 / 转录 / 音频 — short names
+// on the rail, full names in the pane header — so the two are separate keys.
+const FACETS: Array<{
+	id: Facet;
+	labelKey: string;
+	railKey: string;
+	icon: typeof SlidersHorizontal;
+	/** Opens a new group on the rail, drawn as a hairline above it. Seven buttons in one
+	 *  unbroken column read as a wall of text; 画面 / 声音 / 内容 三组之间留一道线，位置一眼能数。 */
+	groupStart?: boolean;
+}> = [
 	// Background is a SECTION of this facet now, not a facet of its own — see
 	// VideoEffectsPane for why the split had nowhere to sit.
-	{ id: "effects", labelKey: "effects.title", icon: SlidersHorizontal },
-	{ id: "layout", labelKey: "layout.title", icon: Camera },
-	{ id: "audio", labelKey: "audio.title", icon: AudioLines },
+	{
+		id: "effects",
+		railKey: "facets.rail.effects",
+		labelKey: "effects.title",
+		icon: SlidersHorizontal,
+	},
+	{ id: "layout", railKey: "facets.rail.layout", labelKey: "layout.title", icon: Camera },
+	{
+		id: "audio",
+		groupStart: true,
+		railKey: "facets.rail.audio",
+		labelKey: "audio.title",
+		icon: AudioLines,
+	},
 	// Sits right after `audio` on purpose: recording-level audio settings, then what you can
 	// still do to the take afterwards. Same concern, two moments.
-	{ id: "audioPost", labelKey: "facets.audioPost", icon: Sparkles },
-	{ id: "cursor", labelKey: "cursor.title", icon: MousePointer2 },
-	{ id: "transcript", labelKey: "facets.transcript", icon: FileText },
+	{
+		id: "audioPost",
+		railKey: "facets.rail.audioPost",
+		labelKey: "facets.audioPost",
+		icon: Sparkles,
+	},
+	{
+		id: "cursor",
+		groupStart: true,
+		railKey: "facets.rail.cursor",
+		labelKey: "cursor.title",
+		icon: MousePointer2,
+	},
+	{
+		id: "transcript",
+		railKey: "facets.rail.transcript",
+		labelKey: "facets.transcript",
+		icon: FileText,
+	},
 	// Pages are the recording's structure, not its words: the directory has its own door instead
 	// of living inside the transcript, where looking at sentences always showed it too.
-	{ id: "slides", labelKey: "facets.slides", icon: Presentation },
+	{ id: "slides", railKey: "facets.rail.slides", labelKey: "facets.slides", icon: Presentation },
 ];
 
 // The rail is a column against the right edge, so its tooltips open to the left: above or below
@@ -206,30 +245,35 @@ export function FloatingInspector({
 				</div>
 			) : null}
 			<div className={styles.facetRail}>
-				{facets.map(({ id, labelKey, icon: Icon }) => (
+				{facets.map(({ id, labelKey, railKey, icon: Icon, groupStart }, index) => (
 					// The name is the pane's title; the tip says what the pane holds. They are two keys
 					// because the title is also the pane's heading and cannot carry the list.
-					<Tooltip key={id} content={railTips[id]} {...RAIL_TOOLTIP}>
-						<button
-							type="button"
-							aria-label={ts(labelKey)}
-							aria-pressed={!selection && !audioTrackSelected && open && facet === id}
-							onClick={() => {
-								// Switching facets while an element is selected should show
-								// the facet, not leave the selection pane on top of it.
-								if (selection || audioTrackSelected) tl.clearSelection();
-								if (facet === id && open) {
-									onToggleOpen();
-								} else {
-									onFacetChange(id);
-								}
-							}}
-						>
-							<Icon size={17} />
-							<span>{ts(labelKey)}</span>
-						</button>
-					</Tooltip>
+					<Fragment key={id}>
+						{groupStart && index > 0 ? <span className={styles.railDivide} /> : null}
+						<Tooltip content={railTips[id]} {...RAIL_TOOLTIP}>
+							<button
+								type="button"
+								aria-label={ts(labelKey)}
+								aria-pressed={!selection && !audioTrackSelected && open && facet === id}
+								onClick={() => {
+									// Switching facets while an element is selected should show
+									// the facet, not leave the selection pane on top of it.
+									if (selection || audioTrackSelected) tl.clearSelection();
+									if (facet === id && open) {
+										onToggleOpen();
+									} else {
+										onFacetChange(id);
+									}
+								}}
+							>
+								<Icon size={22} />
+								<span>{ts(railKey)}</span>
+							</button>
+						</Tooltip>
+					</Fragment>
 				))}
+				<span className={styles.railSpacer} />
+				<span className={styles.railDivide} />
 				{/* A portal, like the timeline's menus: drawn inside the stage, the list was clipped by
 				    the stage's edge, and the rows past it sat under the timeline, out of reach. */}
 				<Popover open={clipPickerOpen && clips.length > 1} onOpenChange={setClipPickerOpen}>
@@ -248,8 +292,8 @@ export function FloatingInspector({
 									if (clips.length === 1) onEditClip(clips[0]);
 								}}
 							>
-								<Pencil size={17} />
-								<span>{te("editClipDialog.title")}</span>
+								<Pencil size={22} />
+								<span>{ts("facets.rail.clip")}</span>
 							</button>
 						</PopoverTrigger>
 					</Tooltip>
