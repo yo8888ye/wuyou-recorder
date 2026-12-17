@@ -85,8 +85,8 @@ import {
 	CursorPane,
 	LayoutPane,
 	SliderCell,
-	Toggle,
 	SlidesPane,
+	Toggle,
 	TranscriptPane,
 	VideoEffectsPane,
 } from "../RightPanes";
@@ -214,6 +214,7 @@ export function FloatingInspector({
 							}}
 						>
 							<Icon size={17} />
+							<span>{ts(labelKey)}</span>
 						</button>
 					</Tooltip>
 				))}
@@ -236,6 +237,7 @@ export function FloatingInspector({
 								}}
 							>
 								<Pencil size={17} />
+								<span>{te("editClipDialog.title")}</span>
 							</button>
 						</PopoverTrigger>
 					</Tooltip>

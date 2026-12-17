@@ -112,12 +112,13 @@ export function SlidePageLane({ total, pxPerSec }: { total: number; pxPerSec: nu
 						]
 							.filter(Boolean)
 							.join(" ")}
-						style={{ left: `${(page.startSec / total) * 100}%`, width: `${widthPct}%` }}
-						title={[
-							`${label} · ${span}`,
-							page.notes ?? "",
-							t("slidePage.segmentHint"),
-						]
+						style={{
+							left: `${(page.startSec / total) * 100}%`,
+							width: `${widthPct}%`,
+							// 正在讲的那一页放宽：页段即导航，当前页必须先被看见，其余页段仍按真实跨度排。
+							...(active && active.startSec === page.startSec ? { minWidth: 92, zIndex: 2 } : null),
+						}}
+						title={[`${label} · ${span}`, page.notes ?? "", t("slidePage.segmentHint")]
 							.filter(Boolean)
 							.join("\n")}
 						aria-label={`${label} · ${span}`}
@@ -139,7 +140,7 @@ export function SlidePageLane({ total, pxPerSec }: { total: number; pxPerSec: nu
 							setMenu({ x: event.clientX, y: event.clientY, startSec: page.startSec });
 						}}
 					>
-						<span>{page.index}</span>
+						<span>{active && active.startSec === page.startSec ? label : page.index}</span>
 						{wideEnough ? <span>{span}</span> : null}
 					</button>
 				);

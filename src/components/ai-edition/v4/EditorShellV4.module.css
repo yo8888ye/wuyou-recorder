@@ -680,7 +680,7 @@
 }
 .inspector {
 	pointer-events: auto;
-	width: var(--inspector-w, 300px);
+	width: var(--inspector-w, 336px);
 	max-height: 100%;
 	display: flex;
 	flex-direction: column;
@@ -697,13 +697,17 @@
 	flex-direction: column;
 	min-height: 0;
 }
+/* 图标条带：56px 宽、图标下面带名字。
+   3.2.x 的图标条是 38px 的无名方块，老师要在六个图标之间认位置；带名字之后
+   「画面合成 / 摄像头布局 / 音频 / 光标 / 转录文本 / PPT 分页」一眼能读出来。 */
 .facetRail {
 	pointer-events: auto;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 4px;
-	padding: 6px;
+	gap: 2px;
+	width: 56px;
+	padding: 6px 4px;
 	background: var(--surface-1);
 	border: 1px solid var(--border);
 	border-radius: 14px;
@@ -712,16 +716,29 @@
 	-webkit-backdrop-filter: blur(18px);
 }
 .facetRail button {
-	width: 38px;
-	height: 38px;
-	display: grid;
-	place-items: center;
+	width: 48px;
+	min-height: 40px;
+	padding: 4px 2px 3px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
 	border-radius: 10px;
 	color: var(--muted);
 	background: transparent;
 	border: 0;
+	font: inherit;
 	cursor: pointer;
 	transition: background var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
+}
+.facetRail button span {
+	font-size: 10px;
+	line-height: 1.15;
+	letter-spacing: -0.01em;
+	text-align: center;
+	max-width: 48px;
+	overflow-wrap: anywhere;
 }
 .facetRail button:hover {
 	background: var(--surface-3);

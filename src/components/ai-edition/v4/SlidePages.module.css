@@ -32,8 +32,10 @@
 
 /* 正在演的这一页：橙色只给「正在用」，与摄像头轨道的强调色规则一致。 */
 .active {
-	background: color-mix(in oklab, var(--warning, #f5a524) 22%, white);
-	border-color: color-mix(in oklab, var(--warning, #f5a524) 45%, transparent);
+	background: color-mix(in oklab, var(--now, #ff7a18) 20%, white);
+	border-color: var(--now-border, rgba(255, 122, 24, 0.46));
+	color: #7a2f00;
+	box-shadow: 0 6px 14px -8px var(--now-soft, rgba(255, 122, 24, 0.4));
 }
 
 .manual {

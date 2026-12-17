@@ -67,9 +67,15 @@
 	   a hue of its own to stay readable on top of them. One value for both
 	   themes (the dark block doesn't override it): this violet carries against
 	   the light and the dark timeline surfaces alike. */
-	--playhead: #6c55ff;
-	--playhead-glow: rgba(108, 85, 255, 0.68);
-	--playhead-shadow: rgba(108, 85, 255, 0.35);
+	--playhead: #ff7a18;
+	--playhead-glow: rgba(255, 122, 24, 0.62);
+	--playhead-shadow: rgba(255, 122, 24, 0.34);
+
+	/* 「正在发生」：播放头、正在讲的那页、录制中。整个界面只有这三处允许出现橙色，
+	   其余结构色一律走 --brand / --accent / --soft，否则没人分得清现在到哪了。 */
+	--now: #ff7a18;
+	--now-soft: rgba(255, 122, 24, 0.16);
+	--now-border: rgba(255, 122, 24, 0.46);
 
 	/* legacy shadcn-style aliases → canonical tokens. Referenced by the
 	   TimelinePane / TranscriptEditor / VirtualPreview / NewEditorShell module
