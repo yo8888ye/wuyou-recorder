@@ -433,7 +433,7 @@ function paneRow(label: string, control: React.ReactNode) {
 				gap: 10,
 			}}
 		>
-			<span style={{ fontSize: 13, color: "var(--fg-2)", fontWeight: 500 }}>{label}</span>
+			<span style={{ fontSize: 14, color: "var(--fg-2)", fontWeight: 500 }}>{label}</span>
 			{control}
 		</div>
 	);
@@ -445,7 +445,7 @@ function paneRow(label: string, control: React.ReactNode) {
 function paneStack(label: string, control: React.ReactNode, value?: string) {
 	return (
 		<div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-			<span style={{ fontSize: 13, color: "var(--fg-2)", fontWeight: 500 }}>
+			<span style={{ fontSize: 14, color: "var(--fg-2)", fontWeight: 500 }}>
 				{label}
 				{value ? <span className={shell.sectionLabelValue}>{value}</span> : null}
 			</span>
@@ -1103,7 +1103,7 @@ function SelectionPane({ tl, onClose }: { tl: TimelineApi; onClose: () => void }
 					)}
 					{region.type === "text" ? (
 						<div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-							<span style={{ fontSize: 13, color: "var(--fg-2)", fontWeight: 500 }}>
+							<span style={{ fontSize: 14, color: "var(--fg-2)", fontWeight: 500 }}>
 								{ts("annotation.textContent")}
 							</span>
 							<textarea
@@ -1464,7 +1464,7 @@ const EFFECT_CODE_STYLE: React.CSSProperties = {
 	background: "var(--surface-1)",
 	color: "var(--fg-2)",
 	fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-	fontSize: 11,
+	fontSize: 12,
 	lineHeight: 1.5,
 	whiteSpace: "pre-wrap",
 	wordBreak: "break-word",
@@ -1529,7 +1529,7 @@ function ShaderEffectPane({
 			<div style={bodyStyle}>
 				{error ? (
 					<div role="alert" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-						<span style={{ fontSize: 13, fontWeight: 600, color: "var(--danger)" }}>
+						<span style={{ fontSize: 14, fontWeight: 600, color: "var(--danger)" }}>
 							{te("inspector.effectError")}
 						</span>
 						<pre style={EFFECT_CODE_STYLE}>{error}</pre>
@@ -1627,14 +1627,14 @@ function ShaderEffectPane({
 				{effect.cost
 					? paneRow(
 							te("inspector.effectCost"),
-							<span style={{ fontSize: 13, color: "var(--fg-2)" }}>
+							<span style={{ fontSize: 14, color: "var(--fg-2)" }}>
 								{te(EFFECT_TIER_KEY[effect.cost.tier])}
 							</span>,
 						)
 					: null}
 				<details>
 					<summary
-						style={{ fontSize: 13, fontWeight: 500, color: "var(--fg-2)", cursor: "pointer" }}
+						style={{ fontSize: 14, fontWeight: 500, color: "var(--fg-2)", cursor: "pointer" }}
 					>
 						{te("inspector.effectCode")}
 					</summary>

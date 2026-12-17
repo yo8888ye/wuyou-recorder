@@ -241,8 +241,8 @@ export function AudioPostPane() {
 		<div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "4px 14px 18px" }}>
 			<div style={{ display: "flex", alignItems: "center", gap: 8, color: "#12326B" }}>
 				<Sparkles size={15} />
-				<span style={{ fontSize: 13, fontWeight: 600 }}>音频后期</span>
-				<span style={{ fontSize: 11.5, color: "#6B7C9B" }}>
+				<span style={{ fontSize: 14, fontWeight: 600 }}>音频后期</span>
+				<span style={{ fontSize: 12.5, color: "#6B7C9B" }}>
 					降噪 + 人声美化，处理当前工程里的录像
 				</span>
 			</div>
@@ -250,7 +250,7 @@ export function AudioPostPane() {
 			<section style={sectionStyle}>
 				<div style={sectionTitle}>处理哪几条</div>
 				{assets.length === 0 ? (
-					<span style={{ fontSize: 12, color: "#6B7C9B" }}>这个工程里还没有录像</span>
+					<span style={{ fontSize: 13, color: "#6B7C9B" }}>这个工程里还没有录像</span>
 				) : (
 					assets.map((a) => (
 						<label
@@ -259,7 +259,7 @@ export function AudioPostPane() {
 								display: "flex",
 								alignItems: "center",
 								gap: 8,
-								fontSize: 12.5,
+								fontSize: 13.5,
 								padding: "3px 0",
 							}}
 						>
@@ -278,7 +278,7 @@ export function AudioPostPane() {
 							>
 								{a.label}
 							</span>
-							<span style={{ fontSize: 11, color: "#6B7C9B" }}>
+							<span style={{ fontSize: 12, color: "#6B7C9B" }}>
 								{a.audioPostOriginalPath ? "已处理" : Math.round(a.durationSec ?? 0) + " 秒"}
 							</span>
 						</label>
@@ -315,7 +315,7 @@ export function AudioPostPane() {
 							style={{
 								display: "flex",
 								justifyContent: "space-between",
-								fontSize: 12.5,
+								fontSize: 13.5,
 								color: "#33445F",
 							}}
 						>
@@ -327,12 +327,16 @@ export function AudioPostPane() {
 						</div>
 						<input
 							type="range"
+							className="postRange"
 							min={s.min}
 							max={s.max}
 							step={s.step}
 							value={params[s.key]}
 							onChange={(e) => setParam(s.key, Number(e.target.value))}
-							style={{ width: "100%", accentColor: "#1B5CE0" }}
+							style={{
+								// 已填充部分的百分比，交给 CSS 变量给轨道画蓝条
+								["--p" as string]: `${(((params[s.key] - s.min) / (s.max - s.min)) * 100).toFixed(1)}%`,
+							}}
 						/>
 					</div>
 				))}
@@ -352,7 +356,7 @@ export function AudioPostPane() {
 						<Volume2 size={13} /> {playing === "post" ? "先停一下" : "处理后"}
 					</button>
 				</div>
-				<div style={{ fontSize: 11.5, color: "#6B7C9B", marginTop: 8, lineHeight: 1.5 }}>
+				<div style={{ fontSize: 12.5, color: "#6B7C9B", marginTop: 8, lineHeight: 1.5 }}>
 					处理后这一段会按当前参数跑一遍；觉得闷就把「保留底噪」往回拉，觉得吵就往 −26 dB 走。
 				</div>
 			</section>
@@ -406,7 +410,7 @@ export function AudioPostPane() {
 				>
 					<RotateCcw size={13} /> 还原原声
 				</button>
-				<div style={{ fontSize: 11.5, color: "#6B7C9B", marginTop: 8, lineHeight: 1.5 }}>
+				<div style={{ fontSize: 12.5, color: "#6B7C9B", marginTop: 8, lineHeight: 1.5 }}>
 					处理不会改原文件：新声音写在录像旁边的 <code>.post</code> 文件里，导出和预览都用它。
 					整段大约 1 分钟音频 2 秒，跑在本机。
 				</div>
@@ -432,20 +436,20 @@ const sectionStyle: React.CSSProperties = {
 	padding: 10,
 };
 const sectionTitle: React.CSSProperties = {
-	fontSize: 11.5,
+	fontSize: 12.5,
 	color: "#6B7C9B",
 	letterSpacing: 0.4,
 	marginBottom: 6,
 };
 const valueStyle: React.CSSProperties = {
-	fontSize: 11.5,
+	fontSize: 12.5,
 	color: "#1B5CE0",
 	background: "#E8F0FF",
 	borderRadius: 999,
 	padding: "0 8px",
 };
 const chipStyle: React.CSSProperties = {
-	fontSize: 12,
+	fontSize: 13,
 	padding: "6px 0",
 	borderRadius: 9,
 	border: "1px solid #E2EAF7",
@@ -456,7 +460,7 @@ const btnStyle: React.CSSProperties = {
 	display: "inline-flex",
 	alignItems: "center",
 	gap: 6,
-	fontSize: 12.5,
+	fontSize: 13.5,
 	padding: "8px 10px",
 	borderRadius: 10,
 	border: "1px solid #E2EAF7",
@@ -475,6 +479,6 @@ const primaryStyle: React.CSSProperties = {
 	background: "linear-gradient(135deg,#1B5CE0,#3F7BFF)",
 	color: "#fff",
 	fontWeight: 600,
-	fontSize: 13,
+	fontSize: 14,
 	cursor: "pointer",
 };
