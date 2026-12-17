@@ -298,6 +298,7 @@
 	max-width: calc(100% - 11px);
 	justify-content: flex-start;
 	box-sizing: border-box;
+	min-height: 0;
 }
 .projectNameLabel {
 	min-width: 0;
@@ -659,7 +660,7 @@
 	/* The inspector takes a little more of a wide stage and never less than 300px, which is what
 	   its rows are laid out for. One value for the panel and for the room the preview leaves it. */
 	container-type: inline-size;
-	--inspector-w: clamp(300px, 22cqw, 380px);
+	--inspector-w: 336px;
 	background: radial-gradient(ellipse 68% 54% at 52% 32%, var(--surface-1) 0%, var(--bg) 66%);
 }
 
@@ -669,28 +670,29 @@
    margin down to just above the timeline. */
 .inspectorWrap {
 	position: absolute;
-	top: 20px;
-	right: 20px;
-	bottom: 20px;
+	top: 0;
+	right: 0;
+	bottom: 0;
 	display: flex;
-	align-items: flex-start;
-	gap: 10px;
+	align-items: stretch;
+	gap: 0;
 	z-index: 20;
 	pointer-events: none;
 }
 .inspector {
 	pointer-events: auto;
+	order: 2;
 	width: var(--inspector-w, 336px);
-	max-height: 100%;
+	flex: 0 0 var(--inspector-w, 336px);
+	height: 100%;
 	display: flex;
 	flex-direction: column;
-	background: var(--surface-1);
-	border: 1px solid var(--border);
-	border-radius: 16px;
-	box-shadow: var(--elev-pop);
+	background: var(--surface);
+	border: 0;
+	border-left: 1px solid var(--border);
+	border-radius: 0;
+	box-shadow: none;
 	overflow: hidden;
-	backdrop-filter: blur(18px);
-	-webkit-backdrop-filter: blur(18px);
 }
 .inspector :global(.pane) {
 	display: flex;
@@ -702,18 +704,21 @@
    「画面合成 / 摄像头布局 / 音频 / 光标 / 转录文本 / PPT 分页」一眼能读出来。 */
 .facetRail {
 	pointer-events: auto;
+	order: 1;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: 2px;
+	flex: 0 0 56px;
 	width: 56px;
-	padding: 6px 4px;
+	height: 100%;
+	padding: 8px 0;
 	background: var(--surface-1);
-	border: 1px solid var(--border);
-	border-radius: 14px;
-	box-shadow: var(--elev-pop);
-	backdrop-filter: blur(18px);
-	-webkit-backdrop-filter: blur(18px);
+	border: 0;
+	border-right: 1px solid var(--border);
+	border-radius: 0;
+	box-shadow: none;
+	box-sizing: border-box;
 }
 .facetRail button {
 	width: 48px;
@@ -745,8 +750,9 @@
 	color: var(--fg);
 }
 .facetRail button[aria-pressed="true"] {
-	color: var(--accent);
-	background: var(--accent-soft);
+	color: #fff;
+	background: var(--accent);
+	box-shadow: 0 4px 12px rgba(36, 86, 230, 0.28);
 }
 
 /* ─── TIMELINE FOOTER ──────────────────────────────────────────────── */

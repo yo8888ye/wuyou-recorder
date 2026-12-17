@@ -44,6 +44,7 @@ import { useSequentialTimelineOps } from "@/lib/ai-edition/store/useSequentialTi
 import { useTimeline } from "@/lib/ai-edition/store/useTimeline";
 import { isGeneratedAssetId } from "@/lib/ai-edition/timeline/clip-parts";
 import { mergeCloseCuts } from "@/lib/ai-edition/timeline/cut-breath";
+import { formatSec } from "@/lib/ai-edition/timeline/format";
 import { newRegionDurationSec } from "@/lib/ai-edition/timeline/newRegionDuration";
 import { REGION_ROW_STEP_PX } from "@/lib/ai-edition/timeline/regionTracks";
 import {
@@ -56,14 +57,13 @@ import {
 	totalVirtualDuration,
 } from "@/lib/ai-edition/timeline/virtual-preview";
 import { firstTimelineBusyView } from "@/lib/ai-edition/transcription/status";
-import { matchesShortcut } from "@/lib/shortcuts";
 import { subscribeFacetRequest } from "@/lib/ai-edition/ui/facetRequest";
 import {
 	type PagePlayRequest,
 	subscribePagePlayRequest,
 	takePendingPagePlayRequest,
 } from "@/lib/ai-edition/ui/pagePlayback";
-import { formatSec } from "@/lib/ai-edition/timeline/format";
+import { matchesShortcut } from "@/lib/shortcuts";
 import { useSlideMarks } from "@/lib/slides/useSlideMarks";
 import { nativeBridgeClient } from "@/native";
 import type { AiEditionProjectSummary, AiEditionRecordingsDisposal } from "@/native/contracts";
@@ -647,26 +647,56 @@ export function NewEditorShell() {
 		[setCurrentTime, canSeek],
 	);
 
-// 页目录缩略图上的播放键：只演这一页，到页尾自己停（「这一页重录对不对」靠看这一段）。
+	// 页目录缩略图上的播放键：只演这一页，到页尾自己停（「这一页重录对不对」靠看这一段）。
 	// null = 没有正在进行的「按页播放」。
 	const pageStopAtRef = useRef<number | null>(null);
+	// 这一页的起点：seek 还没落地前 head 可能还在页尾之后，先别让页尾闸误停。
+	const pageStartAtRef = useRef<number | null>(null);
+	// 页尾停车：停三样——视频元素的钟、原生合成器的播放标志、以及 store 的 playing。
+	// 只 pause 视频不够：原生合成视图（NativeCompositorOverlay / useNativePlaybackSync）
+	// 跟着 store 的 `playing` 走，元素这一路在原生模式下只当隐藏的时钟用，
+	// pause 事件未必发出去，于是画面还会自己播到下一页去。
+	const stopPagePlayback = useCallback(() => {
+		pageStopAtRef.current = null;
+		pageStartAtRef.current = null;
+		videoElement?.pause();
+		setPlaying(false);
+	}, [videoElement, setPlaying]);
 	const handleTimeChange = useCallback(
 		(timeSec: number) => {
 			setCurrentTime(timeSec);
 			const stopAt = pageStopAtRef.current;
-			if (stopAt != null && timeSec >= stopAt) {
-				pageStopAtRef.current = null;
-				videoElement?.pause();
+			const startAt = pageStartAtRef.current ?? 0;
+			if (stopAt != null && timeSec >= startAt - 0.25 && timeSec >= stopAt) {
+				stopPagePlayback();
 			}
 		},
-		[setCurrentTime, videoElement],
+		[setCurrentTime, stopPagePlayback],
 	);
+
+	// 第二条闸：直接盯 store 里的播放头。原生播放时时间是合成器那一路推上来的，
+	// 未必走 `handleTimeChange`；这里每帧只读一次 getState()，不引起重渲染。
+	useEffect(() => {
+		let raf = 0;
+		const tick = () => {
+			const stopAt = pageStopAtRef.current;
+			if (stopAt != null) {
+				const now = useProjectStore.getState().currentTimeSec;
+				const startAt = pageStartAtRef.current ?? 0;
+				if (now >= startAt - 0.25 && now >= stopAt - 0.02) stopPagePlayback();
+			}
+			raf = window.requestAnimationFrame(tick);
+		};
+		raf = window.requestAnimationFrame(tick);
+		return () => window.cancelAnimationFrame(raf);
+	}, [stopPagePlayback]);
 
 	// 页目录里点了「播放这一页」：跳过去、开始播，并把页尾记成停点。
 	useEffect(() => {
 		const startPagePlay = (request: PagePlayRequest) => {
 			if (!videoElement) return false;
 			pageStopAtRef.current = request.endSec;
+			pageStartAtRef.current = request.startSec;
 			handleSeek(request.startSec, false);
 			void videoElement.play().catch(() => {
 				// 自动播放策略或换片打断了 play：没播起来也不需要收拾什么
@@ -771,6 +801,7 @@ export function NewEditorShell() {
 		if (!videoElement) return;
 		// 手动播放不受「按页播放」的页尾限制。
 		pageStopAtRef.current = null;
+		pageStartAtRef.current = null;
 		if (videoElement.paused) {
 			const playhead = useProjectStore.getState().currentTimeSec;
 			const duration = totalVirtualDuration(clipsForEndedRef.current);
@@ -1912,7 +1943,12 @@ export function NewEditorShell() {
 									// rail:50 + gap:10 + panel ≈ 80 + panel, +a small gap) so it doesn't
 									// draw its own translucent panel flush against the canvas edge. The
 									// panel's width is `--inspector-w` (see .stage), so the room follows it.
-									padding: `16px ${inspectorOpen ? "calc(var(--inspector-w, 300px) + 100px)" : "74px"} 16px 16px`,
+									padding: `16px ${
+										// 检查器是常驻的一列：条带 56 + 面板 336（有选中时面板自己会顶开）
+										inspectorOpen || tl.selection !== null || tl.selectedAudioTrackId
+											? "calc(56px + var(--inspector-w, 336px) + 16px)"
+											: "72px"
+									} 16px 16px`,
 									boxSizing: "border-box",
 								}}
 							>
