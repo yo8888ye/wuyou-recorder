@@ -1,0 +1,193 @@
+/* 左侧常驻一栏（原型 v3.3 工作台 236px）：项目 / 录制清单。
+   原型里这一栏是「左：项目/素材」——文件列表 + 底部新建/导入。
+   真机上这里列的是项目（同一个录制可能被多个项目用，项目才是老师要回去的地方），
+   行高 44、间距 8 的倍数、缩略图 3px 圆角，按设计稿的版式节奏走。 */
+
+.rail {
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	background: var(--surface);
+	border-right: 1px solid var(--shell-rule-soft, var(--border));
+}
+
+.head {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 14px 14px 8px;
+	font-size: 11.5px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	color: var(--muted);
+}
+.head b {
+	margin-left: auto;
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--muted);
+	background: var(--surface-1);
+	border-radius: 999px;
+	padding: 1px 7px;
+}
+
+.search {
+	flex: none;
+	margin: 0 12px 8px;
+	height: 32px;
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 0 10px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--surface-1);
+	color: var(--muted);
+}
+.search input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	background: transparent;
+	color: var(--fg);
+	font: inherit;
+	font-size: 12.5px;
+	outline: none;
+}
+.search input::placeholder {
+	color: var(--muted);
+}
+
+.list {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 0 8px 8px;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	min-height: 44px;
+	padding: 6px 8px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--fg);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.row:hover {
+	background: var(--surface-1);
+}
+.row[aria-current="true"] {
+	background: var(--accent-soft);
+	border-color: color-mix(in oklab, var(--accent) 34%, transparent);
+}
+
+.thumb {
+	flex: none;
+	width: 56px;
+	height: 32px;
+	border-radius: 3px;
+	background: var(--topbar-solid);
+	color: #fff;
+	display: grid;
+	place-items: center;
+	position: relative;
+	overflow: hidden;
+}
+.thumb i {
+	display: block;
+	width: 22px;
+	height: 12px;
+	border: 1px solid rgba(255, 255, 255, 0.42);
+	border-radius: 2px;
+	position: relative;
+}
+.thumb i::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 0;
+	height: 0;
+	border-left: 6px solid rgba(255, 255, 255, 0.8);
+	border-top: 4px solid transparent;
+	border-bottom: 4px solid transparent;
+	transform: translate(-40%, -50%);
+}
+
+.text {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.text b {
+	font-size: 12.5px;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.text span {
+	font-size: 11px;
+	color: var(--muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.empty {
+	margin: 8px;
+	padding: 14px 12px;
+	border: 1px dashed var(--border);
+	border-radius: 10px;
+	font-size: 12px;
+	line-height: 1.6;
+	color: var(--muted);
+}
+
+.foot {
+	flex: none;
+	border-top: 1px solid var(--border);
+	padding: 10px 12px;
+	display: flex;
+	gap: 8px;
+}
+.foot button {
+	flex: 1;
+	height: 32px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	border-radius: 8px;
+	border: 1px solid var(--border);
+	background: var(--surface);
+	color: var(--fg);
+	font: inherit;
+	font-size: 12.5px;
+	cursor: pointer;
+}
+.foot button:hover {
+	background: var(--surface-1);
+}
+.foot button.primary {
+	flex: none;
+	width: 34px;
+	padding: 0;
+	border-color: transparent;
+	background: var(--accent);
+	color: #fff;
+}
+.foot button.primary:hover {
+	filter: brightness(1.06);
+}

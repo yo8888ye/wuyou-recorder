@@ -89,6 +89,7 @@ import {
 	maybeSaveFreshRecordingAutoZooms,
 } from "./recordingImport";
 import { AddAudioLayerDialog } from "./v4/AddAudioLayerDialog";
+import { EditorLeftRail } from "./v4/EditorLeftRail";
 import v4 from "./v4/EditorShellV4.module.css";
 import { type EditorMode, EditorTopBar } from "./v4/EditorTopBar";
 import { type Facet, FloatingInspector } from "./v4/FloatingInspector";
@@ -1804,7 +1805,9 @@ export function NewEditorShell() {
 
 	const showTimeline = mode !== "rec";
 	const timelineRow = mode === "media" ? "188px" : `${timelineHeightPx}px`;
-	const bodyColumns = "1fr";
+	// 原型 v3.3 工作台是三栏：左 236 项目/录制 · 中 舞台 · 右 336 检查器。
+	// 检查器仍绝对贴在舞台右沿（见 .inspectorWrap），所以这里只多出一列左栏。
+	const bodyColumns = mode === "edit" ? "236px minmax(0, 1fr)" : "1fr";
 
 	// Drag the chat/stage divider (col-resize) or the timeline's top edge
 	// (row-resize) to resize. Pointer-driven like V4Timeline's pill/nav/clip
@@ -1919,6 +1922,15 @@ export function NewEditorShell() {
 			) : null}
 
 			<div className={v4.body} style={{ gridTemplateColumns: bodyColumns }}>
+				{mode === "edit" ? (
+					<EditorLeftRail
+						projects={projectSummaries}
+						activeProjectId={projectId}
+						onSelectProject={(id) => void handleSelectProject(id)}
+						onNewProject={() => void requestProjectDialog("new")}
+						onBrowse={() => void requestProjectDialog("open")}
+					/>
+				) : null}
 				<section className={v4.stage} aria-label={te("shell.previewStage")}>
 					{mode === "edit" ? (
 						<>
