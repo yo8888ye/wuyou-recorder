@@ -341,9 +341,11 @@
 			"audio": "オーディオ：動画全体の出力レベル",
 			"cursor": "カーソル：スタイル、サイズ、エフェクト",
 			"transcript": "文字起こし：単語を編集して動画をカットします",
-			"slides": "スライドのページ：どのページがいつ流れるか。1ページだけ録り直す／削除する"
+			"slides": "スライドのページ：どのページがいつ流れるか。1ページだけ録り直す／削除する",
+			"audioPost": "Audio post: denoise the recording and warm up the voice"
 		},
-		"slides": "スライドのページ"
+		"slides": "スライドのページ",
+		"audioPost": "Audio post"
 	},
 	"crop": {
 		"title": "クロップ",

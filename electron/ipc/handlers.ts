@@ -81,6 +81,13 @@ import { hideCountdownOverlay } from "../countdownOverlay";
 import { isDiagnosticModeEnabled, mainLogFile } from "../diagnostics/main-log-file";
 import { createZip } from "../diagnostics/zip";
 import { mainT } from "../i18n";
+import {
+	DEFAULT_INK_STYLE,
+	type InkMode,
+	inkIgnoresMouse,
+	normalizeInkMode,
+	normalizeInkStyle,
+} from "../ink/state";
 import { getInstallChannel } from "../install-channel";
 import {
 	DEFAULT_RECORDINGS_DIR,
@@ -99,6 +106,7 @@ import { createMediaTools, type MediaToolDeps, type RecordRequest } from "../mcp
 import { createToolRunner, type McpToolDeps } from "../mcp/openscreen-mcp-server";
 import { RecordingCompletion } from "../mcp/recording-completion";
 import { type AudioPeaksResult, getAudioPeaks, resolveFfmpeg } from "../media/audioPeaks";
+import { muxPostAudio } from "../media/audioPostMux";
 import {
 	readCursorRecordingFile as readCursorRecordingFileFrom,
 	readCursorSidecar,
@@ -175,11 +183,10 @@ import {
 	terminateNativeWindowsCapture,
 	waitForNativeWindowsCaptureStop,
 } from "../recording/nativeWindowsCaptureStop";
-import { DEFAULT_INK_STYLE, type InkMode, inkIgnoresMouse, normalizeInkMode, normalizeInkStyle } from "../ink/state";
 import {
 	clearPendingTake,
-	recoverablePendingTakes,
 	type PendingTake,
+	recoverablePendingTakes,
 	writePendingTake,
 } from "../recording/pendingTakes";
 import { removeEmptyCaptureOutput } from "../recording/removeEmptyCaptureOutput";
@@ -5001,6 +5008,34 @@ export function registerIpcHandlers(
 		},
 	);
 
+	// 后期降噪：渲染进程算好 WAV，这里用 ffmpeg 把它合回录像（视频流原样拷，音频流换掉）。
+	// 原文件不动，产物写在旁边带 `.post` 后缀；工程指向哪个文件由渲染进程的 asset 决定。
+	ipcMain.handle(
+		"audio-post-mux",
+		async (
+			_,
+			recordingPath: string,
+			wav: ArrayBuffer,
+		): Promise<{ success: boolean; path?: string; message?: string }> => {
+			try {
+				const normalizedPath = readableApprovedPath(recordingPath);
+				if (!normalizedPath) {
+					return { success: false, message: "File path is not approved" };
+				}
+				if (!(wav instanceof ArrayBuffer) || wav.byteLength === 0) {
+					return { success: false, message: "Empty audio" };
+				}
+				const result = await muxPostAudio(normalizedPath, Buffer.from(wav));
+				// 新产品就在原录像旁边，工程马上会把 asset 指过去；不在这里顺手授权，
+				// 播放、取波形、导出都会因为它没被点过选择框而被拒掉。
+				if (result.success && result.path) approveFilePath(result.path);
+				return result;
+			} catch (error) {
+				return { success: false, message: error instanceof Error ? error.message : String(error) };
+			}
+		},
+	);
+
 	// The loudness-normalisation gain the export applies to a voice file, measured by the
 	// compositor over the whole file and cached there, so the preview plays the voice at the
 	// level the export writes it. `gainDb: 0` whenever there is nothing to apply — no addon, a
@@ -5579,18 +5614,21 @@ export function registerIpcHandlers(
 	 * 删掉一条页标记。页目录里点「删掉这一页」就走这里：只动 sidecar，不动 document，
 	 * 所以删错了也不会连素材一起丢，撤销不了就再补一页回去。
 	 */
-	ipcMain.handle("slides-remove-mark", async (_event, videoPath: string, input: { atMs: number }) => {
-		try {
-			const normalized = normalizeVideoSourcePath(videoPath);
-			if (!normalized || !isPathAllowed(normalized)) {
-				return { success: false as const, error: "Video path has not been approved" };
+	ipcMain.handle(
+		"slides-remove-mark",
+		async (_event, videoPath: string, input: { atMs: number }) => {
+			try {
+				const normalized = normalizeVideoSourcePath(videoPath);
+				if (!normalized || !isPathAllowed(normalized)) {
+					return { success: false as const, error: "Video path has not been approved" };
+				}
+				const file = await removeSlideMark(normalized, { atMs: Number(input?.atMs) || 0 });
+				return { success: true as const, file };
+			} catch (err) {
+				return { success: false as const, error: err instanceof Error ? err.message : String(err) };
 			}
-			const file = await removeSlideMark(normalized, { atMs: Number(input?.atMs) || 0 });
-			return { success: true as const, file };
-		} catch (err) {
-			return { success: false as const, error: err instanceof Error ? err.message : String(err) };
-		}
-	});
+		},
+	);
 
 	// returns the webcam path (if any) for a given screen video by
 	// reading its sibling session.json — drives the cameraTrack auto-link on

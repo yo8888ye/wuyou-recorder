@@ -341,9 +341,11 @@
 			"audio": "Audio: Ausgangspegel des ganzen Videos",
 			"cursor": "Cursor: Stil, Größe und Effekte",
 			"transcript": "Transkript: Wörter bearbeiten, um das Video zu schneiden",
-			"slides": "Folien: welche Seite wann läuft; eine Seite neu aufnehmen oder löschen"
+			"slides": "Folien: welche Seite wann läuft; eine Seite neu aufnehmen oder löschen",
+			"audioPost": "Audio post: denoise the recording and warm up the voice"
 		},
-		"slides": "Folien"
+		"slides": "Folien",
+		"audioPost": "Audio post"
 	},
 	"crop": {
 		"title": "Zuschneiden",

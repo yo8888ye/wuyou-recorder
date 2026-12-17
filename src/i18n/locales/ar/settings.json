@@ -341,9 +341,11 @@
 			"audio": "الصوت: مستوى إخراج الفيديو كله",
 			"cursor": "المؤشر: النمط والحجم والتأثيرات",
 			"transcript": "النص: عدّل الكلمات لقص الفيديو",
-			"slides": "الشرائح: أي صفحة ومتى؛ إعادة تسجيل صفحة أو حذفها"
+			"slides": "الشرائح: أي صفحة ومتى؛ إعادة تسجيل صفحة أو حذفها",
+			"audioPost": "Audio post: denoise the recording and warm up the voice"
 		},
-		"slides": "شرائح"
+		"slides": "شرائح",
+		"audioPost": "Audio post"
 	},
 	"crop": {
 		"title": "اقتصاص",

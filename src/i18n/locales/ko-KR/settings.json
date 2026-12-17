@@ -341,9 +341,11 @@
 			"audio": "오디오: 영상 전체의 출력 레벨",
 			"cursor": "커서: 스타일, 크기, 효과",
 			"transcript": "대본: 단어를 편집하여 영상을 자릅니다",
-			"slides": "슬라이드 페이지: 어느 페이지가 언제 나오는지, 한 페이지만 다시 녹음·삭제"
+			"slides": "슬라이드 페이지: 어느 페이지가 언제 나오는지, 한 페이지만 다시 녹음·삭제",
+			"audioPost": "Audio post: denoise the recording and warm up the voice"
 		},
-		"slides": "슬라이드 페이지"
+		"slides": "슬라이드 페이지",
+		"audioPost": "Audio post"
 	},
 	"crop": {
 		"title": "자르기",

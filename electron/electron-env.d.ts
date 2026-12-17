@@ -436,6 +436,15 @@ interface Window {
 			message?: string;
 			error?: string;
 		}>;
+		// 后期降噪：把渲染进程处理好的 WAV 合回录像，产物在旁边的 `.post` 文件里。
+		muxPostAudio: (
+			recordingPath: string,
+			data: ArrayBuffer,
+		) => Promise<{
+			success: boolean;
+			path?: string;
+			message?: string;
+		}>;
 		// Stage one of the two bundled click-sound samples where the compositor can read it
 		// by path. Only the two names the app ships are accepted, so nothing is sanitised here.
 		stageClickSoundHit: (

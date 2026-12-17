@@ -341,9 +341,11 @@
 			"audio": "Audio : niveau de sortie de toute la vidéo",
 			"cursor": "Curseur : style, taille et effets",
 			"transcript": "Transcription : modifiez les mots pour couper la vidéo",
-			"slides": "Diapositives : quelle page passe quand ; réenregistrer ou supprimer une page"
+			"slides": "Diapositives : quelle page passe quand ; réenregistrer ou supprimer une page",
+			"audioPost": "Audio post: denoise the recording and warm up the voice"
 		},
-		"slides": "Diapositives"
+		"slides": "Diapositives",
+		"audioPost": "Audio post"
 	},
 	"crop": {
 		"title": "Recadrage",

@@ -341,9 +341,11 @@
 			"audio": "音訊：整部影片的輸出音量",
 			"cursor": "游標：樣式、大小和效果",
 			"transcript": "逐字稿：編輯文字即可剪輯影片",
-			"slides": "PPT 分頁：哪一頁在什麼時候講，逐頁重錄或刪掉"
+			"slides": "PPT 分頁：哪一頁在什麼時候講，逐頁重錄或刪掉",
+			"audioPost": "音频后期：录完之后降噪、把人声调厚调清"
 		},
-		"slides": "PPT 分頁"
+		"slides": "PPT 分頁",
+		"audioPost": "音频后期"
 	},
 	"crop": {
 		"title": "裁剪",

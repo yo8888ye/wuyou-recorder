@@ -190,6 +190,9 @@ export const assetSchema = z.object({
 	label: z.string().min(1),
 	originalPath: z.string().min(1),
 	proxyPath: z.string().optional(),
+	// 后期降噪之后，`originalPath` 指向旁边的 `.post` 文件，这里记着原来那条录像，
+	// 「还原原声」就是把它换回来。可选、仅新增，老文档没有这个键，不用动 schemaVersion。
+	audioPostOriginalPath: z.string().optional(),
 	waveformPath: z.string().optional(),
 	durationSec: z.number().nonnegative().optional(),
 	// P3.1 — file size captured at import time (fs.stat in document-service).

@@ -76,6 +76,7 @@ import { zoomLevelFor } from "@/lib/ai-edition/timeline/zoom-scale";
 import { clampToBound } from "@/lib/projectDefaults";
 import { checkShaderEffectCode } from "@/native/compositorViewClient";
 import { annotationFootageRect, zoomScaleLimit } from "@/native/sceneDescription";
+import { AudioPostPane } from "../AudioPostPane";
 import { ColorField } from "../ColorField";
 import shell from "../NewEditorShell.module.css";
 import {
@@ -105,7 +106,14 @@ type TimelineApi = ReturnType<typeof useTimeline>;
 // They were never a separate concern from the transcript — they RENDER it — and two
 // tabs meant two entry points to transcription, one of which ("transcribe video",
 // on the caption tab) was the only one many users ever found. See issue #560.
-export type Facet = "effects" | "layout" | "audio" | "cursor" | "transcript" | "slides";
+export type Facet =
+	| "effects"
+	| "layout"
+	| "audio"
+	| "audioPost"
+	| "cursor"
+	| "transcript"
+	| "slides";
 
 const FACETS: Array<{ id: Facet; labelKey: string; icon: typeof SlidersHorizontal }> = [
 	// Background is a SECTION of this facet now, not a facet of its own — see
@@ -113,6 +121,9 @@ const FACETS: Array<{ id: Facet; labelKey: string; icon: typeof SlidersHorizonta
 	{ id: "effects", labelKey: "effects.title", icon: SlidersHorizontal },
 	{ id: "layout", labelKey: "layout.title", icon: Camera },
 	{ id: "audio", labelKey: "audio.title", icon: AudioLines },
+	// Sits right after `audio` on purpose: recording-level audio settings, then what you can
+	// still do to the take afterwards. Same concern, two moments.
+	{ id: "audioPost", labelKey: "facets.audioPost", icon: Sparkles },
 	{ id: "cursor", labelKey: "cursor.title", icon: MousePointer2 },
 	{ id: "transcript", labelKey: "facets.transcript", icon: FileText },
 	// Pages are the recording's structure, not its words: the directory has its own door instead
@@ -169,6 +180,7 @@ export function FloatingInspector({
 		effects: ts("facets.tips.effects"),
 		layout: ts("facets.tips.layout"),
 		audio: ts("facets.tips.audio"),
+		audioPost: ts("facets.tips.audioPost"),
 		cursor: ts("facets.tips.cursor"),
 		transcript: ts("facets.tips.transcript"),
 		slides: ts("facets.tips.slides"),
@@ -1643,6 +1655,7 @@ function FacetBody({
 
 	if (facet === "layout") return wrap(collapse, <LayoutPane />);
 	if (facet === "audio") return wrap(collapse, <AudioPane />);
+	if (facet === "audioPost") return wrap(collapse, <AudioPostPane />);
 	if (facet === "cursor") return wrap(collapse, <CursorPane />);
 	if (facet === "transcript") return wrap(collapse, <TranscriptPane {...transcriptProps} />);
 	if (facet === "slides") return wrap(collapse, <SlidesPane />);

@@ -5,6 +5,7 @@ import type {
 	NativeMacRecordingRequest,
 } from "../src/lib/nativeMacRecording";
 import type { NativeWindowsRecordingRequest } from "../src/lib/nativeWindowsRecording";
+import type { PhoneLinkEvent } from "../src/lib/phoneLink";
 import type { RecordingSession, StoreRecordedSessionInput } from "../src/lib/recordingSession";
 import type { ShortcutBinding } from "../src/lib/shortcuts";
 import type {
@@ -22,7 +23,6 @@ import {
 	type NativeBridgeRequest,
 } from "../src/native/contracts";
 import type { UpdateBadge } from "./background-update";
-import type { PhoneLinkEvent } from "../src/lib/phoneLink";
 import type { RecordingPrefs } from "./ipc/handlers";
 import type {
 	SttStatusEvent,
@@ -194,16 +194,25 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		ipcRenderer.on("phone-link:event", listener);
 		return () => ipcRenderer.removeListener("phone-link:event", listener);
 	},
-	slidesProbe: () => ipcRenderer.invoke("slides:probe") as Promise<import("../src/lib/slides/slideShow").SlideShowState>,
+	slidesProbe: () =>
+		ipcRenderer.invoke("slides:probe") as Promise<
+			import("../src/lib/slides/slideShow").SlideShowState
+		>,
 	slidesStart: (payload?: { recordingId?: number }) => ipcRenderer.invoke("slides:start", payload),
 	slidesStop: () =>
 		ipcRenderer.invoke("slides:stop") as Promise<{
 			marks: import("../src/lib/slides/slideShow").SlideMark[];
 			path: string | null;
 		}>,
-	slidesMark: (payload?: { index?: number; total?: number }) => ipcRenderer.invoke("slides:mark", payload),
-	onSlidesEvent: (callback: (event: import("../src/lib/slides/slideShow").SlideShowEvent) => void) => {
-		const listener = (_event: Electron.IpcRendererEvent, event: import("../src/lib/slides/slideShow").SlideShowEvent) => callback(event);
+	slidesMark: (payload?: { index?: number; total?: number }) =>
+		ipcRenderer.invoke("slides:mark", payload),
+	onSlidesEvent: (
+		callback: (event: import("../src/lib/slides/slideShow").SlideShowEvent) => void,
+	) => {
+		const listener = (
+			_event: Electron.IpcRendererEvent,
+			event: import("../src/lib/slides/slideShow").SlideShowEvent,
+		) => callback(event);
 		ipcRenderer.on("slides:event", listener);
 		return () => ipcRenderer.removeListener("slides:event", listener);
 	},
@@ -513,7 +522,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		return ipcRenderer.invoke("get-current-video-path");
 	},
 	/** 「重录这一页」的挂号与取回，见 handlers 里 page-retake-arm。 */
-	armPageRetake: (input: { projectId: string; pageIndex: number; startSec: number; endSec: number }) => {
+	armPageRetake: (input: {
+		projectId: string;
+		pageIndex: number;
+		startSec: number;
+		endSec: number;
+	}) => {
 		return ipcRenderer.invoke("page-retake-arm", input);
 	},
 	getPageRetake: () => {
@@ -552,11 +566,22 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	readRecordingSlideMarks: (videoPath: string) => {
 		return ipcRenderer.invoke("slides-read-marks", videoPath);
 	},
-	addRecordingSlideMark: (videoPath: string, input: { atMs: number; index?: number; total?: number }) => {
+	addRecordingSlideMark: (
+		videoPath: string,
+		input: { atMs: number; index?: number; total?: number },
+	) => {
 		return ipcRenderer.invoke("slides-add-mark", videoPath, input);
 	},
 	removeRecordingSlideMark: (videoPath: string, input: { atMs: number }) => {
 		return ipcRenderer.invoke("slides-remove-mark", videoPath, input);
+	},
+	/** 后期降噪：把处理过的 WAV 合回录像，返回带 `.post` 后缀的新文件路径。 */
+	muxPostAudio: (recordingPath: string, data: ArrayBuffer) => {
+		return ipcRenderer.invoke("audio-post-mux", recordingPath, data) as Promise<{
+			success: boolean;
+			path?: string;
+			message?: string;
+		}>;
 	},
 	readBinaryFile: (filePath: string) => {
 		return ipcRenderer.invoke("read-binary-file", filePath);
@@ -663,7 +688,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	wuyouOpenMember: () => ipcRenderer.invoke("wuyou:open-member") as Promise<{ ok: boolean }>,
 	/** 网站后台「AI 接口池」配置（只回展示信息，不含厂商密钥） */
 	wuyouAiConfig: () =>
-		ipcRenderer.invoke("wuyou:ai-config") as Promise<{ ok: boolean; data?: unknown; error?: string }>,
+		ipcRenderer.invoke("wuyou:ai-config") as Promise<{
+			ok: boolean;
+			data?: unknown;
+			error?: string;
+		}>,
 	getPlatform: () => PLATFORM,
 	/** The OS version, as the main process reads it: "14.6.1" on macOS, not the Darwin
 	 *  kernel's "23.6.0" that `os.release()` gives. Part of the sandboxed preload's `process`. */

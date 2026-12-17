@@ -341,9 +341,11 @@
 			"audio": "Audio: uitvoerniveau van de hele video",
 			"cursor": "Cursor: stijl, grootte en effecten",
 			"transcript": "Transcriptie: bewerk de woorden om de video te knippen",
-			"slides": "Dia’s: welke pagina wanneer loopt; één pagina opnieuw opnemen of verwijderen"
+			"slides": "Dia’s: welke pagina wanneer loopt; één pagina opnieuw opnemen of verwijderen",
+			"audioPost": "Audio post: denoise the recording and warm up the voice"
 		},
-		"slides": "Dia’s"
+		"slides": "Dia’s",
+		"audioPost": "Audio post"
 	},
 	"crop": {
 		"title": "Bijsnijden",

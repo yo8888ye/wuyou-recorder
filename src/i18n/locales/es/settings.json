@@ -341,9 +341,11 @@
 			"audio": "Audio: nivel de salida de todo el video",
 			"cursor": "Cursor: estilo, tamaño y efectos",
 			"transcript": "Transcripción: edita las palabras para cortar el video",
-			"slides": "Diapositivas: qué página suena y cuándo; regrabar o borrar una página"
+			"slides": "Diapositivas: qué página suena y cuándo; regrabar o borrar una página",
+			"audioPost": "Audio post: denoise the recording and warm up the voice"
 		},
-		"slides": "Diapositivas"
+		"slides": "Diapositivas",
+		"audioPost": "Audio post"
 	},
 	"crop": {
 		"title": "Recortar",

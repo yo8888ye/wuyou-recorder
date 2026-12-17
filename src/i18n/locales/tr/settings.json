@@ -341,9 +341,11 @@
 			"audio": "Ses: tüm videonun çıkış seviyesi",
 			"cursor": "İmleç: stil, boyut ve efektler",
 			"transcript": "Metin Dökümü: videoyu kesmek için kelimeleri düzenleyin",
-			"slides": "Slaytlar: hangi sayfa ne zaman; tek sayfayı yeniden kaydet veya sil"
+			"slides": "Slaytlar: hangi sayfa ne zaman; tek sayfayı yeniden kaydet veya sil",
+			"audioPost": "Audio post: denoise the recording and warm up the voice"
 		},
-		"slides": "Slaytlar"
+		"slides": "Slaytlar",
+		"audioPost": "Audio post"
 	},
 	"crop": {
 		"title": "Kırpma",

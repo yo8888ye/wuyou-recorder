@@ -341,9 +341,11 @@
 			"audio": "Âm thanh: mức đầu ra của toàn bộ video",
 			"cursor": "Con trỏ: kiểu, kích thước và hiệu ứng",
 			"transcript": "Bản ghi lời thoại: chỉnh sửa từ để cắt video",
-			"slides": "Trang slide: trang nào xuất hiện khi nào; ghi lại hoặc xoá một trang"
+			"slides": "Trang slide: trang nào xuất hiện khi nào; ghi lại hoặc xoá một trang",
+			"audioPost": "Audio post: denoise the recording and warm up the voice"
 		},
-		"slides": "Trang slide"
+		"slides": "Trang slide",
+		"audioPost": "Audio post"
 	},
 	"crop": {
 		"title": "Cắt xén",

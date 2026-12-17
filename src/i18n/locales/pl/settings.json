@@ -341,9 +341,11 @@
 			"audio": "Dźwięk: poziom wyjściowy całego wideo",
 			"cursor": "Kursor: styl, rozmiar i efekty",
 			"transcript": "Transkrypcja: edytuj słowa, aby przyciąć wideo",
-			"slides": "Slajdy: która strona i kiedy; ponagraj lub usuń jedną stronę"
+			"slides": "Slajdy: która strona i kiedy; ponagraj lub usuń jedną stronę",
+			"audioPost": "Audio post: denoise the recording and warm up the voice"
 		},
-		"slides": "Slajdy"
+		"slides": "Slajdy",
+		"audioPost": "Audio post"
 	},
 	"crop": {
 		"title": "Kadrowanie",
