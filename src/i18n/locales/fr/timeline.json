@@ -121,7 +121,14 @@
 	},
 	"tracks": {
 		"annotation": "Calque d’annotation {{index}}",
-		"dragHint": "Glissez à gauche ou à droite pour déplacer dans le temps. Glissez vers le haut ou le bas pour changer de calque ; les calques supérieurs apparaissent devant."
+		"dragHint": "Glissez à gauche ou à droite pour déplacer dans le temps. Glissez vers le haut ou le bas pour changer de calque ; les calques supérieurs apparaissent devant.",
+		"annotationLane": "Notes",
+		"speedLane": "Speed",
+		"trimLane": "Trim",
+		"zoomLane": "Zoom",
+		"layoutLane": "Layout",
+		"effectLane": "Effects",
+		"audioLane": "Audio"
 	},
 	"layouts": {
 		"title": "Dispositions",

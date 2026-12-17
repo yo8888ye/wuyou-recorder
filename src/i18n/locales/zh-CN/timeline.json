@@ -121,7 +121,14 @@
 	},
 	"tracks": {
 		"annotation": "注释图层 {{index}}",
-		"dragHint": "左右拖动以调整时间。上下拖动以切换图层；上方图层显示在前面。"
+		"dragHint": "左右拖动以调整时间。上下拖动以切换图层；上方图层显示在前面。",
+		"annotationLane": "注释",
+		"speedLane": "变速",
+		"trimLane": "删减",
+		"zoomLane": "镜头缩放",
+		"layoutLane": "布局",
+		"effectLane": "特效",
+		"audioLane": "音频"
 	},
 	"layouts": {
 		"title": "布局",

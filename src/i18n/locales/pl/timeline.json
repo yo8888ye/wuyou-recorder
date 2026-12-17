@@ -121,7 +121,14 @@
 	},
 	"tracks": {
 		"annotation": "Warstwa adnotacji {{index}}",
-		"dragHint": "Przeciągnij w lewo lub w prawo, aby przesunąć w czasie. Przeciągnij w górę lub w dół, aby zmienić warstwę; wyższe warstwy są na wierzchu."
+		"dragHint": "Przeciągnij w lewo lub w prawo, aby przesunąć w czasie. Przeciągnij w górę lub w dół, aby zmienić warstwę; wyższe warstwy są na wierzchu.",
+		"annotationLane": "Notes",
+		"speedLane": "Speed",
+		"trimLane": "Trim",
+		"zoomLane": "Zoom",
+		"layoutLane": "Layout",
+		"effectLane": "Effects",
+		"audioLane": "Audio"
 	},
 	"layouts": {
 		"title": "Układy",

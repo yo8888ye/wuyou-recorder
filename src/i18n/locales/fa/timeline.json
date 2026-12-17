@@ -121,7 +121,14 @@
 	},
 	"tracks": {
 		"annotation": "لایهٔ نشانه‌گذاری {{index}}",
-		"dragHint": "برای تغییر زمان به چپ یا راست و برای تغییر لایه به بالا یا پایین بکشید. لایه‌های بالاتر جلوتر دیده می‌شوند."
+		"dragHint": "برای تغییر زمان به چپ یا راست و برای تغییر لایه به بالا یا پایین بکشید. لایه‌های بالاتر جلوتر دیده می‌شوند.",
+		"annotationLane": "Notes",
+		"speedLane": "Speed",
+		"trimLane": "Trim",
+		"zoomLane": "Zoom",
+		"layoutLane": "Layout",
+		"effectLane": "Effects",
+		"audioLane": "Audio"
 	},
 	"layouts": {
 		"title": "چیدمان‌ها",

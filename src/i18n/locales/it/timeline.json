@@ -121,7 +121,14 @@
 	},
 	"tracks": {
 		"annotation": "Livello annotazione {{index}}",
-		"dragHint": "Trascina a sinistra o destra per spostare nel tempo. Trascina in alto o in basso per cambiare livello; i livelli superiori appaiono davanti."
+		"dragHint": "Trascina a sinistra o destra per spostare nel tempo. Trascina in alto o in basso per cambiare livello; i livelli superiori appaiono davanti.",
+		"annotationLane": "Notes",
+		"speedLane": "Speed",
+		"trimLane": "Trim",
+		"zoomLane": "Zoom",
+		"layoutLane": "Layout",
+		"effectLane": "Effects",
+		"audioLane": "Audio"
 	},
 	"layouts": {
 		"title": "Disposizioni",

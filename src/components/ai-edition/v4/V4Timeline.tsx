@@ -24,6 +24,7 @@ import {
 	type RefObject,
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -89,10 +90,10 @@ import { nativeBridgeClient } from "@/native/client";
 import { TransportBar } from "../TransportBar";
 import type { VideoSource } from "../VirtualPreview";
 import { CameraVisibilityLane } from "./CameraVisibilityLane";
-import { SlidePageLane } from "./SlidePageLane";
 import styles from "./EditorShellV4.module.css";
 import { LayoutLane } from "./LayoutLane";
 import { LayoutPicker } from "./LayoutPicker";
+import { SlidePageLane } from "./SlidePageLane";
 
 // The AI option's prompt — sent straight to the chat agent via the prompt-bus.
 //
@@ -1933,6 +1934,51 @@ export function V4Timeline({
 		onAnnotationRowCountChange?.(annotationRows.rowCount);
 	}, [annotationRows.rowCount, onAnnotationRowCountChange]);
 
+	// 时间轴左侧那一列文字。名字和画布里的 lane 一一对应、顺序同源：下面 render 时
+	// 按同一个顺序取子节点的 offsetTop 给它们定位，所以以后加一条 lane 只要在这张表里
+	// 加一行，不用再去手算高度。
+	const laneLabels = [
+		{ key: "annotation", label: t("tracks.annotationLane") },
+		{ key: "speed", label: t("tracks.speedLane") },
+		{ key: "trim", label: t("tracks.trimLane") },
+		{ key: "zoom", label: t("tracks.zoomLane") },
+		{ key: "layout", label: t("tracks.layoutLane") },
+		...(tl.hasAnyCamera ? [{ key: "camera", label: t("cameraLane.title") }] : []),
+		{ key: "slides", label: t("slidePage.lane") },
+		...(tl.shaderEffectRanges.length > 0 ? [{ key: "effect", label: t("tracks.effectLane") }] : []),
+		{ key: "audio", label: t("tracks.audioLane") },
+	];
+	const laneLabelSignature = laneLabels.map((l) => l.key).join("|");
+	const [laneTops, setLaneTops] = useState<number[]>([]);
+	const [laneOrigin, setLaneOrigin] = useState(0);
+	// 量一次就够：lane 的高度是兄弟节点排出来的，读 offsetTop 拿真值，比在标签列里
+	// 重算一遍边距靠谱（标注行数、音频叠层都会变高度）。
+	useLayoutEffect(() => {
+		const canvas = canvasRef.current;
+		const tracks = tracksRef.current;
+		if (!canvas || !tracks) return;
+		const measure = () => {
+			// 这三个值只用来触发重量：行数一变，lane 的高度就变，名字那一列得跟着挪。
+			void laneLabelSignature;
+			void annotationRows.rowCount;
+			void audioRows.rowCount;
+			const kids = Array.from(canvas.children) as HTMLElement[];
+			const lanes = kids
+				.filter((el) => !el.classList.contains(styles.tlSnapGuide))
+				.slice(0, laneLabels.length);
+			const tops = lanes.map((el) => el.offsetTop);
+			setLaneOrigin(canvas.offsetTop);
+			setLaneTops((prev) =>
+				prev.length === tops.length && prev.every((v, i) => v === tops[i]) ? prev : tops,
+			);
+		};
+		measure();
+		const ro = new ResizeObserver(measure);
+		ro.observe(canvas);
+		return () => ro.disconnect();
+		// laneLabelSignature 变长/变短（摄像头、特效那两行加了进来）要重量一次。
+	}, [laneLabelSignature, laneLabels.length, annotationRows.rowCount, audioRows.rowCount]);
+
 	const liveSpan = <T extends { start: number; end: number }>(id: string, p: T): T =>
 		activePillDrag?.id === id ? { ...p, start: activePillDrag.start, end: activePillDrag.end } : p;
 
@@ -2437,6 +2483,20 @@ export function V4Timeline({
 				</div>
 
 				<div ref={tracksRef} className={styles.tlTracks} onPointerDown={startScrub}>
+					{showLanes && laneTops.length > 0 ? (
+						<div className={styles.tlLaneNames} style={{ top: laneOrigin }} aria-hidden>
+							{laneLabels.slice(0, laneTops.length).map((lane, index) => {
+								const top = laneTops[index];
+								// 下一行的起点就是这一行的高度：标注、音频这类多行 lane 也居中得对。
+								const height = (laneTops[index + 1] ?? top + 24) - top;
+								return (
+									<div key={lane.key} className={styles.tlLaneName} style={{ top, height }}>
+										{lane.label}
+									</div>
+								);
+							})}
+						</div>
+					) : null}
 					<div ref={canvasRef} className={styles.tlCanvas} style={canvasStyle}>
 						{snapPct !== null ? (
 							<div aria-hidden className={styles.tlSnapGuide} style={{ left: `${snapPct}%` }} />

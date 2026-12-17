@@ -121,7 +121,14 @@
 	},
 	"tracks": {
 		"annotation": "Capa de anotación {{index}}",
-		"dragHint": "Arrastra a izquierda o derecha para cambiar el tiempo. Arrastra arriba o abajo para cambiar de capa; las capas superiores aparecen delante."
+		"dragHint": "Arrastra a izquierda o derecha para cambiar el tiempo. Arrastra arriba o abajo para cambiar de capa; las capas superiores aparecen delante.",
+		"annotationLane": "Notes",
+		"speedLane": "Speed",
+		"trimLane": "Trim",
+		"zoomLane": "Zoom",
+		"layoutLane": "Layout",
+		"effectLane": "Effects",
+		"audioLane": "Audio"
 	},
 	"layouts": {
 		"title": "Disposiciones",

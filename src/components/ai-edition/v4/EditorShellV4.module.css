@@ -715,9 +715,11 @@
 	width: 56px;
 	height: 100%;
 	padding: 8px 0 10px;
-	background: var(--surface-1);
+	/* 原型 `.rail` 摸的是 --panel-2(#F7F9FD)：白色的面板旁边一层几乎白的淡蓝，
+	   不是 tokens 里的 --surface-1(#F1F5F9) 那块偏灰的蓝。 */
+	background: #f7f9fd;
 	border: 0;
-	border-right: 1px solid var(--border);
+	border-right: 1px solid #e2eaf7;
 	border-radius: 0;
 	box-shadow: none;
 	box-sizing: border-box;
@@ -740,7 +742,7 @@
 	justify-content: center;
 	gap: 4px;
 	border-radius: 10px;
-	color: var(--muted);
+	color: #66758c;
 	background: transparent;
 	border: 0;
 	font: inherit;
@@ -762,8 +764,8 @@
 	text-overflow: ellipsis;
 }
 .facetRail button:hover {
-	background: var(--surface-3);
-	color: var(--fg);
+	background: #e9effa;
+	color: #132033;
 }
 .facetRail button[aria-pressed="true"] {
 	color: #fff;
@@ -780,7 +782,7 @@
 	height: 1px;
 	flex: none;
 	margin: 4px 0 6px;
-	background: var(--border);
+	background: #dfe6f2;
 }
 
 /* ─── TIMELINE FOOTER ──────────────────────────────────────────────── */
@@ -1468,6 +1470,9 @@
 	min-height: 0;
 	height: 100%;
 	overflow: hidden;
+	/* 轨道名字列的宽度 + 它与面板边缘的留白：标尺 / 轨道 / 播放头三处都读这一个值，
+	   免得改一处忘两处。 */
+	--tl-name-col: 110px;
 	/* The playhead's head sits ENTIRELY above the ruler, its tip landing on the
 	   line's top edge — that's what keeps it clear of the tick labels below. It
 	   deliberately overshoots the timeline body by --playhead-head-overshoot, so
@@ -1577,7 +1582,9 @@
 .tlRulerRow {
 	position: relative;
 	flex-shrink: 0;
-	padding: var(--playhead-head-clear) 20px 0;
+	/* 左边多留出轨道名字那一列（96 + 14），标尺、轨道、播放头三处同步：
+	   只要三块画布的可用宽度一致，刻度、片段、播放头就还是一条线。 */
+	padding: var(--playhead-head-clear) 20px 0 var(--tl-name-col);
 	overflow: hidden;
 	cursor: text;
 }
@@ -1586,7 +1593,7 @@
 	flex: 1;
 	min-height: 0;
 	/* Top padding lives on .tlRulerRow now; keep the sides + bottom gap here. */
-	padding: 0 20px 8px;
+	padding: 0 20px 8px var(--tl-name-col);
 	/* Horizontal zoom/pan is done by transforming .tlCanvas, so x stays clipped;
 	   y scrolls when the panel is too short to show every lane + the main track. */
 	overflow-x: hidden;
@@ -1647,7 +1654,7 @@
 	right: 0;
 	bottom: calc(-1 * var(--tl-nav-band));
 	left: 0;
-	padding: var(--playhead-head-h) 20px 0;
+	padding: var(--playhead-head-h) 20px 0 var(--tl-name-col);
 	overflow: hidden;
 	pointer-events: none;
 	z-index: 6;
@@ -1724,6 +1731,30 @@
 	color: var(--meta);
 	white-space: nowrap;
 	pointer-events: none;
+}
+/* 轨道名字列：96px 宽，落在 .tlTracks 的左侧内距里（14 起），
+   和 canvas 一起纵向滚动（它是滚动容器里的绝对定位子节点），
+   横向因为轨道区不滚，所以一直钉在左边。 */
+.tlLaneNames {
+	position: absolute;
+	left: 14px;
+	width: 96px;
+	pointer-events: none;
+	z-index: 4;
+}
+.tlLaneName {
+	position: absolute;
+	left: 0;
+	width: 96px;
+	display: flex;
+	align-items: center;
+	padding-right: 10px;
+	font-size: 11.5px;
+	font-weight: 500;
+	color: var(--meta);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .tlLane {
 	position: relative;
