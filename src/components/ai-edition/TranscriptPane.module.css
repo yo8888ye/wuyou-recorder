@@ -76,11 +76,11 @@
 	gap: 6px;
 }
 
-/* 选词那一排做成四等分的分段条：三个字的「口头禅」+ 数字也放得下，
-   不会像散装胶囊那样被挤到第二行。 */
+/* 选词那一排做成三等分的分段条：三个字的「口头禅」+ 数字也放得下，
+   不会像散装胶囊那样被挤到第二行。全选已撤（选中全部词只能用来整段剪掉）。 */
 .tFilters {
 	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 4px;
 }
 

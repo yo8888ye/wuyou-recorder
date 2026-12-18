@@ -1481,7 +1481,8 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 				<span className={tp.tTitle}>
 					<span className={tp.tName}>{filename}</span>
 					<span className={tp.tMeta}>
-						{ts("transcript.clipLabel", { index: index + 1 })} · {sourceRangeLabel}
+						{ts("transcript.clipLabel", { index: index + 1 })} · {sourceRangeLabel} · {words.length}{" "}
+						词
 					</span>
 				</span>
 				{/* A block whose transcript is being regenerated is read-only — say it,
@@ -1505,14 +1506,6 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 			{!busy && words.length > 0 ? (
 				<div className={tp.tTools}>
 					<div className={tp.tFilters}>
-						<PaneQuickButton
-							label={`全选（${words.length} 词）`}
-							onPress={() => pickWords(words.map((cw) => cw.id))}
-							className={`${tp.tChip} ${tp.tSeg}`}
-						>
-							<span>全选</span>
-							<span className={`${tp.tCount} ${tp.tCountMuted}`}>{words.length}</span>
-						</PaneQuickButton>
 						<PaneQuickButton
 							label={`选中口头禅（${fillerWords.length}）`}
 							onPress={() => pickWords(fillerWords.map((cw) => cw.id))}
