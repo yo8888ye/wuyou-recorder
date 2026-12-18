@@ -1711,7 +1711,16 @@ function FacetBody({
 
 function wrap(collapse: React.ReactNode, body: React.ReactNode) {
 	return (
-		<div style={{ position: "relative", display: "flex", flexDirection: "column", minHeight: 0 }}>
+		<div
+			style={{
+				position: "relative",
+				display: "flex",
+				flexDirection: "column",
+				// 撑满检查器的剩余高度，面板自己的内容才知道有多高可滚。
+				flex: 1,
+				minHeight: 0,
+			}}
+		>
 			{collapse}
 			{body}
 		</div>

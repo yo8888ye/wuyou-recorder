@@ -7,7 +7,7 @@
 // 「还原原声」就是把指向改回来，原始录音一直在。
 
 import { Loader2, RotateCcw, Sparkles, Square, Volume2 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { toFileUrl } from "@/components/video-editor/projectPersistence";
 import {
@@ -138,6 +138,9 @@ export function AudioPostPane() {
 				return;
 			}
 			stopPlayback();
+			// 编辑界面正在播的话先按停：不然时间轴上的录像和这段试听会同时出声，
+			// 听到的根本不是「处理后」那一条。（播放状态的唯一源是 store 的 playing。）
+			if (useProjectStore.getState().playing) useProjectStore.getState().setPlaying(false);
 			const asset = assets.find((a) => selection.includes(a.id)) ?? assets[0];
 			if (!asset) {
 				toast.error("这个工程里还没有录像");
@@ -198,6 +201,9 @@ export function AudioPostPane() {
 			toast.error("这个版本缺少后期降噪的接口");
 			return;
 		}
+		// 处理时也按停：跑 DSP 期间让时间轴继续播既吵又会跟新产物抢声。
+		stopPlayback();
+		if (useProjectStore.getState().playing) useProjectStore.getState().setPlaying(false);
 		setBusy("apply");
 		setPct(0);
 		const nextAssets = [...document_.assets];
@@ -232,17 +238,40 @@ export function AudioPostPane() {
 			setBusy("");
 			setPct(0);
 		}
-	}, [document_, selection, params, saveDocument]);
+	}, [document_, selection, params, saveDocument, stopPlayback]);
+
+	// 反过来也一样：用户在时间轴上按了播放，试听就停，否则又会两路声音叠在一起。
+	const timelinePlaying = useProjectStore((s) => s.playing);
+	useEffect(() => {
+		if (timelinePlaying) stopPlayback();
+	}, [timelinePlaying, stopPlayback]);
 
 	const hasRestorable = Boolean(document_?.assets.some((a) => a.audioPostOriginalPath));
 	const processing = busy !== "" && busy !== "preview";
 
 	return (
-		<div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "4px 14px 18px" }}>
-			<div style={{ display: "flex", alignItems: "center", gap: 8, color: "#12326B" }}>
-				<Sparkles size={15} />
-				<span style={{ fontSize: 14, fontWeight: 600 }}>音频后期</span>
-				<span style={{ fontSize: 12.5, color: "#6B7C9B" }}>
+		// 检查器这块是浮在时间轴上方的，本身不给滚动的话最后一段（试听）会被时间轴挡住。
+		// flex:1 + minHeight:0 + overflowY:auto，让内容在这块面板自己的高度里滚。
+		<div
+			style={{
+				flex: 1,
+				minHeight: 0,
+				overflowY: "auto",
+				overflowX: "hidden",
+				display: "flex",
+				flexDirection: "column",
+				gap: 14,
+				padding: "4px 14px 18px",
+			}}
+		>
+			// 336px 宽的面板里标题和这句说明挤在一行会把说明折成两行、又被顶边裁掉；
+			// 说明放到标题下面单独一行。
+			<div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+				<div style={{ display: "flex", alignItems: "center", gap: 7, color: "#12326B" }}>
+					<Sparkles size={15} />
+					<span style={{ fontSize: 14, fontWeight: 600 }}>音频后期</span>
+				</div>
+				<span style={{ fontSize: 12.5, lineHeight: 1.5, color: "#6B7C9B" }}>
 					降噪 + 人声美化，处理当前工程里的录像
 				</span>
 			</div>
