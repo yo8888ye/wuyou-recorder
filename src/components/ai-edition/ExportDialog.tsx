@@ -157,7 +157,9 @@ export function ExportDialog({ open, onClose, document }: ExportDialogProps) {
 	// just runs on the software encoder and takes minutes instead of seconds.
 	const cpuCompositor = useIsCpuCompositor();
 	const [format, setFormat] = useState<ExportFormat>("mp4");
-	const [quality, setQuality] = useState<ExportQuality>("good");
+	// 录课默认出 1080p：老师交出去的是给学生看的成片，720p 在投影和大屏上字就软了。
+	// 素材更小的时候这一档只会保持原尺寸（`calculateDimensionsForShortSide` 不放大）。
+	const [quality, setQuality] = useState<ExportQuality>("source");
 	const [fps, setFps] = useState<Mp4FrameRate>(60);
 	const [gifFrameRate, setGifFrameRate] = useState<GifFrameRate>(15);
 	const [gifSize, setGifSize] = useState<GifSizePreset>("medium");
@@ -566,16 +568,44 @@ export function ExportDialog({ open, onClose, document }: ExportDialogProps) {
 										// its frame is the source's long side at the project ratio, so its
 										// contain scale is never above 1 and the general test covers it.
 										const isUpscale = smallestSource !== null && wouldUpscale(dims, smallestSource);
+										// "Upscale" alone left the teacher to work out whether it matters. Say what
+										// it costs: the footage's own size, the stretch factor, and what goes soft
+										// (the slide text), so "1080p" is a decision rather than a surprise.
+										const stretch =
+											isUpscale && smallestSource
+												? Math.min(
+														dims.width / smallestSource.width,
+														dims.height / smallestSource.height,
+													)
+												: 1;
 										return (
 											<span
 												style={{
+													display: "flex",
+													flexDirection: "column",
+													gap: 1,
 													font: "500 12px var(--font-body)",
 													fontVariantNumeric: "tabular-nums",
 													color: isUpscale ? "var(--warn)" : "var(--muted)",
 												}}
 											>
-												{dims.width} × {dims.height}
-												{isUpscale ? ` · ${t("exportDialog.qualityUpscaleWarning")}` : ""}
+												<span>
+													{dims.width} × {dims.height}
+													{isUpscale ? ` · ${t("exportDialog.qualityUpscaleWarning")}` : ""}
+												</span>
+												{isUpscale && smallestSource ? (
+													<span
+														style={{
+															font: "400 11px/1.35 var(--font-body)",
+															color: "var(--warn)",
+														}}
+													>
+														{t("exportDialog.qualityUpscaleDetail", {
+															source: `${smallestSource.width}×${smallestSource.height}`,
+															scale: stretch.toFixed(2),
+														})}
+													</span>
+												) : null}
 											</span>
 										);
 									})()}

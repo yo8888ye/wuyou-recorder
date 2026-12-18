@@ -5,7 +5,14 @@
 // 相同。现在会话活在模块层：面板、顶栏绿点、录制器都读同一份状态，关面板只关
 // 视图，连接还在。
 
-import type { PhoneLinkEvent, PhoneLinkInfo, PhoneLinkSettings } from "@/lib/phoneLink";
+import type {
+	PhoneCameraLayout,
+	PhoneCameraMode,
+	PhoneLinkEvent,
+	PhoneLinkInfo,
+	PhoneLinkSettings,
+	PhoneMicMode,
+} from "@/lib/phoneLink";
 import {
 	publishPhoneStream,
 	readPhoneLinkSettings,
@@ -84,6 +91,36 @@ function send(message: SignalMessage) {
 	window.electronAPI?.phoneLinkSignal?.(message);
 }
 
+/** 电脑端状态：手机页把「电脑那边现在用什么机位、手机麦要不要出声」写在状态行下面。 */
+interface DeskStateSignal {
+	type: "desk-state";
+	cameraMode: PhoneCameraMode;
+	cameraLayout: PhoneCameraLayout;
+	micMode: PhoneMicMode;
+	micMuted: boolean;
+}
+
+function deskStateSignal(): DeskStateSignal {
+	return {
+		type: "desk-state",
+		cameraMode: state.settings.cameraMode,
+		cameraLayout: state.settings.cameraLayout,
+		micMode: state.settings.micMode,
+		micMuted: state.micMuted,
+	};
+}
+
+/**
+ * 把电脑端的机位/麦克风设置推给手机。
+ *
+ * 老师站在手机前面录课，机位选错、手机麦被静音这类问题在手机上完全看不出来，
+ * 只能回头去翻电脑那块面板——于是白录一段。推一条状态过去，手机上就能自查。
+ * 手机还没接入时这条消息会被服务端丢掉，接入时 `offer()` 会再推一次。
+ */
+export function pushDeskState() {
+	window.electronAPI?.phoneLinkSignal?.(deskStateSignal());
+}
+
 function ensurePeer(): RTCPeerConnection {
 	if (peer && peer.signalingState !== "closed") return peer;
 	const next = new RTCPeerConnection({ iceServers: [], bundlePolicy: "max-bundle" });
@@ -109,6 +146,8 @@ function ensurePeer(): RTCPeerConnection {
 }
 
 async function offer() {
+	// 手机刚接入的第一件事：让它知道自己接上的是什么样的电脑端设置。
+	pushDeskState();
 	const current = ensurePeer();
 	const description = await current.createOffer();
 	await current.setLocalDescription(description);
@@ -257,6 +296,7 @@ export function updatePhoneSettings(next: Partial<PhoneLinkSettings>) {
 	const settings = { ...state.settings, ...next };
 	savePhoneLinkSettings(settings);
 	patch({ settings });
+	pushDeskState();
 }
 
 export function togglePhoneMicMuted() {
@@ -265,6 +305,7 @@ export function togglePhoneMicMuted() {
 		track.enabled = !muted;
 	});
 	patch({ micMuted: muted });
+	pushDeskState();
 }
 
 /** 主进程里手机连接服务活着吗？（录制 HUD 打开时用它决定要不要接管） */

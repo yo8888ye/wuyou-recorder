@@ -1538,13 +1538,18 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 						</PaneQuickButton>
 					</div>
 					<div className={`${tp.tRow} ${tp.tRowEnd}`}>
-						<PaneQuickButton
-							label="先给这段转写标一次口头禅（旧的工程没有标过）"
-							onPress={() => onMarkFillers(clip.assetId)}
-							className={tp.tChip}
-						>
-							<span>标口头禅</span>
-						</PaneQuickButton>
+						{/* 补标入口只在「这一段一个口头禅都没标」时出现：那种工程是升级前转录的，
+						     标过之后（或本来就没有口头禅却已扫过）就不该再占一个按钮位——它既不改
+						     文字也不剪时间轴，留着只会让人以为还要再点一次。 */}
+						{fillerWords.length === 0 ? (
+							<PaneQuickButton
+								label="这段转写里没有任何口头禅标记（升级前转录的工程没标过）：点一下按已转文字重新标一遍，只打标记，不剪"
+								onPress={() => onMarkFillers(clip.assetId)}
+								className={`${tp.tChip} ${tp.tChipWarn}`}
+							>
+								<span>本段未标记 · 点此补标</span>
+							</PaneQuickButton>
+						) : null}
 						<PaneQuickButton
 							label={`剪掉选中的 ${picked.length} 个词（连续段分别剪）`}
 							onPress={cutPicked}

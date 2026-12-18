@@ -21,6 +21,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   button { flex:1; border:1px solid var(--line); background:#243049; color:var(--ink); border-radius:12px; padding:12px 10px; font-size:15px; font-weight:600; }
   button.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
   button:disabled { opacity:.45; }
+  button.danger { border-color:#4b2330; background:#2a1620; color:#ff9aa2; }
   .code { display:flex; gap:8px; margin-top:10px; }
   .code input { flex:1; background:#0e1626; border:1px solid var(--line); color:var(--ink); border-radius:12px; padding:12px; font-size:22px; letter-spacing:6px; text-align:center; font-variant-numeric:tabular-nums; }
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
@@ -63,6 +64,10 @@ export const PHONE_PAGE_HTML = `<!doctype html>
     <button class="primary" id="startBtn">开启摄像头</button>
   </div>
   <div class="state" style="margin-top:10px"><span class="dot" id="linkDot"></span><span id="linkState">未连接电脑</span></div>
+  <div class="hint" id="deskState" style="margin-top:4px;display:none"></div>
+  <div class="row" id="linkRow" style="display:none">
+    <button class="danger" id="disconnectBtn">断开连接</button>
+  </div>
 </div>
 
 <div class="card hint">
@@ -88,7 +93,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   var rawStream = null, canvasStream = null, drawTimer = 0, rotMode = -1, mirror = false;
   // 信令走普通 HTTPS 长轮询：POST 发、GET 收。手机浏览器连 wss 到自签证书的主机
   // 有时静默失败（页面照样显示「已就绪」，电脑却什么也没收到），HTTPS 请求则一直通。
-  var linkConnected = false, polling = false;
+  var linkConnected = false, polling = false, pollFails = 0;
   var started = false;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -254,6 +259,47 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   updateRotChip();
   $("startBtn").onclick = start;
 
+  // 断开这一块：手机端自己收工——停传输、关摄像头、回到配对态，电脑那边随之离线。
+  // 收页面/锁屏不等于断开，只有这个按钮（或电脑端断开、连不上电脑）才真正退回去。
+  function setLinkedUI(on) {
+    $("linkRow").style.display = on ? "flex" : "none";
+  }
+  function resetToPair(text) {
+    linkConnected = false;
+    polling = false;
+    if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+    setLinkedUI(false);
+    setLink(text, false);
+    $("deskState").style.display = "none";
+    $("pairCard").style.display = "block";
+    $("pairState").textContent = text;
+  }
+
+  // 电脑端推过来的一行：机位、排布、手机麦。录之前扫一眼就知道会不会白录。
+  function renderDeskState(msg) {
+    var cam = msg.cameraMode === "dual" ? "电脑 + 手机双机位" : "只用手机";
+    var layout = cam === "电脑 + 手机双机位" ? (msg.cameraLayout === "pip" ? "画中画" : "并排") : "";
+    var mic = msg.micMode === "mix" ? "手机麦 + 电脑麦混音" : "只用手机麦";
+    var parts = ["电脑端：" + cam];
+    if (layout) parts.push(layout);
+    parts.push(mic);
+    parts.push(msg.micMuted ? "手机麦已静音" : "手机麦开");
+    var el = $("deskState");
+    el.textContent = parts.join(" · ");
+    el.style.display = "block";
+  }
+  $("disconnectBtn").onclick = function () {
+    stopStream();
+    started = false;
+    $("startBtn").textContent = "开启摄像头";
+    $("startBtn").disabled = false;
+    var canvas = $("preview");
+    if (canvas) {
+      try { canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height); } catch (e) {}
+    }
+    resetToPair("已断开电脑。重新连接请输入电脑上的新配对码");
+  };
+
   function renegotiate() {
     if (!linkConnected) return;
     if (!stream) { send({ type: "need-stream" }); return; }
@@ -268,7 +314,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
     };
     pc.onconnectionstatechange = function () {
       var state = pc.connectionState;
-      if (state === "connected") setLink("已连上电脑 · 正在传输画面", true);
+      if (state === "connected") { setLink("已连上电脑 · 正在传输画面", true); setLinkedUI(true); }
       else if (state === "failed" || state === "disconnected") setLink("连接中断，请确认手机和电脑在同一网络", false);
     };
     pc.onnegotiationneeded = function () { renegotiate(); };
@@ -285,6 +331,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   }
 
   function handle(msg) {
+    if (msg.type === "desk-state") { renderDeskState(msg); return; }
     if (msg.type === "error") {
       setLink(msg.message, false);
       $("pairCard").style.display = "block";
@@ -319,6 +366,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
         if (res.status === 403) {
           polling = false;
           linkConnected = false;
+          setLinkedUI(false);
           setLink("配对码不对，请核对电脑上显示的数字", false);
           $("pairCard").style.display = "block";
           $("pairState").textContent = "配对码不对，请重新输入";
@@ -329,19 +377,35 @@ export const PHONE_PAGE_HTML = `<!doctype html>
       .then(function (list) {
         if (!list) return;
         polling = false;
+        pollFails = 0;
         if (!linkConnected) {
           linkConnected = true;
           $("pairCard").style.display = "none";
           $("pairState").textContent = "已配对";
           setLink(started ? "已就绪，等待电脑接收" : "已配对，请开启摄像头", true);
         }
+        setLinkedUI(true);
         (list || []).forEach(handle);
         poll();
       })
       .catch(function () {
         polling = false;
+        pollFails += 1;
+        // 两种「连不上」得分开算：还没配对就失败，多半是码填错了，三次足够；
+        // 已经连着的时候失败，最常见的是手机切网、锁屏一阵、路由器抖一下——
+        // 三次（9 秒）就判死会把一次十几秒的网络波动变成「要重新扫码」。
+        // 已连接状态给 30 秒宽限（10 次 × 3 秒），期间手机上写明「正在重连」。
+        var giveUpAt = linkConnected ? 10 : 3;
+        if (pollFails >= giveUpAt) {
+          resetToPair(
+            linkConnected
+              ? "连不上电脑了（30 秒内没恢复）。电脑端点过「断开连接」的话，请重新扫码"
+              : "连接电脑失败：核对配对码，确认电脑还在「手机当摄像头」面板"
+          );
+          return;
+        }
         if (!linkConnected) setLink("连接电脑失败：检查配对码与网络", false);
-        else setLink("与电脑的连接中断了，正在重试…", false);
+        else setLink("网络断了一下，正在重连…（" + (giveUpAt - pollFails) + " 次后回配对）", false);
         setTimeout(poll, 3000);
       });
   }

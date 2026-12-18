@@ -404,6 +404,18 @@ export function PhoneLinkPanel({ onClose }: { onClose?: () => void }) {
 								{link.micMuted ? <MicOff size={13} /> : <Mic size={13} />}
 							</button>
 						) : null}
+						{/* 断开:先把这台手机摘掉，而不是收面板。收面板是「完成」，连接还留着
+						     （面板脚注一直这么承诺）；断开要停配对服务、关 Peer、清画面，
+						     手机端随之掉线，重连得重新扫码。断开后回到未连接态，可以再点连接。 */}
+						<button
+							type="button"
+							className={styles.ghost}
+							title="断开手机连接：手机会掉线，再连需要重新扫码"
+							aria-label="断开手机连接"
+							onClick={() => void link.stop()}
+						>
+							<Unplug size={13} /> 断开连接
+						</button>
 					</>
 				) : null}
 

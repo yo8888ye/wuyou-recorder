@@ -811,6 +811,29 @@ export function RecStage({
 				</button>
 			</div>
 			<p className={styles.recActionsHint}>{t("rec.startRecordingHint")}</p>
+			{(() => {
+				// 屏幕不是 16:9（常见 16:10 的轻薄本、超宽屏）时，录下来也是那个比例：
+				// 成片统一按 16:9 出，所以这里先把「会裁掉多少」说到前面，别等录完才
+				// 发现两边被切。超宽屏同理，只是裁的是上下。
+				const sw = typeof window === "undefined" ? 0 : window.screen?.width ?? 0;
+				const sh = typeof window === "undefined" ? 0 : window.screen?.height ?? 0;
+				if (!sw || !sh) return null;
+				const ratio = sw / sh;
+				const target = 16 / 9;
+				if (Math.abs(ratio - target) < 0.01) return null;
+				const keep = ratio > target ? target / ratio : ratio / target;
+				const cut = Math.round((1 - keep) * 100);
+				const edge = ratio > target ? "左右" : "上下";
+				return (
+					<p
+						className={styles.recActionsHint}
+						style={{ color: "var(--warn)", marginTop: 2 }}
+					>
+						这块屏幕是 {sw}×{sh}，成片按 16:9 · 1080p 出：录完用「画面合成 →
+						填满画面」裁掉{edge} {cut}%（鼠标通常就停在中间的板书上，不会切到字）。
+					</p>
+				);
+			})()}
 
 			{sourceModalOpen ? (
 				<SourceModal
