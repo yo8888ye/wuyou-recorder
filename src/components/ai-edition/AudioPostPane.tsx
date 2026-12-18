@@ -264,8 +264,7 @@ export function AudioPostPane() {
 				padding: "4px 14px 18px",
 			}}
 		>
-			// 336px 宽的面板里标题和这句说明挤在一行会把说明折成两行、又被顶边裁掉；
-			// 说明放到标题下面单独一行。
+			{/* 336px 宽的面板里标题和说明挤一行会把说明折两行、又被顶边裁掉，说明单独放下面一行。 */}
 			<div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
 				<div style={{ display: "flex", alignItems: "center", gap: 7, color: "#12326B" }}>
 					<Sparkles size={15} />

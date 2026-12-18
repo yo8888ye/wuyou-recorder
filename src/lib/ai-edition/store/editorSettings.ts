@@ -150,7 +150,11 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettingsSnapshot = {
 	webcamCropPan: DEFAULT_CROP_PAN,
 	audioGainDb: 0,
 	recordingMuted: false,
-	formatFollowCursor: null,
+	// Off: a lesson recording shows the whole slide. "Fill with a window that follows the
+	// cursor" is a demo-video trick — it moves the picture under the cursor, which on a
+	// projected lesson reads as the slide drifting. Picking a format no longer switches it on
+	// (it used to, from `null`); the pane's 录制内容 row offers it as a choice.
+	formatFollowCursor: false,
 	webcamPosition: null,
 };
 
@@ -296,7 +300,9 @@ export function getEditorSettings(doc: AxcutDocument | null | undefined): Editor
 			: (stored?.theme ?? DEFAULT_EDITOR_SETTINGS.frameTheme),
 		aspectRatio: legacy?.aspectRatio ?? DEFAULT_EDITOR_SETTINGS.aspectRatio,
 		formatFollowCursor:
-			typeof legacy?.formatFollowCursor === "boolean" ? legacy.formatFollowCursor : null,
+			typeof legacy?.formatFollowCursor === "boolean"
+				? legacy.formatFollowCursor
+				: DEFAULT_EDITOR_SETTINGS.formatFollowCursor,
 		// Every number below is read into its `SETTING_BOUNDS` range: the slider's range, and the
 		// one a preset and the agent are held to. A stored value past it plays at the bound.
 		shadowIntensity: readBounded(

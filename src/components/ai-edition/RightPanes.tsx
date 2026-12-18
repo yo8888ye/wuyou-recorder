@@ -16,6 +16,7 @@ import {
 	Laptop,
 	Loader2,
 	type LucideIcon,
+	Maximize2,
 	Mic,
 	Monitor,
 	MousePointerClick,
@@ -70,12 +71,14 @@ import {
 	formatFillAvailability,
 	isAutoFormatAvailable,
 	pickOutputDims,
+	resolveAspectRatioValue,
 } from "@/lib/ai-edition/document/outputFormat";
 import type { InsertSide } from "@/lib/ai-edition/document/transcript";
 import {
 	type AxcutAsset,
 	type AxcutAudioTrack,
 	type AxcutClip,
+	type AxcutClipCropRegion,
 	type AxcutTranscript,
 	type AxcutTrimRange,
 	type AxcutWord,
@@ -90,7 +93,7 @@ import {
 import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
 import { useCaptions } from "@/lib/ai-edition/store/useCaptions";
 import { useEditorSettings } from "@/lib/ai-edition/store/useEditorSettings";
-import type { useTimeline } from "@/lib/ai-edition/store/useTimeline";
+import { useTimeline } from "@/lib/ai-edition/store/useTimeline";
 import {
 	buildAggregatedSections,
 	type ClipSection,
@@ -2539,9 +2542,85 @@ export function VideoEffectsPane() {
 		[document],
 	);
 	const fillActive = settings.formatFollowCursor === true && fillAvailability === "available";
-	// Filling is the default for a format picked from now on; a project that already had one
-	// keeps showing its recording whole until the user says otherwise.
-	const fillDefault = settings.formatFollowCursor === null ? { formatFollowCursor: true } : {};
+	// Picking a format no longer switches the cursor-following fill ON by itself: on a lesson
+	// recording that moved the slide under the cursor. A project that never stated a choice
+	// reads as "off"; the 录制内容 row and the 填满 button below are how it is asked for.
+	const fillDefault =
+		settings.formatFollowCursor === null ? { formatFollowCursor: false } : {};
+
+	// 「填满画面（裁边）」: crop every visible clip to the chosen format's own shape, so a 16:10
+	// window capture lands edge to edge in a 16:9 lesson instead of sitting letterboxed inside
+	// it. The crop is per-clip (`clip.cropRegion`) — the same field the compositor and the
+	// preview read — so this needs no new render path: it is the 剪辑 → 裁剪 box, computed for
+	// the whole timeline at once, centred, starting from whatever crop the clip already has.
+	const tl = useTimeline();
+	const cropFillPlan = useMemo(() => {
+		if (!document) return null;
+		const target = resolveAspectRatioValue(document, settings.aspectRatio);
+		if (!Number.isFinite(target) || target <= 0) return null;
+		const assetById = new Map(document.assets.map((asset) => [asset.id, asset]));
+		const round = (v: number) => Math.round(v * 1e4) / 1e4;
+		const entries: Array<{
+			clip: AxcutClip;
+			region: AxcutClipCropRegion;
+			cutFraction: number;
+			trimmed: "sides" | "topBottom";
+		}> = [];
+		for (const clip of document.timeline.clips) {
+			const video = assetById.get(clip.assetId)?.video;
+			const width = video?.width ?? 0;
+			const height = video?.height ?? 0;
+			if (!width || !height) continue;
+			const base = clip.cropRegion ?? { x: 0, y: 0, width: 1, height: 1 };
+			const clipRatio = (width * base.width) / (height * base.height);
+			// Already the format's shape: nothing to cut, and a 0% crop would only churn a save.
+			if (Math.abs(clipRatio / target - 1) < 0.004) continue;
+			if (clipRatio > target) {
+				// Wider than the frame: the left and right edges go.
+				const keep = target / clipRatio;
+				entries.push({
+					clip,
+					cutFraction: (1 - keep) / 2,
+					trimmed: "sides",
+					region: {
+						x: round(base.x + (base.width * (1 - keep)) / 2),
+						y: round(base.y),
+						width: round(base.width * keep),
+						height: round(base.height),
+					},
+				});
+			} else {
+				// Taller than the frame — 16:10 in a 16:9 lesson: the top and bottom edges go.
+				const keep = clipRatio / target;
+				entries.push({
+					clip,
+					cutFraction: (1 - keep) / 2,
+					trimmed: "topBottom",
+					region: {
+						x: round(base.x),
+						y: round(base.y + (base.height * (1 - keep)) / 2),
+						width: round(base.width),
+						height: round(base.height * keep),
+					},
+				});
+			}
+		}
+		return entries.length > 0 ? entries : null;
+	}, [document, settings.aspectRatio]);
+	// One `applyClipEdit` per clip, sequentially: each call saves a whole document, and they
+	// all read the store when they run, so firing them in parallel would have each one build
+	// its next document from the same pre-crop snapshot and the last write would win.
+	const fillCrop = async (plan: NonNullable<typeof cropFillPlan>) => {
+		if (!document) return;
+		for (const entry of plan) {
+			const asset = document.assets.find((candidate) => candidate.id === entry.clip.assetId);
+			const end =
+				entry.clip.sourceEndSec ?? asset?.durationSec ?? entry.clip.sourceStartSec;
+			await tl.applyClipEdit(entry.clip.id, entry.clip.sourceStartSec, end, entry.region);
+		}
+		const percent = Math.round(plan[0].cutFraction * 100);
+		toast.success(ts("effects.fillCropDone", { percent: String(percent) }));
+	};
 	// The padding a drag started from, held until its release: the Roundness row follows it and
 	// not the live value. Added or dropped mid-drag, the row reflowed the pane under the pointer
 	// dragging the slider: a clamped scroll on the way to 0, a scrollbar appearing on the way
@@ -2647,6 +2726,32 @@ export function VideoEffectsPane() {
 					</>
 				) : null}
 			</div>
+			{/* The one-click way out of a letterboxed lesson: a clip recorded in another shape
+			    (16:10 from a laptop window) trimmed to the format above, so 16:9 + 1080p exports
+			    edge to edge. It is a crop, not a stretch — the picture keeps its proportions. */}
+			{cropFillPlan ? (
+				<div className={`${styles.field} ${styles.fieldStack}`}>
+					<button
+						type="button"
+						className={styles.fillCropBtn}
+						disabled={!hasDocument}
+						onClick={() => void fillCrop(cropFillPlan)}
+					>
+						<Maximize2 size={14} aria-hidden="true" />
+						{ts("effects.fillCrop", { ratio: settings.aspectRatio })}
+					</button>
+					<span className={styles.hint}>
+						{ts("effects.fillCropHint", {
+							ratio: settings.aspectRatio,
+							percent: String(Math.round(cropFillPlan[0].cutFraction * 100)),
+							side:
+								cropFillPlan[0].trimmed === "topBottom"
+									? ts("effects.fillCropSideTopBottom")
+									: ts("effects.fillCropSideSides"),
+						})}
+					</span>
+				</div>
+			) : null}
 			{/* How a recording of another shape sits in a fixed format: whole, or filling it with a
 			    window that follows the cursor. Only listed when the two shapes differ and the timeline
 			    has a single rule it could follow. */}

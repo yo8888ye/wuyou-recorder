@@ -135,7 +135,12 @@
 		"shadowNone": "无",
 		"shadowLight": "轻",
 		"shadowMedium": "中",
-		"shadowStrong": "强"
+		"shadowStrong": "强",
+		"fillCrop": "填满画面（裁边）",
+		"fillCropHint": "画面比 {{ratio}} 高，会从{{side}}各裁掉 {{percent}}%，填满整幅不留黑边",
+		"fillCropSideTopBottom": "上下",
+		"fillCropSideSides": "左右",
+		"fillCropDone": "已裁好：每侧裁掉 {{percent}}%"
 	},
 	"stylePresets": {
 		"button": "预设",

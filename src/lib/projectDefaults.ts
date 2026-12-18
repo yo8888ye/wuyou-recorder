@@ -249,25 +249,31 @@ export const DEFAULT_PROJECT_APPEARANCE: ProjectAppearanceDefaults = {
 	wallpaperMotion: "none",
 	frame: "none",
 	frameTheme: "light",
-	// Auto: the frame follows the recording, its crop, the camera layout and the padding.
-	// Documents from before it stored no ratio and read 16:9; the v8 upgrader pins that.
-	aspectRatio: "auto",
-	// 0.2 peaked at 9% opacity: a shadow nobody could see. 0.6 is 27%, the card lifts off the
-	// wallpaper without a halo.
-	shadowIntensity: 0.6,
+	// 16:9 by default: this build is a classroom recorder. A lesson is assembled from a
+	// slide deck and has to land in a 16:9 course platform, so the frame starts there instead
+	// of "auto", which followed the recorder's own window shape (a 16:10 laptop capture
+	// produced a 16:10 lesson and letterboxed bars on every platform). Auto stays available
+	// in the pane for anyone who wants it.
+	aspectRatio: "16:9",
+	// No shadow, no rounding, no padding: a lesson recording is the slide, edge to edge. The
+	// "floating card on a wallpaper" look is a demo-video aesthetic; around a projected slide
+	// it only eats screen area and adds a seam the projector crops. All three stay adjustable.
+	shadowIntensity: 0,
 	backgroundBlur: 0,
-	motionBlurAmount: 0.2,
-	// On: it only acts on tilted zooms, where the blur already scales with the real angle.
-	depthOfField: true,
-	borderRadius: 40,
-	padding: 50,
+	// Off: a lesson is mostly a still slide with a cursor; motion blur softens the cursor's
+	// small moves into mush and costs frames for nothing.
+	motionBlurAmount: 0,
+	// Off: it only acts on tilted zooms, and a lesson recording has none by default.
+	depthOfField: false,
+	borderRadius: 0,
+	padding: 0,
 	webcamLayoutPreset: "picture-in-picture",
 	webcamMaskShape: "portrait",
 	webcamRoundness: DEFAULT_WEBCAM_ROUNDNESS.portrait,
 	webcamMirrored: false,
 	webcamReactiveZoom: true,
 	webcamSizePreset: 40,
-	webcamShadowIntensity: 0.6,
+	webcamShadowIntensity: 0,
 	webcamAnchor: "bottom-right",
 	webcamBackgroundMode: "none",
 	webcamWallpaper: "/wallpapers/wallpaper11.jpg",

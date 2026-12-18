@@ -135,7 +135,12 @@
 		"shadowNone": "بلا",
 		"shadowLight": "خفيف",
 		"shadowMedium": "متوسط",
-		"shadowStrong": "قوي"
+		"shadowStrong": "قوي",
+		"fillCrop": "Fill {{ratio}} (crop)",
+		"fillCropHint": "Taller than {{ratio}}: {{percent}}% off the {{side}} fills the frame, no bars.",
+		"fillCropSideTopBottom": "top and bottom",
+		"fillCropSideSides": "left and right",
+		"fillCropDone": "Cropped to {{ratio}}: {{percent}}% off each side"
 	},
 	"stylePresets": {
 		"button": "الإعدادات المسبقة",

@@ -135,7 +135,12 @@
 		"shadowNone": "Không",
 		"shadowLight": "Nhẹ",
 		"shadowMedium": "Vừa",
-		"shadowStrong": "Đậm"
+		"shadowStrong": "Đậm",
+		"fillCrop": "Fill {{ratio}} (crop)",
+		"fillCropHint": "Taller than {{ratio}}: {{percent}}% off the {{side}} fills the frame, no bars.",
+		"fillCropSideTopBottom": "top and bottom",
+		"fillCropSideSides": "left and right",
+		"fillCropDone": "Cropped to {{ratio}}: {{percent}}% off each side"
 	},
 	"stylePresets": {
 		"button": "Cài đặt sẵn",

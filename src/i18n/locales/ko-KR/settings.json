@@ -135,7 +135,12 @@
 		"shadowNone": "없음",
 		"shadowLight": "약하게",
 		"shadowMedium": "보통",
-		"shadowStrong": "강하게"
+		"shadowStrong": "강하게",
+		"fillCrop": "Fill {{ratio}} (crop)",
+		"fillCropHint": "Taller than {{ratio}}: {{percent}}% off the {{side}} fills the frame, no bars.",
+		"fillCropSideTopBottom": "top and bottom",
+		"fillCropSideSides": "left and right",
+		"fillCropDone": "Cropped to {{ratio}}: {{percent}}% off each side"
 	},
 	"stylePresets": {
 		"button": "프리셋",

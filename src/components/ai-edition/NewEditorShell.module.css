@@ -1110,6 +1110,33 @@ textarea.control {
 /* A `.field` whose control needs the row's full width (a ChoiceRow): label on top. */
 .field.fieldStack { grid-template-columns: minmax(0, 1fr); }
 
+/* 「填满画面（裁边）」 — one full-width action under the format row. It changes the footage
+   (a crop), so it reads as an action rather than the choice row's selected look: accent tint
+   on the accent's own border, the same pair the app uses for a primary inline action. */
+.fillCropBtn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	width: 100%;
+	min-height: 32px;
+	padding: 0 10px;
+	font: 500 13px var(--font-body);
+	color: var(--accent);
+	background: var(--accent-soft);
+	border: 1px solid var(--accent-border);
+	border-radius: var(--r-md);
+	cursor: pointer;
+	transition:
+		background var(--motion-fast) var(--ease),
+		border-color var(--motion-fast) var(--ease);
+}
+.fillCropBtn:hover:not(:disabled) {
+	background: color-mix(in oklab, var(--accent) 16%, var(--surface-1));
+	border-color: var(--accent);
+}
+.fillCropBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
 /* ─── choice row (ChoiceRow: a few fixed values, one button each) ─── */
 /* The picked value carries the app's one selected look: accent border on the accent tint. */
 .choiceRow {

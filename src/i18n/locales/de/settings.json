@@ -135,7 +135,12 @@
 		"shadowNone": "Keiner",
 		"shadowLight": "Leicht",
 		"shadowMedium": "Mittel",
-		"shadowStrong": "Stark"
+		"shadowStrong": "Stark",
+		"fillCrop": "Fill {{ratio}} (crop)",
+		"fillCropHint": "Taller than {{ratio}}: {{percent}}% off the {{side}} fills the frame, no bars.",
+		"fillCropSideTopBottom": "top and bottom",
+		"fillCropSideSides": "left and right",
+		"fillCropDone": "Cropped to {{ratio}}: {{percent}}% off each side"
 	},
 	"stylePresets": {
 		"button": "Vorgaben",
