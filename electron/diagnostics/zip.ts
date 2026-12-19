@@ -3,6 +3,11 @@ import zlib from "node:zlib";
 export interface ZipEntry {
 	name: string;
 	data: Buffer;
+	/**
+	 * `true` 存进 zip 不压缩（视频这类已经压过的素材再 deflate 只会白白吃 CPU，
+	 * 而且要在内存里多留一份压缩结果）。默认按 deflate 压缩。
+	 */
+	store?: boolean;
 }
 
 /**
@@ -18,14 +23,15 @@ export function createZip(entries: ZipEntry[], date = new Date()): Buffer {
 
 	for (const entry of entries) {
 		const name = Buffer.from(entry.name, "utf-8");
-		const compressed = zlib.deflateRawSync(entry.data);
+		const method = entry.store ? 0 : 8;
+		const compressed = entry.store ? entry.data : zlib.deflateRawSync(entry.data);
 		const crc = zlib.crc32(entry.data);
 
 		const local = Buffer.alloc(30);
 		local.writeUInt32LE(0x04034b50, 0);
 		local.writeUInt16LE(20, 4); // version needed: deflate
 		local.writeUInt16LE(0x0800, 6); // UTF-8 name
-		local.writeUInt16LE(8, 8); // deflate
+		local.writeUInt16LE(method, 8); // 0 = stored, 8 = deflate
 		local.writeUInt16LE(time, 10);
 		local.writeUInt16LE(day, 12);
 		local.writeUInt32LE(crc, 14);
@@ -39,7 +45,7 @@ export function createZip(entries: ZipEntry[], date = new Date()): Buffer {
 		central.writeUInt16LE(20, 4); // version made by
 		central.writeUInt16LE(20, 6);
 		central.writeUInt16LE(0x0800, 8);
-		central.writeUInt16LE(8, 10);
+		central.writeUInt16LE(method, 10);
 		central.writeUInt16LE(time, 12);
 		central.writeUInt16LE(day, 14);
 		central.writeUInt32LE(crc, 16);

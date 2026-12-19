@@ -207,6 +207,16 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	slidesMark: (payload?: { index?: number; total?: number }) =>
 		ipcRenderer.invoke("slides:mark", payload),
 	// 「重来这一页」：整段本页讲废了，记下起止，录完一键剪掉。
+	// 工程包：工程文件 + 素材打成一个 zip，能整个拷到另一台机器接着改。
+	exportProjectPackage: (payload?: { document?: unknown; suggestedName?: string }) =>
+		ipcRenderer.invoke("export-project-package", payload),
+	// 字幕等纯文本文件：渲染层算好内容，这里只负责弹框选位置、写进去。
+	exportTextFile: (payload?: {
+		content?: string;
+		defaultName?: string;
+		extension?: string;
+		filterName?: string;
+	}) => ipcRenderer.invoke("export-text-file", payload),
 	slidesRetake: () => ipcRenderer.invoke("slides:retake"),
 	// 暂停了多久：录完可以「收紧长停顿」。
 	slidesPause: (payload?: { durationMs?: number }) => ipcRenderer.invoke("slides:pause", payload),

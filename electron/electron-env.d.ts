@@ -109,6 +109,25 @@ interface Window {
 			total?: number;
 		}) => Promise<{ marks: import("../src/lib/slides/slideShow").SlideMark[] }>;
 		/** 「重来这一页」：从当前页开头到此刻记成作废段（录制中不可回退，只记时间）。 */
+		exportProjectPackage?: (payload?: {
+			document?: unknown;
+			suggestedName?: string;
+		}) => Promise<{
+			success: boolean;
+			path?: string;
+			bytes?: number;
+			files?: number;
+			missing?: string[];
+			missingCount?: number;
+			canceled?: boolean;
+			error?: string;
+		}>;
+		exportTextFile?: (payload?: {
+			content?: string;
+			defaultName?: string;
+			extension?: string;
+			filterName?: string;
+		}) => Promise<{ success: boolean; path?: string; canceled?: boolean; error?: string }>;
 		slidesRetake?: () => Promise<{
 			ok: boolean;
 			retakes: import("../src/lib/slides/slideShow").RetakeMark[];

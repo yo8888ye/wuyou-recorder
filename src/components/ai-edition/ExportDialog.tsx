@@ -10,6 +10,7 @@ import { Download, FileVideo, FolderOpen, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useScopedT } from "@/contexts/I18nContext";
+import { formatSubtitleFile, subtitleCuesForExport } from "@/lib/ai-edition/captions/subtitleFile";
 import { prepareClickSound } from "@/lib/ai-edition/clickSound";
 import {
 	collectEffectiveClipDims,
@@ -144,6 +145,16 @@ const QUALITY_OPTIONS: Array<{
 	{ value: "source", labelKey: "exportQuality.high" },
 ];
 
+/** 交出去的场合：老师真正要回答的不是码率，是「这份传给谁」。点一下把格式/画质/帧率一起定好。 */
+type ExportPreset = "class" | "public" | "chat" | "gif";
+
+const EXPORT_PRESETS: Array<{ value: ExportPreset; label: string; detail: string }> = [
+	{ value: "class", label: "交课堂/平台", detail: "1080p · 30 帧 · 体积适中" },
+	{ value: "public", label: "公开展示", detail: "1080p · 60 帧 · 最顺" },
+	{ value: "chat", label: "发群/发微信", detail: "720p · 30 帧 · 文件小" },
+	{ value: "gif", label: "只出动图", detail: "GIF · 15 帧" },
+];
+
 interface ExportDialogProps {
 	open: boolean;
 	onClose: () => void;
@@ -164,6 +175,10 @@ export function ExportDialog({ open, onClose, document }: ExportDialogProps) {
 	const [gifFrameRate, setGifFrameRate] = useState<GifFrameRate>(15);
 	const [gifSize, setGifSize] = useState<GifSizePreset>("medium");
 	const [gifLoop, setGifLoop] = useState(true);
+	/** 上一步点了哪个场合；用户再动手改格式/画质，这个高亮就撤掉，不假装还按预设来。 */
+	const [preset, setPreset] = useState<ExportPreset | null>(null);
+	const [srtBusy, setSrtBusy] = useState(false);
+	const [pkgBusy, setPkgBusy] = useState(false);
 	const [phase, setPhase] = useState<Phase>("idle");
 	const [progress, setProgress] = useState<ExportProgress | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -307,6 +322,81 @@ export function ExportDialog({ open, onClose, document }: ExportDialogProps) {
 			setError(message);
 			setPhase("error");
 			toast.error(message);
+		}
+	};
+
+	const applyPreset = (value: ExportPreset) => {
+		setPreset(value);
+		if (value === "gif") {
+			setFormat("gif");
+			setGifFrameRate(15);
+			return;
+		}
+		setFormat("mp4");
+		setQuality(value === "chat" ? "good" : "source");
+		setFps(value === "public" ? 60 : 30);
+	};
+
+	/** 导出字幕：用和烧进画面同一套字幕要点（`subtitleCuesForExport`），时间为成片的秒。 */
+	const handleExportSubtitles = async () => {
+		if (!document || srtBusy) return;
+		const cues = subtitleCuesForExport(document);
+		if (cues.length === 0) {
+			toast.error("这条片子还没有转录字幕", { description: "先转一遍，字幕才有字可写" });
+			return;
+		}
+		const base = (document.project.title || "OpenScreen")
+			.replace(/[^a-z0-9-_]+/gi, "_")
+			.replace(/^_+|_+$/g, "")
+			.slice(0, 60);
+		setSrtBusy(true);
+		try {
+			const answer = await window.electronAPI?.exportTextFile?.({
+				content: formatSubtitleFile(cues, "srt"),
+				defaultName: `${base || "export"}.srt`,
+				extension: "srt",
+				filterName: "SubRip 字幕",
+			});
+			if (answer?.success && answer.path) {
+				toast.success(`字幕存好了：${cues.length} 条`, { description: answer.path });
+			} else if (answer && "error" in answer && answer.error) {
+				toast.error(String(answer.error));
+			}
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : String(err));
+		} finally {
+			setSrtBusy(false);
+		}
+	};
+
+	/** 导出工程包：工程文件 + 原始素材的 zip，换台机器还能接着改。 */
+	const handleExportPackage = async () => {
+		if (!document || pkgBusy) return;
+		const base = (document.project.title || "project")
+			.replace(/[^a-z0-9-_]+/gi, "_")
+			.replace(/^_+|_+$/g, "")
+			.slice(0, 60);
+		setPkgBusy(true);
+		try {
+			const answer = await window.electronAPI?.exportProjectPackage?.({
+				document,
+				suggestedName: base || "project",
+			});
+			if (answer?.success && answer.path) {
+				const mb = ((answer.bytes ?? 0) / (1024 * 1024)).toFixed(0);
+				toast.success(`工程包已存：${mb} MB`, {
+					description:
+						(answer.missingCount ?? 0) > 0
+							? `${answer.path} · 有 ${answer.missingCount} 个素材文件已经不在了，没打进去`
+							: answer.path,
+				});
+			} else if (answer && "error" in answer && answer.error) {
+				toast.error(String(answer.error));
+			}
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : String(err));
+		} finally {
+			setPkgBusy(false);
 		}
 	};
 
@@ -510,6 +600,34 @@ export function ExportDialog({ open, onClose, document }: ExportDialogProps) {
 			subtitle={t("exportDialog.subtitle")}
 		>
 			<div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+				<section>
+					<div className={styles.groupLabel}>交出去做什么</div>
+					<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+						{EXPORT_PRESETS.map((item) => (
+							<button
+								key={item.value}
+								type="button"
+								disabled={isBusy}
+								data-testid={`export-preset-${item.value}`}
+								onClick={() => applyPreset(item.value)}
+								style={{
+									display: "flex",
+									flexDirection: "column",
+									alignItems: "flex-start",
+									gap: 3,
+									padding: "9px 12px",
+									...choiceStyle(preset === item.value),
+									cursor: isBusy ? "not-allowed" : "pointer",
+									font: "500 13px/1.2 var(--font-body)",
+									textAlign: "left",
+								}}
+							>
+								<span style={{ color: "var(--fg)", fontWeight: 600 }}>{item.label}</span>
+								<span style={{ color: "var(--muted)", fontSize: 12 }}>{item.detail}</span>
+							</button>
+						))}
+					</div>
+				</section>
 				<div
 					style={{
 						display: "grid",
@@ -521,14 +639,20 @@ export function ExportDialog({ open, onClose, document }: ExportDialogProps) {
 						active={format === "mp4"}
 						label={ts("exportFormat.mp4")}
 						icon={<FileVideo size={18} />}
-						onClick={() => setFormat("mp4")}
+						onClick={() => {
+							setFormat("mp4");
+							setPreset(null);
+						}}
 						disabled={isBusy}
 					/>
 					<FormatToggle
 						active={format === "gif"}
 						label={ts("exportFormat.gif")}
 						icon={<Download size={18} />}
-						onClick={() => setFormat("gif")}
+						onClick={() => {
+							setFormat("gif");
+							setPreset(null);
+						}}
 						disabled={isBusy}
 					/>
 				</div>
@@ -542,7 +666,10 @@ export function ExportDialog({ open, onClose, document }: ExportDialogProps) {
 									type="button"
 									key={q.value}
 									disabled={isBusy}
-									onClick={() => setQuality(q.value)}
+									onClick={() => {
+										setQuality(q.value);
+										setPreset(null);
+									}}
 									style={{
 										display: "flex",
 										flexDirection: "column",
@@ -707,6 +834,64 @@ export function ExportDialog({ open, onClose, document }: ExportDialogProps) {
 					pct={pct}
 					savedPath={savedPath}
 				/>
+
+				<section data-testid="export-subtitles">
+					<div className={styles.groupLabel}>字幕文件</div>
+					<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+						<button
+							type="button"
+							disabled={!document || srtBusy}
+							onClick={() => void handleExportSubtitles()}
+							style={{
+								display: "inline-flex",
+								alignItems: "center",
+								gap: 6,
+								padding: "8px 12px",
+								borderRadius: 8,
+								border: "1px solid var(--line)",
+								background: "var(--surface)",
+								color: "var(--fg)",
+								font: "500 13px/1 var(--font-body)",
+								cursor: !document || srtBusy ? "not-allowed" : "pointer",
+							}}
+						>
+							{srtBusy ? <Loader2 size={14} /> : <Download size={14} />}
+							导出 SRT 字幕
+						</button>
+						<span style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.4 }}>
+							和烧进画面的是同一套字幕要点，墙上的时间按成片算（剪过的、加速过的都对得上）。
+						</span>
+					</div>
+				</section>
+
+				<section data-testid="export-project-package">
+					<div className={styles.groupLabel}>工程文件</div>
+					<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+						<button
+							type="button"
+							disabled={!document || pkgBusy}
+							onClick={() => void handleExportPackage()}
+							style={{
+								display: "inline-flex",
+								alignItems: "center",
+								gap: 6,
+								padding: "8px 12px",
+								borderRadius: 8,
+								border: "1px solid var(--line)",
+								background: "var(--surface)",
+								color: "var(--fg)",
+								font: "500 13px/1 var(--font-body)",
+								cursor: !document || pkgBusy ? "not-allowed" : "pointer",
+							}}
+						>
+							{pkgBusy ? <Loader2 size={14} /> : <FolderOpen size={14} />}
+							导出工程包（.zip）
+						</button>
+						<span style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.4 }}>
+							工程 + 原始录屏一起打包，拷到另一台机器解压就能接着改；不带导出的成片。
+						</span>
+					</div>
+				</section>
 
 				{cpuCompositor && phase !== "done" && (
 					// Placed next to the export button, not in a toast: it has to land while

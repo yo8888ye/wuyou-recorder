@@ -80,7 +80,7 @@ import { CameraPreviewController } from "../cameraPreview";
 import { createRunnerHost } from "../cli/runnerHost";
 import { hideCountdownOverlay } from "../countdownOverlay";
 import { isDiagnosticModeEnabled, mainLogFile } from "../diagnostics/main-log-file";
-import { createZip } from "../diagnostics/zip";
+import { createZip, type ZipEntry } from "../diagnostics/zip";
 import { mainT } from "../i18n";
 import {
 	DEFAULT_INK_STYLE,
@@ -115,7 +115,7 @@ import {
 } from "../media/cursorSidecar";
 import { storeEffectImage } from "../media/effectImage";
 import { findMediaLinksByFingerprint, registerMediaLinks } from "../media/mediaLinksRegistry";
-import { relinkProjectMedia } from "../media/projectMediaRelinker";
+import { absolutizeRelativeMedia, relinkProjectMedia } from "../media/projectMediaRelinker";
 import {
 	DEFAULT_HOLD_SEC,
 	ensureStillClip,
@@ -5211,6 +5211,166 @@ export function registerIpcHandlers(
 		}
 	}
 
+	/**
+	 * 导出纯文本文件（字幕 .srt/.vtt 一类）：弹保存框、写内容。
+	 *
+	 * 渲染层算好文本再交过来——字幕怎么切、时间怎么算都在 `subtitleFile.ts` 里，
+	 * 主进程只负责「问存哪儿、写进去」，两边不各算一套。
+	 */
+	ipcMain.handle(
+		"export-text-file",
+		async (
+			event,
+			payload?: { content?: string; defaultName?: string; extension?: string; filterName?: string },
+		) => {
+			try {
+				const parent = BrowserWindow.fromWebContents(event.sender);
+				const content = typeof payload?.content === "string" ? payload.content : "";
+				if (!content.trim()) return { success: false as const, error: "Nothing to write" };
+				// 字幕文件不该有这么长；超了说明不是字幕，别让一个误调用把磁盘写满。
+				if (content.length > 8 * 1024 * 1024) {
+					return { success: false as const, error: "File too large" };
+				}
+				const extension =
+					(payload?.extension ?? "txt").replace(/[^a-z0-9]/gi, "").slice(0, 8) || "txt";
+				const rawName = (payload?.defaultName ?? `export.${extension}`).replace(
+					/[/\\:*?"<>|]/g,
+					"_",
+				);
+				const defaultName = rawName.endsWith(`.${extension}`)
+					? rawName
+					: `${rawName}.${extension}`;
+				const result = await showSaveDialogOver(parent, {
+					title: mainT("dialogs", "fileDialogs.saveProject"),
+					defaultPath: path.join(RECORDINGS_DIR, defaultName),
+					filters: [
+						{ name: payload?.filterName || extension.toUpperCase(), extensions: [extension] },
+					],
+					properties: ["createDirectory", "showOverwriteConfirmation"],
+				});
+				if (result.canceled || !result.filePath) {
+					return { success: false as const, canceled: true };
+				}
+				await fs.writeFile(result.filePath, content, "utf-8");
+				return { success: true as const, path: result.filePath };
+			} catch (error) {
+				console.error("Failed to write the exported text file:", error);
+				return {
+					success: false as const,
+					error: error instanceof Error ? error.message : String(error),
+				};
+			}
+		},
+	);
+
+	/**
+	 * 工程包：工程文件 + 它用到的素材，打成一个 zip，能整个拷去另一台机器。
+	 *
+	 * 素材在包里是 `assets/<原文件名>`，工程里的路径也改成同名相对路径；打开时
+	 * `absolutizeRelativeMedia` 再补回绝对路径，所以包内工程不需要用户手工改路径。
+	 */
+	ipcMain.handle(
+		"export-project-package",
+		async (event, payload?: { document?: unknown; suggestedName?: string }) => {
+			try {
+				const parent = BrowserWindow.fromWebContents(event.sender);
+				const doc = payload?.document as
+					| { assets?: Array<Record<string, unknown>>; project?: { title?: string } }
+					| undefined;
+				if (!doc || !Array.isArray(doc.assets)) {
+					return { success: false as const, error: "No project to pack" };
+				}
+				const base =
+					(payload?.suggestedName || doc.project?.title || "project")
+						.replace(/[/\\:*?"<>|]/g, "_")
+						.replace(/^_+|_+$/g, "")
+						.slice(0, 60) || "project";
+				const result = await showSaveDialogOver(parent, {
+					title: mainT("dialogs", "fileDialogs.saveProject"),
+					defaultPath: path.join(RECORDINGS_DIR, `${base}.zip`),
+					filters: [{ name: "工程包", extensions: ["zip"] }],
+					properties: ["createDirectory", "showOverwriteConfirmation"],
+				});
+				if (result.canceled || !result.filePath) {
+					return { success: false as const, canceled: true };
+				}
+
+				const entries: ZipEntry[] = [];
+				const used = new Set<string>();
+				const missing: string[] = [];
+				let total = 0;
+				const MAX_TOTAL = 1200 * 1024 * 1024;
+				const take = async (rawPath: unknown, preferName?: string) => {
+					if (typeof rawPath !== "string" || !rawPath) return null;
+					if (!(await fs.stat(rawPath).catch(() => null))?.isFile()) return null;
+					const baseName = path.basename(rawPath);
+					let name = baseName;
+					let n = 1;
+					while (used.has(name)) {
+						const ext = path.extname(baseName);
+						name = `${path.basename(baseName, ext)}-${n}${ext}`;
+						n += 1;
+					}
+					const data = await fs.readFile(rawPath);
+					total += data.length;
+					if (total > MAX_TOTAL) {
+						throw new Error("工程包超过 1.2 GB：请先导出成片，工程包只该带原始录屏");
+					}
+					used.add(name);
+					entries.push({ name: `assets/${preferName ?? name}`, data, store: true });
+					return `assets/${preferName ?? name}`;
+				};
+
+				const clone = JSON.parse(JSON.stringify(doc)) as {
+					assets: Array<Record<string, unknown>>;
+				};
+				for (let i = 0; i < clone.assets.length; i += 1) {
+					const asset = clone.assets[i];
+					const screenRel = await take(asset.originalPath);
+					if (screenRel) asset.originalPath = screenRel;
+					else if (typeof asset.originalPath === "string") missing.push(asset.originalPath);
+					const cameraTrack = asset.cameraTrack;
+					if (cameraTrack && typeof cameraTrack === "object") {
+						const track = cameraTrack as Record<string, unknown>;
+						const cameraRel = await take(track.sourcePath);
+						if (cameraRel) track.sourcePath = cameraRel;
+						else if (typeof track.sourcePath === "string") missing.push(track.sourcePath);
+					}
+				}
+
+				entries.push({
+					name: `${base}.openscreen`,
+					data: Buffer.from(JSON.stringify(clone, null, 2), "utf-8"),
+				});
+				entries.push({
+					name: "怎么打开.txt",
+					data: Buffer.from(
+						`这是「无忧备课·录课」的工程包。\n\n打开方式：解压后，在录课软件里「打开工程」选解压出来的 ${base}.openscreen。\n素材在旁边的 assets 文件夹里，工程已经按相对路径指过去了，不用手工改。\n\n工程包能继续改（重剪、改字幕、换画面顺序），但不含导出的成片；要交出去请另外导出 MP4。\n`,
+						"utf-8",
+					),
+				});
+
+				const zip = createZip(entries);
+				await fs.writeFile(result.filePath, zip);
+
+				return {
+					success: true as const,
+					path: result.filePath,
+					bytes: zip.length,
+					files: entries.length - 2,
+					missing: missing.slice(0, 8),
+					missingCount: missing.length,
+				};
+			} catch (error) {
+				console.error("Failed to pack the project:", error);
+				return {
+					success: false as const,
+					error: error instanceof Error ? error.message : String(error),
+				};
+			}
+		},
+	);
+
 	ipcMain.handle("load-project-file", async (event, projectFolder?: string) => {
 		return loadProjectFile(projectFolder, BrowserWindow.fromWebContents(event.sender));
 	});
@@ -5271,7 +5431,11 @@ export function registerIpcHandlers(
 
 			const filePath = result.filePaths[0];
 			const content = await fs.readFile(filePath, "utf-8");
-			const project = await relinkProjectMedia(JSON.parse(content), DEFAULT_RECORDINGS_DIR);
+			const project = await relinkProjectMedia(
+				// 工程包里的素材是相对工程文件写的，先补成绝对路径再交给 relinker 判断在不在。
+				absolutizeRelativeMedia(JSON.parse(content), path.dirname(filePath)),
+				DEFAULT_RECORDINGS_DIR,
+			);
 			currentProjectPath = filePath;
 			let session: RecordingSession | null = null;
 			try {
@@ -5318,7 +5482,11 @@ export function registerIpcHandlers(
 				return { success: false, message: "File not found" };
 			}
 			const content = await fs.readFile(filePath, "utf-8");
-			const project = await relinkProjectMedia(JSON.parse(content), DEFAULT_RECORDINGS_DIR);
+			const project = await relinkProjectMedia(
+				// 工程包里的素材是相对工程文件写的，先补成绝对路径再交给 relinker 判断在不在。
+				absolutizeRelativeMedia(JSON.parse(content), path.dirname(filePath)),
+				DEFAULT_RECORDINGS_DIR,
+			);
 			currentProjectPath = filePath;
 			// A document the editor saved grants the media it declares, within the same trusted
 			// dirs as a legacy v2 project below: the recordings dir and the project's own dir.

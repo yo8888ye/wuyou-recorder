@@ -11,6 +11,7 @@
 // footage, which is worse than opening it with a missing-media placeholder.
 
 import fs from "node:fs/promises";
+import path from "node:path";
 import {
 	findMediaLinksByFingerprint,
 	findRelocatedMediaByStoredPath,
@@ -97,5 +98,32 @@ export async function relinkProjectMedia(project: unknown, baseDir: string): Pro
 	const assets = await Promise.all(
 		project.assets.map((asset) => (isRecord(asset) ? resolveAssetMedia(asset, baseDir) : asset)),
 	);
+	return { ...project, assets };
+}
+
+/**
+ * 工程包里素材写的是相对路径（`assets/xxx.mp4`，和工程文件同一层）。
+ *
+ * 打开前先补成绝对路径再交给 relinker：relinker 只会拿磁盘上的真实文件做判断，
+ * 相对路径对它来说永远「不存在」，会把一个完好的包当成丢素材的旧工程。
+ */
+export function absolutizeRelativeMedia(project: unknown, projectDir: string): unknown {
+	if (!isRecord(project) || !Array.isArray(project.assets)) return project;
+	const isAbsolute = (p: string) => path.isAbsolute(p) || /^[a-zA-Z]:[\\/]/.test(p);
+	const toAbs = (p: unknown): unknown => {
+		if (typeof p !== "string" || !p || isAbsolute(p)) return p;
+		return path.join(projectDir, p);
+	};
+	const assets = project.assets.map((asset) => {
+		if (!isRecord(asset)) return asset;
+		const cameraTrack = isRecord(asset.cameraTrack)
+			? { ...asset.cameraTrack, sourcePath: toAbs(asset.cameraTrack.sourcePath) }
+			: asset.cameraTrack;
+		return {
+			...asset,
+			originalPath: toAbs(asset.originalPath),
+			...(cameraTrack === asset.cameraTrack ? {} : { cameraTrack }),
+		};
+	});
 	return { ...project, assets };
 }
