@@ -32,6 +32,9 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   .dot.on { background:var(--ok); }
   .hint { font-size:12.5px; color:var(--muted); }
   .hint b { color:#cbd7ea; }
+  .meter { height:6px; background:#0e1626; border:1px solid var(--line); border-radius:4px; margin-top:8px; overflow:hidden; }
+  .meter i { display:block; height:100%; width:0%; background:linear-gradient(90deg,#3d7bff,#22c55e); transition:width .1s linear; }
+  .rec { color:#ff9aa2; }
   code { background:#0e1626; padding:1px 5px; border-radius:5px; }
 </style>
 </head>
@@ -65,6 +68,9 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   </div>
   <div class="state" style="margin-top:10px"><span class="dot" id="linkDot"></span><span id="linkState">未连接电脑</span></div>
   <div class="hint" id="deskState" style="margin-top:4px;display:none"></div>
+  <div class="state" id="recState" style="margin-top:8px;display:none"><span class="dot" id="recDot" style="background:#ff3b30"></span><span class="rec" id="recText">电脑正在录制</span></div>
+  <div class="meter" id="micMeter" style="display:none" title="手机麦克风的音量：说话时该有明显的起伏"><i></i></div>
+  <div class="hint" id="micHint" style="display:none;margin-top:4px">这条是手机麦克风的音量：平着不动说明没声，贴顶说明离得太近</div>
   <div class="row" id="linkRow" style="display:none">
     <button class="danger" id="disconnectBtn">断开连接</button>
   </div>
@@ -94,6 +100,8 @@ export const PHONE_PAGE_HTML = `<!doctype html>
   // 信令走普通 HTTPS 长轮询：POST 发、GET 收。手机浏览器连 wss 到自签证书的主机
   // 有时静默失败（页面照样显示「已就绪」，电脑却什么也没收到），HTTPS 请求则一直通。
   var linkConnected = false, polling = false, pollFails = 0;
+  var recStartedAt = 0, recTimer = 0;
+  var meterCtx = null, meterAnalyser = null, meterBuf = null, meterRaf = 0;
   var started = false;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -147,7 +155,79 @@ export const PHONE_PAGE_HTML = `<!doctype html>
     start();
   }
 
+  function two(n) { return n < 10 ? "0" + n : "" + n; }
+  function fmtClock(sec) {
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return two(m) + ":" + two(s);
+  }
+
+  // 电脑端在录没在录。手机上看不到电脑屏幕，这条是唯一能确认"真的开始了"的地方。
+  function setDeskRecording(on) {
+    var el = $("recState");
+    if (!el) return;
+    if (on) {
+      if (!recStartedAt) recStartedAt = Date.now();
+      el.style.display = "flex";
+      $("recText").textContent = "电脑正在录制 00:00";
+      if (!recTimer) {
+        recTimer = setInterval(function () {
+          var sec = Math.floor((Date.now() - recStartedAt) / 1000);
+          $("recText").textContent = "电脑正在录制 " + fmtClock(sec);
+        }, 1000);
+      }
+    } else {
+      recStartedAt = 0;
+      if (recTimer) { clearInterval(recTimer); recTimer = 0; }
+      el.style.display = "none";
+    }
+  }
+
+  // 手机麦克风的实时电平。电脑那边只能事后听，开口前想确认"手机收不收得到声"，
+  // 只有手机自己有这个数据。
+  function stopMeter() {
+    if (meterRaf) { cancelAnimationFrame(meterRaf); meterRaf = 0; }
+    if (meterCtx) { try { meterCtx.close(); } catch (e) {} meterCtx = null; }
+    meterAnalyser = null; meterBuf = null;
+    var bar = document.querySelector("#micMeter i");
+    if (bar) bar.style.width = "0%";
+    if ($("micMeter")) $("micMeter").style.display = "none";
+    if ($("micHint")) $("micHint").style.display = "none";
+  }
+
+  function startMeter() {
+    stopMeter();
+    if (!rawStream || rawStream.getAudioTracks().length === 0) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      meterCtx = new Ctx();
+      if (meterCtx.state === "suspended") meterCtx.resume();
+      var srcNode = meterCtx.createMediaStreamSource(rawStream);
+      meterAnalyser = meterCtx.createAnalyser();
+      meterAnalyser.fftSize = 512;
+      srcNode.connect(meterAnalyser);
+      meterBuf = new Uint8Array(meterAnalyser.fftSize);
+      $("micMeter").style.display = "block";
+      $("micHint").style.display = "block";
+      var tick = function () {
+        if (!meterAnalyser || !meterBuf) return;
+        meterAnalyser.getByteTimeDomainData(meterBuf);
+        var peak = 0;
+        for (var i = 0; i < meterBuf.length; i++) {
+          var v = Math.abs(meterBuf[i] - 128) / 128;
+          if (v > peak) peak = v;
+        }
+        var pct = Math.min(100, Math.round(peak * 190));
+        var bar = document.querySelector("#micMeter i");
+        if (bar) bar.style.width = pct + "%";
+        meterRaf = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch (e) { stopMeter(); }
+  }
+
   function stopStream() {
+    stopMeter();
     if (drawTimer) { cancelAnimationFrame(drawTimer); drawTimer = 0; }
     if (rawStream) { rawStream.getTracks().forEach(function (t) { t.stop(); }); rawStream = null; }
     if (canvasStream) { canvasStream.getTracks().forEach(function (t) { t.stop(); }); canvasStream = null; }
@@ -233,6 +313,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
       if (drawTimer) { cancelAnimationFrame(drawTimer); drawTimer = 0; }
       drawTimer = requestAnimationFrame(drawLoop);
       stream = buildOutput();
+      startMeter();
       started = true;
       $("startBtn").textContent = "重新开启";
       $("startBtn").disabled = false;
@@ -271,6 +352,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
     setLinkedUI(false);
     setLink(text, false);
     $("deskState").style.display = "none";
+    setDeskRecording(false);
     $("pairCard").style.display = "block";
     $("pairState").textContent = text;
   }
@@ -297,6 +379,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
     if (canvas) {
       try { canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height); } catch (e) {}
     }
+    setDeskRecording(false);
     resetToPair("已断开电脑。重新连接请输入电脑上的新配对码");
   };
 
@@ -332,6 +415,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
 
   function handle(msg) {
     if (msg.type === "desk-state") { renderDeskState(msg); return; }
+    if (msg.type === "desk-recording") { setDeskRecording(!!msg.recording); return; }
     if (msg.type === "error") {
       setLink(msg.message, false);
       $("pairCard").style.display = "block";

@@ -369,6 +369,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			cursorCaptureMode: CursorCaptureMode;
 			micDenoise?: boolean;
 			micAutoGain?: boolean;
+			countdownSeconds?: number;
 		}) => {
 			if (cancelled) return;
 			// Not applied where a take cannot record the microphone (#700): it would ask
@@ -402,6 +403,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 				}
 			}
 			setWebcamQuality(webcamQualityFrom(prefs.camQuality));
+			countdownSecondsRef.current =
+				typeof prefs.countdownSeconds === "number" ? prefs.countdownSeconds : 3;
 			setSystemAudioEnabled(prefs.systemAudioEnabled);
 			setCursorCaptureMode(prefs.cursorCaptureMode);
 			setRecordingPrefsLoaded(true);
@@ -510,6 +513,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	const countdownStarting = useRef<object | null>(null);
 	const cursorAccessibilityWarningShown = useRef(false);
 	const [countdownActive, setCountdownActive] = useState(false);
+	/** 开录前倒数几秒（0/3/5，来自录制偏好）。 */
+	const countdownSecondsRef = useRef(3);
 	const webcamReady = useRef(false);
 	const webcamAcquireId = useRef(0);
 	/**
@@ -2164,7 +2169,20 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 
 		let overlayHiddenBeforeStart = false;
 		try {
-			const values = [3, 2, 1];
+			// 倒数几秒由偏好决定：0 就是点完立刻开录（连排录短段的人不要这 3 秒）。
+			const total = Math.max(0, Math.round(countdownSecondsRef.current));
+			const values =
+				total > 0
+					? Array.from({ length: total }, (_, i) => total - i)
+					: [];
+			if (values.length === 0) {
+				setCountdownActive(false);
+				await safeHideCountdownOverlay(runId);
+				overlayHiddenBeforeStart = true;
+				if (countdownRunId.current !== runId) return;
+				await startRecording(runId, preparedRecordingId);
+				return;
+			}
 			const overlayShown = await safeShowCountdownOverlay(values[0], runId);
 
 			if (countdownRunId.current !== runId) {

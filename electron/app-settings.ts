@@ -39,6 +39,13 @@ export interface RecordingPreferences {
 	micDenoise: boolean;
 	/** 自动增益。关掉是刻意的：它会把我压下去的底噪重新抬回来。 */
 	micAutoGain: boolean;
+	/**
+	 * 开录前的倒数秒数：0（立刻开始）、3、5。
+	 *
+	 * 3 秒够把手从触摸板挪开、切到要讲的 PPT；站到手机机位前面讲课的人需要更长，
+	 * 而连着录好几个短片段的人恨不得一秒都不要。
+	 */
+	countdownSeconds: number;
 }
 
 export const DEFAULT_RECORDING_PREFERENCES: RecordingPreferences = {
@@ -55,6 +62,7 @@ export const DEFAULT_RECORDING_PREFERENCES: RecordingPreferences = {
 	autoZoomEnabled: true,
 	micDenoise: true,
 	micAutoGain: false,
+	countdownSeconds: 3,
 };
 
 export interface RecordingSourceDescriptor {
@@ -113,6 +121,13 @@ const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" 
 const nullableString = (value: unknown, fallback: string | null) =>
 	value === null || typeof value === "string" ? value : fallback;
 
+/** 0/3/5 之外的数一律回到默认 3：这一项进的是录制开始的时间线，别留半秒。 */
+function countdownFrom(value: unknown): number {
+	const allowed = [0, 3, 5];
+	const n = typeof value === "number" && Number.isFinite(value) ? Math.round(value) : 3;
+	return allowed.includes(n) ? n : 3;
+}
+
 function parseRecording(raw: RawSettings): RecordingPreferences {
 	return {
 		micEnabled: bool(raw.micEnabled, DEFAULT_RECORDING_PREFERENCES.micEnabled),
@@ -136,6 +151,7 @@ function parseRecording(raw: RawSettings): RecordingPreferences {
 		autoZoomEnabled: bool(raw.autoZoomEnabled, DEFAULT_RECORDING_PREFERENCES.autoZoomEnabled),
 		micDenoise: bool(raw.micDenoise, DEFAULT_RECORDING_PREFERENCES.micDenoise),
 		micAutoGain: bool(raw.micAutoGain, DEFAULT_RECORDING_PREFERENCES.micAutoGain),
+		countdownSeconds: countdownFrom(raw.countdownSeconds),
 	};
 }
 

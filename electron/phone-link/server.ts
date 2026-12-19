@@ -235,6 +235,16 @@ export class PhoneLinkServer {
 		});
 	}
 
+	/**
+	 * 只发给手机。
+	 *
+	 * `broadcast` 是给两端都要知道的事（对端在不在）。录制状态只有手机需要——电脑端
+	 * 自己就是那个"正在录"的一方。手机不在线时静默丢弃，等它下次连上时再推。
+	 */
+	sendToPhone(message: unknown) {
+		this.phone?.send(JSON.stringify(message));
+	}
+
 	private broadcast(message: unknown) {
 		const payload = JSON.stringify(message);
 		this.desk?.send(payload);

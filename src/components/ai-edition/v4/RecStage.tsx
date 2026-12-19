@@ -10,6 +10,7 @@ import {
 	MonitorSmartphone,
 	MousePointer2,
 	Sparkles,
+	Timer,
 	Volume2,
 	VolumeX,
 	ZoomIn,
@@ -45,6 +46,7 @@ interface RecordingPrefsState {
 	autoZoomEnabled: boolean;
 	micDenoise: boolean;
 	micAutoGain: boolean;
+	countdownSeconds: number;
 }
 
 const DEFAULT_PREFS: RecordingPrefsState = {
@@ -60,6 +62,7 @@ const DEFAULT_PREFS: RecordingPrefsState = {
 	autoZoomEnabled: true,
 	micDenoise: true,
 	micAutoGain: false,
+	countdownSeconds: 3,
 };
 
 /** The last segment of a Windows or POSIX path; a drive root keeps its letter. */
@@ -742,6 +745,32 @@ export function RecStage({
 						</div>
 					) : null}
 
+					<div className={styles.recRow}>
+						<div className={styles.recRowLabel}>
+							<Timer size={15} />
+							开录前倒数
+						</div>
+						<div className={styles.recRowControl} style={{ display: "flex", gap: 6 }}>
+							{[0, 3, 5].map((value) => (
+								<button
+									key={value}
+									type="button"
+									className={`${styles.recToggleBtn}${
+										prefs.countdownSeconds === value ? ` ${styles.on}` : ""
+									}`}
+									aria-pressed={prefs.countdownSeconds === value}
+									title={
+										value === 0
+											? "点了立刻开始录，没有准备时间"
+											: `点完按钮等 ${value} 秒再开始，够切到 PPT`
+									}
+									onClick={() => updatePrefs({ countdownSeconds: value })}
+								>
+									{value === 0 ? "不要" : `${value} 秒`}
+								</button>
+							))}
+						</div>
+					</div>
 					{recordingsDir ? (
 						<div className={styles.recRow}>
 							<div className={styles.recRowLabel}>
@@ -780,6 +809,77 @@ export function RecStage({
 					) : null}
 				</div>
 			</div>
+
+			{/* 录前自检：把「录完才发现没声/没摄像头/盘满了」的三个坑摊在按钮上面。
+			    只提示、不拦人——想直接录就点，红了也能按。 */}
+			{(() => {
+				const chips: Array<{ label: string; ok: boolean; hint: string }> = [];
+				chips.push({
+					label: prefs.micEnabled ? (micLevel > 0.02 ? "麦克风 · 有声音" : "麦克风 · 已开待出声") : "麦克风 · 未开",
+					ok: prefs.micEnabled && micLevel > 0.02,
+					hint: prefs.micEnabled
+						? "对着麦克风说一句话，这个方块会变成绿色"
+						: "没开麦克风，录出来只有画面和系统声音，没有你的讲解",
+				});
+				chips.push({
+					label: prefs.camEnabled
+						? camDevices.devices.length > 0
+							? "人像 · 就绪"
+							: "人像 · 没有设备"
+						: "人像 · 未开",
+					ok: prefs.camEnabled && camDevices.devices.length > 0,
+					hint: prefs.camEnabled ? "摄像头已经识别到" : "只录屏幕，成片里没有人像（可以手机上用手机当摄像头）",
+				});
+				chips.push({
+					label: phoneLive ? "手机 · 已连接" : "手机 · 未连",
+					ok: phoneLive,
+					hint: phoneLive ? "手机画面已经在电脑这边" : "想用手机当摄像头，在「手机」面板扫码",
+				});
+				chips.push({
+					label: recordingsDir ? "存储 · 目录已设" : "存储 · 未设目录",
+					ok: !!recordingsDir,
+					hint: recordingsDir ? recordingsDir.path : "还没指定录音存放目录",
+				});
+				return (
+					<div
+						style={{
+							display: "flex",
+							flexWrap: "wrap",
+							gap: 6,
+							margin: "0 0 10px",
+						}}
+					>
+						{chips.map((chip) => (
+							<span
+								key={chip.label}
+								title={chip.hint}
+								style={{
+									display: "inline-flex",
+									alignItems: "center",
+									gap: 6,
+									padding: "4px 9px",
+									borderRadius: 8,
+									font: "500 12px/1.2 var(--font-body)",
+									border: `1px solid ${chip.ok ? "var(--accent-border)" : "var(--border)"}`,
+									background: chip.ok ? "var(--accent-soft)" : "var(--surface-2)",
+									color: chip.ok ? "var(--accent)" : "var(--muted)",
+								}}
+							>
+								<span
+									aria-hidden
+									style={{
+										width: 7,
+										height: 7,
+										borderRadius: "50%",
+										background: chip.ok ? "var(--accent)" : "var(--border-strong, #c9d2e0)",
+									}}
+								/>
+								{chip.label}
+							</span>
+						))}
+					</div>
+				);
+			})()}
 
 			<div className={styles.recActions}>
 				{onClose ? (

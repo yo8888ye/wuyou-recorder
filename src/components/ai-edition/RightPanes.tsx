@@ -26,6 +26,7 @@ import {
 	Scissors,
 	Sliders,
 	Smartphone,
+	Sparkles,
 	SquareDashed,
 	Trash2,
 	Undo2,
@@ -1333,6 +1334,29 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 	}, [busy, picked, words, skipWordRange]);
 
 	const fillerWords = words.filter((cw) => cw.kept && cw.word.flag === "filler");
+	/**
+	 * 一键清口头禅。
+	 *
+	 * 「选中口头禅 → 剪掉所选」是两步，而且中间那一步会把整段高亮成蓝色，老师得先确认
+	 * 自己没看错再点第二下。讲课时口头禅是最常见、最机械的一类删减，就该一步到位：
+	 * 直接按连续段剪，段与段之间各自成一个 trim（和时间轴手动删减的行为一致）。
+	 */
+	const cutFillers = useCallback(() => {
+		if (busy || fillerWords.length === 0) return;
+		const runs: ClipWord[][] = [];
+		let current: ClipWord[] = [];
+		for (const cw of words) {
+			if (cw.kept && cw.word.flag === "filler") {
+				current.push(cw);
+			} else if (current.length > 0) {
+				runs.push(current);
+				current = [];
+			}
+		}
+		if (current.length > 0) runs.push(current);
+		for (const run of runs) skipWordRange(run);
+		setPicked([]);
+	}, [busy, fillerWords.length, words, skipWordRange, setPicked]);
 	const hedgeWords = words.filter((cw) => cw.kept && cw.word.flag === "hedge");
 	const silenceWords = words.filter((cw) => cw.kept && isSilenceWord(cw.word));
 
@@ -1479,7 +1503,14 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 
 	return (
 		<span className={tp.tBlock}>
-			<div className={tp.tHead}>
+			{/* 整段标题当跳转把手：转录区很长时，想听某一段的开头，原来只能滚到那段正文里
+			    找一个词去点。标题就在段首，点它更省事。 */}
+			<div
+				className={tp.tHead}
+				onClick={() => onSeek(clip.timelineStartSec)}
+				title="播放头跳到这一段的开头"
+				style={{ cursor: "pointer" }}
+			>
 				<span className={tp.tIdx}>{index + 1}</span>
 				<span className={tp.tTitle}>
 					<span className={tp.tName}>{filename}</span>
@@ -1541,6 +1572,18 @@ const TranscriptClipBlock = memo(function TranscriptClipBlock({
 						{/* 补标入口只在「这一段一个口头禅都没标」时出现：那种工程是升级前转录的，
 						     标过之后（或本来就没有口头禅却已扫过）就不该再占一个按钮位——它既不改
 						     文字也不剪时间轴，留着只会让人以为还要再点一次。 */}
+						{fillerWords.length > 0 ? (
+							<PaneQuickButton
+								label={`一键剪掉本段全部 ${fillerWords.length} 个口头禅（"嗯""那个""就是说"这类，按连续段分别剪）`}
+								onPress={cutFillers}
+								disabled={busy}
+								className={`${tp.tChip} ${tp.tChipWarn}`}
+							>
+								<Sparkles size={13} aria-hidden="true" />
+								<span>清口头禅</span>
+								<span className={tp.tCount}>{fillerWords.length}</span>
+							</PaneQuickButton>
+						) : null}
 						{fillerWords.length === 0 ? (
 							<PaneQuickButton
 								label="这段转写里没有任何口头禅标记（升级前转录的工程没标过）：点一下按已转文字重新标一遍，只打标记，不剪"

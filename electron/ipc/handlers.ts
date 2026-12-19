@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { notifyPhone } from "../phone-link";
 import type { DesktopCapturerSource, Rectangle, WebContents } from "electron";
 import {
 	app,
@@ -786,6 +787,8 @@ export interface RecordingPrefs {
 	micDenoise: boolean;
 	/** 自动增益；缺省 off（会抬回被压下去的底噪）。 */
 	micAutoGain: boolean;
+	/** 开录前倒数秒数：0 / 3 / 5，缺省 3。 */
+	countdownSeconds: number;
 }
 const defaultRecordingPrefs: RecordingPrefs = {
 	micEnabled: false,
@@ -801,6 +804,7 @@ const defaultRecordingPrefs: RecordingPrefs = {
 	autoZoomEnabled: true,
 	micDenoise: true,
 	micAutoGain: false,
+	countdownSeconds: 3,
 };
 
 // Cached source from the user's pick. Used by setDisplayMediaRequestHandler in main.ts for cursor-free capture.
@@ -4597,6 +4601,9 @@ export function registerIpcHandlers(
 			for (const win of BrowserWindow.getAllWindows()) {
 				if (!win.isDestroyed()) win.webContents.send("app-recording-state", recording);
 			}
+			// 手机端也要知道。老师站在手机前面录课，屏幕上只有手机那点画面——不知道
+			// 到底在录没在录，最容易讲完十分钟才发现没点开始。只推状态，秒数由手机自己数。
+			notifyPhone({ type: "desk-recording", recording });
 			return { success: true };
 		},
 	);

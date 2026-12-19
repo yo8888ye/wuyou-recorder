@@ -71,6 +71,11 @@ export function registerPhoneLinkIpc(ipc: IpcMain) {
 	});
 }
 
+/** 手机端要知道的事（录制开始/停止）。服务没起或手机不在线时这条消息直接丢掉。 */
+export function notifyPhone(message: unknown) {
+	server?.sendToPhone(message);
+}
+
 /** Make `target` the one desk endpoint; the phone's arrival is reported to it. */
 function bindDesk(target: WebContents) {
 	const previous = bridgeTarget;
