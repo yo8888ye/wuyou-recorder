@@ -749,6 +749,12 @@ let pageRetake: {
 	pageIndex: number;
 	startSec: number;
 	endSec: number;
+	/** 录制结束时把这一条的屏幕视频路径钉在这里：编辑器重开时 session 槽可能已被
+	    「打开上一个工程」覆盖，只认 session 会让重录变成「没拿到录制文件」。 */
+	takePath?: string;
+	/** 挂号时刻（毫秒）。只有比它新的录制才算补录——恢复上一个工程时主进程也会
+	    publish 一条旧 session，那条 createdAt 更早，不能拿来当补录文件。 */
+	armedAt?: number;
 } | null = null;
 
 // Durable source of truth for the mic/camera/system-audio/cursor/source
@@ -1871,6 +1877,16 @@ function waitForNativeMacCaptureStart(proc: ChildProcessWithoutNullStreams) {
 function setCurrentRecordingSessionState(session: RecordingSession | null) {
 	currentRecordingSession = session;
 	currentVideoPath = session?.screenVideoPath ?? null;
+	// 挂了「重录第 N 页」的时候，这条录制就是它的补录：把路径钉在挂号上，
+	// 之后不管 session 槽被谁覆盖（恢复上一个工程也会 publish 一条旧 session），
+	// 重录回程都还找得到文件。只认挂号之后开始的录制。
+	if (session?.screenVideoPath && pageRetake) {
+		const armedAt = pageRetake.armedAt ?? 0;
+		const createdAt = Number(session.createdAt) || 0;
+		if (createdAt === 0 || createdAt >= armedAt - 1000) {
+			pageRetake.takePath = session.screenVideoPath;
+		}
+	}
 }
 
 function getSessionManifestPathForVideo(videoPath: string) {
@@ -4557,15 +4573,26 @@ export function registerIpcHandlers(
 			}
 
 			const files = await fs.readdir(RECORDINGS_DIR);
-			const videoFiles = files.filter(
-				(file) => file.endsWith(".webm") && !file.endsWith("-webcam.webm"),
-			);
+			// 原生录制（wgc-capture / mf_encoder）出的是 mp4，老路径出 webm；只认 webm
+			// 会让「重录这一页」在原生录制上永远拿不到文件。
+			const videoFiles = files.filter((file) => {
+				const lower = file.toLowerCase();
+				return /\.(webm|mp4|mov)$/.test(lower) && !lower.includes("webcam");
+			});
 
 			if (videoFiles.length === 0) {
 				return { success: false, message: "No recorded video found" };
 			}
 
-			const latestVideo = videoFiles.sort().reverse()[0];
+			const latestVideo = (
+				await Promise.all(
+					videoFiles.map(async (file) => ({
+						file,
+						mtime: await fs.stat(path.join(RECORDINGS_DIR, file)).then((s) => s.mtimeMs),
+					})),
+				)
+			)
+				.sort((a, b) => b.mtime - a.mtime)[0].file;
 			const videoPath = path.join(RECORDINGS_DIR, latestVideo);
 
 			return { success: true, path: videoPath };
@@ -5647,6 +5674,7 @@ export function registerIpcHandlers(
 				pageIndex: Number.isFinite(Number(input?.pageIndex)) ? Number(input.pageIndex) : 1,
 				startSec,
 				endSec,
+				armedAt: Date.now(),
 			};
 			return { success: true as const };
 		},
