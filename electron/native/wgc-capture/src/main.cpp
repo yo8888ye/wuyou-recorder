@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cctype>
 #include <cstdint>
@@ -42,8 +43,12 @@ struct CaptureConfig {
     std::string webcamOutputPath;
     std::string webcamPreviewPath;
     int fps = 60;
+    // 成片尺寸的上限（渲染层按 TARGET_* 给的）。
     int width = 0;
     int height = 0;
+    // 明确的成片尺寸：录课时按它出片（16:9 1080p），0 表示跟捕获走。
+    int outputWidth = 0;
+    int outputHeight = 0;
     MonitorBounds bounds{};
     bool hasDisplayBounds = false;
     bool captureSystemAudio = false;
@@ -579,6 +584,8 @@ bool parseConfig(const std::string& json, CaptureConfig& config) {
     config.fps = std::clamp(findInt(json, "fps", 60), 1, 120);
     config.width = findInt(json, "videoWidth", findInt(json, "width", 0));
     config.height = findInt(json, "videoHeight", findInt(json, "height", 0));
+    config.outputWidth = findInt(json, "outputWidth", 0);
+    config.outputHeight = findInt(json, "outputHeight", 0);
     config.bounds.x = findInt(json, "displayX", 0);
     config.bounds.y = findInt(json, "displayY", 0);
     config.bounds.width = findInt(json, "displayW", 0);
@@ -779,7 +786,35 @@ int wmain(int argc, wchar_t* argv[]) {
     // the GPU to the size fitH264FrameSize picks.
     const int captureWidth = (std::max(2, session.captureWidth()) / 2) * 2;
     const int captureHeight = (std::max(2, session.captureHeight()) / 2) * 2;
-    const FrameSize encodeSize = fitH264FrameSize(captureWidth, captureHeight, config.fps);
+    FrameSize encodeSize = fitH264FrameSize(captureWidth, captureHeight, config.fps);
+    bool cropToFit = false;
+
+    // 成片尺寸：渲染层要了 16:9 1080p 这类明确尺寸时按它出片。
+    // 只在不大于捕获时接受——放大不会多出像素，只会更难编码；
+    // 比例不同就从源头裁（cover），不是把 16:10 的画面压扁。
+    if (config.outputWidth > 0 && config.outputHeight > 0) {
+        const FrameSize requested = fitH264FrameSize(config.outputWidth, config.outputHeight, config.fps);
+        if (requested.width <= captureWidth && requested.height <= captureHeight &&
+            (requested.width != encodeSize.width || requested.height != encodeSize.height)) {
+            encodeSize = requested;
+            cropToFit = true;
+        } else if (requested.width > captureWidth || requested.height > captureHeight) {
+            // 屏幕比成片尺寸小（1280x800 这类）：不放大，但比例照样要对，
+            // 取捕获里最大的同比例区域，剩下交给 fitH264FrameSize。
+            const double aspect = static_cast<double>(requested.width) / static_cast<double>(requested.height);
+            int cropWidth = (std::min(captureWidth, static_cast<int>(std::round(captureHeight * aspect))) / 2) * 2;
+            cropWidth = std::max(2, cropWidth);
+            int cropHeight = (std::max(2, static_cast<int>(std::round(cropWidth / aspect))) / 2) * 2;
+            cropHeight = std::min(captureHeight, cropHeight);
+            const FrameSize squeezed = fitH264FrameSize(cropWidth, cropHeight, config.fps);
+            std::cout << "{\"event\":\"output-size-rejected\",\"outputWidth\":" << requested.width
+                      << ",\"outputHeight\":" << requested.height << ",\"captureWidth\":"
+                      << captureWidth << ",\"captureHeight\":" << captureHeight << ",\"croppedWidth\":"
+                      << squeezed.width << ",\"croppedHeight\":" << squeezed.height << "}" << std::endl;
+            encodeSize = squeezed;
+            cropToFit = true;
+        }
+    }
     const int width = encodeSize.width;
     const int height = encodeSize.height;
     if (width != captureWidth || height != captureHeight) {
@@ -961,6 +996,7 @@ int wmain(int argc, wchar_t* argv[]) {
     if (width != captureWidth || height != captureHeight) {
         encoderOptions.sourceWidth = captureWidth;
         encoderOptions.sourceHeight = captureHeight;
+        encoderOptions.cropToFit = cropToFit;
     }
 
     MFEncoder encoder;

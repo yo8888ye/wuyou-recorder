@@ -87,6 +87,9 @@ struct MFEncoderOptions {
     // takes as it is. Scaling runs on the CPU readback path only.
     int sourceWidth = 0;
     int sourceHeight = 0;
+    // 源和目标比例不一样时按「填满再裁边」处理（cover），不是拉伸。
+    // 录课学生屏幕上 16:10 的屏要交 16:9 的片子，就靠它从源头裁掉上下那一条。
+    bool cropToFit = false;
 };
 
 constexpr const char* kVideoEncoderSelectionDefault = "default";
@@ -307,6 +310,8 @@ private:
     int height_ = 0;
     int sourceWidth_ = 0;
     int sourceHeight_ = 0;
+    // Options.cropToFit，见 MFEncoderOptions。
+    bool cropToFit_ = false;
     int fps_ = 60;
     int64_t firstTimestampHns_ = -1;
     int64_t lastTimestampHns_ = -1;

@@ -53,6 +53,9 @@ const TARGET_FRAME_RATE = 60;
 const MIN_FRAME_RATE = 30;
 const TARGET_WIDTH = 3840;
 const TARGET_HEIGHT = 2160;
+// 录课成片：1920x1080 的 16:9，见 RecordingPrefs.videoTarget。
+const HD_WIDTH = 1920;
+const HD_HEIGHT = 1080;
 const FOUR_K_PIXELS = TARGET_WIDTH * TARGET_HEIGHT;
 const QHD_WIDTH = 2560;
 const QHD_HEIGHT = 1440;
@@ -370,6 +373,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			micDenoise?: boolean;
 			micAutoGain?: boolean;
 			countdownSeconds?: number;
+			videoTarget?: "native" | "hd";
 		}) => {
 			if (cancelled) return;
 			// Not applied where a take cannot record the microphone (#700): it would ask
@@ -405,6 +409,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			setWebcamQuality(webcamQualityFrom(prefs.camQuality));
 			countdownSecondsRef.current =
 				typeof prefs.countdownSeconds === "number" ? prefs.countdownSeconds : 3;
+			videoTargetRef.current = prefs.videoTarget === "hd" ? "hd" : "native";
 			setSystemAudioEnabled(prefs.systemAudioEnabled);
 			setCursorCaptureMode(prefs.cursorCaptureMode);
 			setRecordingPrefsLoaded(true);
@@ -517,6 +522,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	const [countdownActive, setCountdownActive] = useState(false);
 	/** 开录前倒数几秒（0/3/5，来自录制偏好）。 */
 	const countdownSecondsRef = useRef(3);
+	// 成片尺寸（"hd" = 16:9 1080p），见 RecordingPrefs.videoTarget。
+	const videoTargetRef = useRef<"native" | "hd">("native");
 	const webcamReady = useRef(false);
 	const webcamAcquireId = useRef(0);
 	/**
@@ -1602,6 +1609,11 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 					fps: TARGET_FRAME_RATE,
 					width: TARGET_WIDTH,
 					height: TARGET_HEIGHT,
+					// 录课的成片尺寸：选了 16:9 就先出声明的尺寸，比例不同由 helper
+					// 从源头裁边再缩，避免把 16:10 的画面压扁。
+					...(videoTargetRef.current === "hd"
+						? { outputWidth: HD_WIDTH, outputHeight: HD_HEIGHT }
+						: {}),
 				},
 				audio: {
 					system: {

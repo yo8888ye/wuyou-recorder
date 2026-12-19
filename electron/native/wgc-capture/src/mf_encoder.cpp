@@ -837,6 +837,7 @@ bool MFEncoder::initialize(
         (options.sourceWidth != width_ || options.sourceHeight != height_);
     sourceWidth_ = scaled ? options.sourceWidth : width_;
     sourceHeight_ = scaled ? options.sourceHeight : height_;
+    cropToFit_ = options.cropToFit && scaled;
     fps_ = std::max(1, fps);
     device_ = device;
     context_ = context;
@@ -1383,7 +1384,31 @@ bool MFEncoder::initializeScaler() {
         return false;
     }
 
-    const RECT sourceRect{0, 0, sourceWidth_, sourceHeight_};
+    // 比例不一样时从源头裁：按目标比例取源里最大的那一块，居中，再缩到成片尺寸。
+    // 拉伸会把 16:10 的 PPT 压扁，老师看到的字就变形了。
+    RECT sourceRect{0, 0, sourceWidth_, sourceHeight_};
+    if (cropToFit_) {
+        const double targetAspect = static_cast<double>(width_) / static_cast<double>(height_);
+        const double sourceAspect = static_cast<double>(sourceWidth_) / static_cast<double>(sourceHeight_);
+        if (sourceAspect > targetAspect + 1e-9) {
+            const int cropWidth = std::min(
+                sourceWidth_,
+                std::max(2, static_cast<int>(std::round(static_cast<double>(sourceHeight_) * targetAspect))));
+            const int x = (sourceWidth_ - cropWidth) / 2;
+            sourceRect = RECT{x, 0, x + cropWidth, sourceHeight_};
+        } else if (sourceAspect < targetAspect - 1e-9) {
+            const int cropHeight = std::min(
+                sourceHeight_,
+                std::max(2, static_cast<int>(std::round(static_cast<double>(sourceWidth_) / targetAspect))));
+            const int y = (sourceHeight_ - cropHeight) / 2;
+            sourceRect = RECT{0, y, sourceWidth_, y + cropHeight};
+        }
+        std::cout << "{\"event\":\"crop-to-fit\",\"sourceWidth\":" << sourceWidth_
+                  << ",\"sourceHeight\":" << sourceHeight_ << ",\"cropX\":" << sourceRect.left
+                  << ",\"cropY\":" << sourceRect.top << ",\"cropW\":"
+                  << (sourceRect.right - sourceRect.left) << ",\"cropH\":"
+                  << (sourceRect.bottom - sourceRect.top) << "}" << std::endl;
+    }
     const RECT targetRect{0, 0, width_, height_};
     videoContext_->VideoProcessorSetOutputTargetRect(videoProcessor_.Get(), TRUE, &targetRect);
     videoContext_->VideoProcessorSetStreamFrameFormat(

@@ -789,6 +789,8 @@ export interface RecordingPrefs {
 	micAutoGain: boolean;
 	/** 开录前倒数秒数：0 / 3 / 5，缺省 3。 */
 	countdownSeconds: number;
+	/** 成片尺寸：`"hd"` 一律 16:9 1080p（比例不同从源头裁边），`"native"` 跟屏幕。 */
+	videoTarget: "native" | "hd";
 }
 const defaultRecordingPrefs: RecordingPrefs = {
 	micEnabled: false,
@@ -805,6 +807,7 @@ const defaultRecordingPrefs: RecordingPrefs = {
 	micDenoise: true,
 	micAutoGain: false,
 	countdownSeconds: 3,
+	videoTarget: "native",
 };
 
 // Cached source from the user's pick. Used by setDisplayMediaRequestHandler in main.ts for cursor-free capture.
@@ -3294,6 +3297,8 @@ export function registerIpcHandlers(
 					fps: request.video.fps,
 					videoWidth: request.video.width,
 					videoHeight: request.video.height,
+					outputWidth: request.video.outputWidth ?? 0,
+					outputHeight: request.video.outputHeight ?? 0,
 					displayX: helperBounds.x,
 					displayY: helperBounds.y,
 					displayW: helperBounds.width,

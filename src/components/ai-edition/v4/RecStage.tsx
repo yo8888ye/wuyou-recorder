@@ -7,6 +7,7 @@ import {
 	Loader2,
 	MicOff,
 	Mic as MicOn,
+	Monitor,
 	MonitorSmartphone,
 	MousePointer2,
 	Sparkles,
@@ -47,6 +48,8 @@ interface RecordingPrefsState {
 	micDenoise: boolean;
 	micAutoGain: boolean;
 	countdownSeconds: number;
+	/** 成片尺寸：`"hd"` = 16:9 1080p（比例不同从源头裁边），`"native"` 跟屏幕。 */
+	videoTarget: "native" | "hd";
 }
 
 const DEFAULT_PREFS: RecordingPrefsState = {
@@ -63,6 +66,7 @@ const DEFAULT_PREFS: RecordingPrefsState = {
 	micDenoise: true,
 	micAutoGain: false,
 	countdownSeconds: 3,
+	videoTarget: "native",
 };
 
 /** The last segment of a Windows or POSIX path; a drive root keeps its letter. */
@@ -767,6 +771,32 @@ export function RecStage({
 									onClick={() => updatePrefs({ countdownSeconds: value })}
 								>
 									{value === 0 ? "不要" : `${value} 秒`}
+								</button>
+							))}
+						</div>
+					</div>
+					<div className={styles.recRow}>
+						<div className={styles.recRowLabel}>
+							<Monitor size={15} />
+							成片尺寸
+						</div>
+						<div className={styles.recRowControl} style={{ display: "flex", gap: 6 }}>
+							{(["native", "hd"] as const).map((value) => (
+								<button
+									key={value}
+									type="button"
+									className={`${styles.recToggleBtn}${
+										prefs.videoTarget === value ? ` ${styles.on}` : ""
+									}`}
+									aria-pressed={prefs.videoTarget === value}
+									title={
+										value === "hd"
+											? "一律出 1920×1080 的 16:9；屏幕是 16:10 就裁掉上下多余的一条，画面不变形"
+											: "跟屏幕一样大，屏幕是 16:10 就录成 16:10"
+									}
+									onClick={() => updatePrefs({ videoTarget: value })}
+								>
+									{value === "hd" ? "16:9 1080p" : "跟屏幕一致"}
 								</button>
 							))}
 						</div>

@@ -9,6 +9,8 @@ import {
 import type { CursorCaptureMode } from "../src/lib/recordingSession";
 import { renameSyncWithFallback } from "./atomic-rename";
 
+export type RecordingVideoTarget = "native" | "hd";
+
 export interface RecordingPreferences {
 	micEnabled: boolean;
 	micDeviceId: string | null;
@@ -46,6 +48,11 @@ export interface RecordingPreferences {
 	 * 而连着录好几个短片段的人恨不得一秒都不要。
 	 */
 	countdownSeconds: number;
+	/**
+	 * 录课的成片尺寸。`"native"` 跟屏幕走（16:10 的屏就出 16:10）；
+	 * `"hd"` 一律出 16:9 1080p，比例不同时由录制 helper 从源头裁边。
+	 */
+	videoTarget: RecordingVideoTarget;
 }
 
 export const DEFAULT_RECORDING_PREFERENCES: RecordingPreferences = {
@@ -63,6 +70,7 @@ export const DEFAULT_RECORDING_PREFERENCES: RecordingPreferences = {
 	micDenoise: true,
 	micAutoGain: false,
 	countdownSeconds: 3,
+	videoTarget: "native",
 };
 
 export interface RecordingSourceDescriptor {
@@ -152,6 +160,7 @@ function parseRecording(raw: RawSettings): RecordingPreferences {
 		micDenoise: bool(raw.micDenoise, DEFAULT_RECORDING_PREFERENCES.micDenoise),
 		micAutoGain: bool(raw.micAutoGain, DEFAULT_RECORDING_PREFERENCES.micAutoGain),
 		countdownSeconds: countdownFrom(raw.countdownSeconds),
+		videoTarget: raw.videoTarget === "hd" ? "hd" : "native",
 	};
 }
 
@@ -205,6 +214,9 @@ function validateRecordingPatch(patch: Partial<RecordingPreferences>): void {
 			typeof value !== "string"
 		) {
 			throw new TypeError(`${key} must be a string or null`);
+		}
+		if (key === "videoTarget" && value !== "hd" && value !== "native") {
+			throw new TypeError("videoTarget is invalid");
 		}
 		if (key === "cursorCaptureMode" && value !== "system" && value !== "editable-overlay") {
 			throw new TypeError("cursorCaptureMode is invalid");

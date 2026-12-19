@@ -13,6 +13,12 @@ export type NativeWindowsRecordingRequest = {
 		fps: number;
 		width: number;
 		height: number;
+		/**
+		 * 明确的成片尺寸（16:9 1080p 这种）。给了就按它出片，比例不同由 helper
+		 * 从源头裁边；不给就跟捕获走。
+		 */
+		outputWidth?: number;
+		outputHeight?: number;
 	};
 	audio: {
 		system: {
