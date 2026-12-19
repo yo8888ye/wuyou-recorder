@@ -108,6 +108,17 @@ interface Window {
 			index?: number;
 			total?: number;
 		}) => Promise<{ marks: import("../src/lib/slides/slideShow").SlideMark[] }>;
+		/** 「重来这一页」：从当前页开头到此刻记成作废段（录制中不可回退，只记时间）。 */
+		slidesRetake?: () => Promise<{
+			ok: boolean;
+			retakes: import("../src/lib/slides/slideShow").RetakeMark[];
+			count?: number;
+		}>;
+		/** 刚结束的一段暂停有多长：后期按它收紧停顿。 */
+		slidesPause?: (payload?: { durationMs?: number }) => Promise<{
+			ok: boolean;
+			pauses: import("../src/lib/slides/slideShow").PauseSpan[];
+		}>;
 		onSlidesEvent?: (
 			callback: (event: import("../src/lib/slides/slideShow").SlideShowEvent) => void,
 		) => () => void;

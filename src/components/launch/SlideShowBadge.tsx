@@ -1,4 +1,4 @@
-import { BookmarkPlus } from "lucide-react";
+import { BookmarkPlus, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useScopedT } from "@/contexts/I18nContext";
 import type { SlideShowState } from "@/lib/slides/slideShow";
@@ -19,6 +19,8 @@ export function SlideShowBadge({ recording = false }: { recording?: boolean }) {
 	const t = useScopedT("timeline");
 	const [state, setState] = useState<SlideShowState | null>(null);
 	const [marked, setMarked] = useState(0);
+	/** 本条录制里已经按过几次「重来本页」。 */
+	const [retakes, setRetakes] = useState(0);
 
 	useEffect(() => {
 		let alive = true;
@@ -45,8 +47,20 @@ export function SlideShowBadge({ recording = false }: { recording?: boolean }) {
 	}, []);
 
 	useEffect(() => {
-		if (!recording) setMarked(0);
+		if (!recording) {
+			setMarked(0);
+			setRetakes(0);
+		}
 	}, [recording]);
+
+	const retakePage = async () => {
+		try {
+			const answer = await window.electronAPI?.slidesRetake?.();
+			if (answer?.ok) setRetakes(answer.count ?? answer.retakes.length);
+		} catch {
+			// 记不上就算了：不要把「作废了几段」写成界面上的一句假话。
+		}
+	};
 
 	const markPage = async () => {
 		try {
@@ -59,13 +73,31 @@ export function SlideShowBadge({ recording = false }: { recording?: boolean }) {
 		}
 	};
 
+	// 「重来本页」：讲错了就地按一下，这一段整段作废；录完在分页面板一键剪掉。
+	// 录制中不能回退已经编进去的画面，所以按钮只记时间——但它省掉的是「录完自己找时间点」。
+	const retakeButton = recording ? (
+		<button
+			type="button"
+			className={styles.manual}
+			data-testid="hud-slide-retake"
+			title="从本页开头到刚才这一段作废，录完一键剪掉"
+			onClick={() => void retakePage()}
+		>
+			<RotateCcw size={12} aria-hidden />
+			<span>{retakes > 0 ? `重来 ${retakes}` : "重来本页"}</span>
+		</button>
+	) : null;
+
 	if (state?.present && state.total) {
 		const page = state.index ?? 1;
 		const wording = `${state.app === "wps" ? "WPS" : "PPT"} ${page}/${state.total}`;
 		return (
-			<div className={styles.badge} title={state.notes ? `${wording} · ${state.notes}` : wording}>
-				<span className={styles.dot} aria-hidden="true" />
-				<span className={styles.text}>{wording}</span>
+			<div className={styles.row}>
+				<div className={styles.badge} title={state.notes ? `${wording} · ${state.notes}` : wording}>
+					<span className={styles.dot} aria-hidden="true" />
+					<span className={styles.text}>{wording}</span>
+				</div>
+				{retakeButton}
 			</div>
 		);
 	}

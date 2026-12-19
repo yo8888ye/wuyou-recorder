@@ -1,9 +1,11 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
 	parseSlideStateLine,
+	type PauseSpan,
+	type RetakeMark,
 	type SlideMark,
 	type SlideMarksFile,
 	type SlideShowEvent,
@@ -172,6 +174,10 @@ export function probeSlides(timeoutMs = 3000): Promise<SlideShowState> {
 
 export interface SlideWatchSession {
 	marks: SlideMark[];
+	/** 本条录制里按下的「重来这一页」，按时间顺序。 */
+	retakes?: RetakeMark[];
+	/** 本条录制里暂停过的区间。 */
+	pauses?: PauseSpan[];
 	stop: () => Promise<SlideMark[]>;
 }
 
@@ -258,10 +264,23 @@ export async function saveSlideMarks(
 	marks: SlideMark[],
 ): Promise<string> {
 	const target = path.join(dir, `recording-${recordingId}.slides.json`);
+	// 录制中按下的「重来」和暂停已经写进同一个文件了：收尾重写页标记时如果不带上它们，
+	// 老师整节课按的那几下就白按了。
+	let retakes: SlideMarksFile["retakes"];
+	let pauses: SlideMarksFile["pauses"];
+	try {
+		const previous = JSON.parse(await readFile(target, "utf8")) as SlideMarksFile;
+		retakes = previous?.retakes;
+		pauses = previous?.pauses;
+	} catch {
+		// 还没写过：这一条录制里没有重来、也没有暂停。
+	}
 	const payload: SlideMarksFile = {
 		version: 1,
 		total: marks.reduce((max, mark) => Math.max(max, mark.total), 0),
 		marks,
+		...(retakes?.length ? { retakes } : {}),
+		...(pauses?.length ? { pauses } : {}),
 	};
 	await writeFile(target, `${JSON.stringify(payload, null, "\t")}\n`, "utf8");
 	return target;

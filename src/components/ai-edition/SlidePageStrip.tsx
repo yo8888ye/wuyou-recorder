@@ -1,9 +1,16 @@
-import { BookmarkPlus, Play, RotateCcw, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { BookmarkPlus, Play, RotateCcw, Scissors, TimerReset, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { toFileUrl } from "@/components/video-editor/projectPersistence";
 import { useScopedT } from "@/contexts/I18nContext";
+import { createId } from "@/lib/ai-edition/document/ids";
 import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
+import { useSequentialTimelineOps } from "@/lib/ai-edition/store/useSequentialTimelineOps";
+import { mergeCloseCuts } from "@/lib/ai-edition/timeline/cut-breath";
+import {
+	trimAppliesToClip,
+	ventilateTimelineSpanToTrims,
+} from "@/lib/ai-edition/timeline/trim-mapping";
 import { formatSec } from "@/lib/ai-edition/timeline/format";
 import { requestPagePlay } from "@/lib/ai-edition/ui/pagePlayback";
 import {
@@ -38,6 +45,123 @@ export function SlidePageStrip() {
 	const projectId = useProjectStore((s) => s.document?.project.id ?? null);
 	const { videoPath, file, pages, addMarkAt, removeMarkAt } = useSlideMarks();
 	const [armedPage, setArmedPage] = useState<number | null>(null);
+	const document = useProjectStore((s) => s.document);
+	const saveDocument = useProjectStore((s) => s.saveDocument);
+	const { enqueue: enqueueTimelineWrite } = useSequentialTimelineOps({
+		fallbackDocument: document,
+		saveDocument,
+	});
+	/** 录制中按下的「重来这一页」：讲废的段落。 */
+	const retakes = file?.retakes ?? [];
+	/** 录制中暂停过的区间。 */
+	const pauses = file?.pauses ?? [];
+
+	/**
+	 * 源时间 → 时间线时间。
+	 *
+	 * sidecar 里的秒是「录制自己的时钟」，一旦片子里夹了别的东西或裁过片头，两者就不等。
+	 * 落在剪辑外面的（那段素材被删了）直接跳过：没有片子可剪，不该顺手剪邻段。
+	 */
+	const mapSourceToTimeline = useCallback(
+		(srcSec: number): number | null => {
+			const clips = document?.timeline.clips ?? [];
+			for (const clip of clips) {
+				const sourceEnd = clip.sourceEndSec ?? clip.sourceStartSec;
+				if (srcSec >= clip.sourceStartSec - 0.01 && srcSec <= sourceEnd + 0.01) {
+					return clip.timelineStartSec + (srcSec - clip.sourceStartSec);
+				}
+			}
+			return null;
+		},
+		[document],
+	);
+
+	/** 把一组「时间线区间」一次性剪掉（走和转录面板同一个 func，同一个保存队列）。 */
+	const cutSpans = useCallback(
+		(spans: Array<{ startSec: number; endSec: number }>, reason: string) => {
+			void enqueueTimelineWrite(async () => {
+				const doc = useProjectStore.getState().document;
+				if (!doc) return;
+				const rows: Array<{
+					id: string;
+					assetId: string;
+					clipId: string;
+					startSec: number;
+					endSec: number;
+					reason: string;
+					origin: "user";
+				}> = [];
+				for (const span of spans) {
+					if (span.endSec - span.startSec < 0.05) continue;
+					const ranges = ventilateTimelineSpanToTrims(span.startSec, span.endSec, doc.timeline.clips);
+					for (const range of ranges) {
+						const merged = mergeCloseCuts(
+							{ startSec: range.sourceStartSec, endSec: range.sourceEndSec },
+							doc.timeline.trimRanges.filter((t) =>
+								trimAppliesToClip(t, { id: range.clipId, assetId: range.assetId }),
+							),
+							doc.assets.find((a) => a.id === range.assetId)?.video?.fps,
+						);
+						rows.push({
+							id: createId("trim"),
+							assetId: range.assetId,
+							clipId: range.clipId,
+							startSec: merged.startSec,
+							endSec: merged.endSec,
+							reason,
+							origin: "user" as const,
+						});
+					}
+				}
+				if (rows.length === 0) {
+					toast.error("这几段已经不在片子里了");
+					return;
+				}
+				await saveDocument(
+					{
+						...doc,
+						timeline: { ...doc.timeline, trimRanges: [...doc.timeline.trimRanges, ...rows] },
+					},
+					{ history: true },
+				);
+			});
+		},
+		[enqueueTimelineWrite, saveDocument],
+	);
+
+	/** 剪掉全部重录段：只留最后讲的那一遍。 */
+	const cutRetakes = () => {
+		const spans = retakes
+			.map((span) => {
+				const startSec = mapSourceToTimeline(span.fromMs / 1000);
+				const endSec = mapSourceToTimeline(span.atMs / 1000);
+				return startSec === null || endSec === null ? null : { startSec, endSec };
+			})
+			.filter((span): span is { startSec: number; endSec: number } => span !== null);
+		if (spans.length === 0) {
+			toast.error("重录段已经不在片子里了");
+			return;
+		}
+		cutSpans(spans, `剪掉 ${spans.length} 段重录`);
+		toast.success(`剪掉 ${spans.length} 段重录`, { description: "只留最后一遍，撤销可回退" });
+	};
+
+	/** 收紧停顿：每段只留 0.2 秒换气，剩下的时间剪掉。 */
+	const tightenPauses = () => {
+		const spans = pauses
+			.map((span) => {
+				const startSec = mapSourceToTimeline(span.fromMs / 1000 + 0.2);
+				const endSec = mapSourceToTimeline(span.atMs / 1000);
+				return startSec === null || endSec === null ? null : { startSec, endSec };
+			})
+			.filter((span): span is { startSec: number; endSec: number } => span !== null);
+		if (spans.length === 0) {
+			toast.error("没有可收紧的停顿");
+			return;
+		}
+		cutSpans(spans, `收紧 ${spans.length} 处停顿`);
+		toast.success(`收紧 ${spans.length} 处停顿`, { description: "每处留 0.2 秒换气" });
+	};
 	// 时间轴上点了页段，会 request 到「PPT 分页」并带上页起点：这里滚到那一行、闪一下。
 	// 那一行原本可能滚动区外面，不滚过去等于什么都没发生。
 	const rowRefs = useRef(new Map<number, HTMLDivElement>());
@@ -106,6 +230,41 @@ export function SlidePageStrip() {
 					<span>{t("slidePage.addHere")}</span>
 				</button>
 			</div>
+			{/* 录制里按下的「重来」与暂停：录的时候只记时间，这里给一键剪的入口。
+			    放在页表之前——先处理讲废的段落，再看页目录，顺序就是老师回头整理的顺序。 */}
+			{retakes.length > 0 || pauses.length > 0 ? (
+				<div className={styles.cuts} data-testid="slide-cuts">
+					{retakes.length > 0 ? (
+						<div className={styles.cutRow}>
+							<Scissors size={12} aria-hidden />
+							<span className={styles.cutText}>
+								重录 {retakes.length} 段 · 共{" "}
+								{formatSec(
+									retakes.reduce((sum, span) => sum + Math.max(0, span.atMs - span.fromMs), 0) /
+										1000,
+								)}
+							</span>
+							<button type="button" className={styles.cutBtn} onClick={cutRetakes}>
+								剪掉重录段
+							</button>
+						</div>
+					) : null}
+					{pauses.length > 0 ? (
+						<div className={styles.cutRow}>
+							<TimerReset size={12} aria-hidden />
+							<span className={styles.cutText}>
+								暂停 {pauses.length} 次 · 共{" "}
+								{formatSec(
+									pauses.reduce((sum, span) => sum + Math.max(0, span.atMs - span.fromMs), 0) / 1000,
+								)}
+							</span>
+							<button type="button" className={styles.cutBtn} onClick={tightenPauses}>
+								收紧停顿
+							</button>
+						</div>
+					) : null}
+				</div>
+			) : null}
 			{/* 一屏之内说完这页目录能干什么：点行跳页、↻ 重录、🗑 只删标记。 */}
 			<p className={styles.stripTip}>{t("slidePage.paneTip")}</p>
 			{armedPage !== null ? (

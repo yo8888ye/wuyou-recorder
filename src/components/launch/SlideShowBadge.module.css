@@ -48,3 +48,10 @@
 	background: rgba(255, 255, 255, 0.14);
 	color: #fff;
 }
+
+/* 页码 + 「重来本页」并排：重来时页码还得看得见，才知道是第几页作废了。 */
+.row {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}

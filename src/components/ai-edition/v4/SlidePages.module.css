@@ -393,3 +393,51 @@
 	pointer-events: none;
 	z-index: 2;
 }
+
+/* 重录段 / 暂停段：录的时候按的，这里一键剪。跟页表同一列，但不属于任何一页。 */
+.cuts {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 0 10px 8px;
+	padding: 8px 10px;
+	border-radius: 8px;
+	background: rgba(248, 113, 113, 0.08);
+	border: 1px solid rgba(248, 113, 113, 0.18);
+}
+
+.cutRow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 12px;
+	color: #e5e9f0;
+}
+
+.cutText {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.cutBtn {
+	flex: 0 0 auto;
+	height: 24px;
+	padding: 0 9px;
+	border: 1px solid rgba(248, 113, 113, 0.35);
+	border-radius: 6px;
+	background: rgba(248, 113, 113, 0.14);
+	color: #ffd9d9;
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background 120ms ease, color 120ms ease;
+}
+
+.cutBtn:hover {
+	background: rgba(248, 113, 113, 0.26);
+	color: #fff;
+}

@@ -499,6 +499,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	const recordingId = useRef<number>(0);
 	const accumulatedDurationMs = useRef(0);
 	const segmentStartedAt = useRef<number | null>(null);
+	/** 暂停按下的墙钟时刻：按回继续时算出这一段停了多久，写进录制旁边的分页文件。 */
+	const pauseStartedAt = useRef<number | null>(null);
 	const finalizingRecordingId = useRef<number | null>(null);
 	const allowAutoFinalize = useRef(false);
 	const discardRecordingId = useRef<number | null>(null);
@@ -2649,6 +2651,20 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	};
 
 	const togglePaused = () => {
+		// 「停了多久」要落进 sidecar：后期点「收紧长停顿」时，才知道哪几段是老师停在那儿喝水。
+		// 只记时间，不剪——录完要不要剪是老师的事。
+		if (paused) {
+			const startedAt = pauseStartedAt.current;
+			pauseStartedAt.current = null;
+			if (startedAt) {
+				const durationMs = Date.now() - startedAt;
+				if (durationMs > 200) {
+					void window.electronAPI?.slidesPause?.({ durationMs });
+				}
+			}
+		} else {
+			pauseStartedAt.current = Date.now();
+		}
 		const activeNativeWindowsRecording = nativeWindowsRecording.current;
 		if (activeNativeWindowsRecording && !activeNativeWindowsRecording.finalizing) {
 			void (async () => {

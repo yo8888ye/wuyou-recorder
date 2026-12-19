@@ -34,12 +34,34 @@ export interface SlideMark {
 	source: "auto" | "manual";
 }
 
+/**
+ * 一段「作废」：老师录到一半发现讲错了，按「重来这一页」，从本页起点 `fromMs`
+ * 到按下那一刻 `atMs` 就整段不要了。录完在分页面板一键剪掉，留下的是最后一遍。
+ *
+ * 录制中改不了已经编进去的画面，所以这里只记时间；落地由剪辑来办。
+ */
+export interface RetakeMark {
+	pageIndex: number;
+	fromMs: number;
+	atMs: number;
+}
+
+/** 录制中暂停过的一段。后期「收紧长停顿」按它把停在那儿的时间剪到一小段呼吸。 */
+export interface PauseSpan {
+	fromMs: number;
+	atMs: number;
+}
+
 export interface SlideMarksFile {
 	version: 1;
 	file?: string;
 	app?: "powerpoint" | "wps";
 	total: number;
 	marks: SlideMark[];
+	/** 重来段：按顺序记，剪的时候一段一段来。 */
+	retakes?: RetakeMark[];
+	/** 暂停区间：只记「停住」的那几段，不含录制本身的时长。 */
+	pauses?: PauseSpan[];
 }
 
 /** Live state pushed to the HUD while watching. */

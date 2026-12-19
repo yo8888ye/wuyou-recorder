@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { SlideMark, SlideMarksFile } from "../../src/lib/slides/slideShow";
+import type { PauseSpan, RetakeMark, SlideMark, SlideMarksFile } from "../../src/lib/slides/slideShow";
 
 /**
  * `<video>.mp4` → `<video>.slides.json`。
@@ -49,7 +49,41 @@ export function parseSlideMarksFile(raw: unknown): SlideMarksFile | null {
 		});
 	}
 	marks.sort((a, b) => a.atMs - b.atMs);
-	if (marks.length === 0) return null;
+
+	// 重来段与暂停区间：坏一条只丢它自己，跟页标记同一套容忍度。
+	const retakes: RetakeMark[] = [];
+	if (Array.isArray(data.retakes)) {
+		for (const entry of data.retakes) {
+			if (!entry || typeof entry !== "object") continue;
+			const raw = entry as Record<string, unknown>;
+			const fromMs = Number(raw.fromMs);
+			const atMs = Number(raw.atMs);
+			if (!Number.isFinite(fromMs) || !Number.isFinite(atMs)) continue;
+			if (atMs <= fromMs) continue;
+			retakes.push({
+				pageIndex: Math.max(1, Math.floor(finitePositive(raw.pageIndex) ?? 1)),
+				fromMs: Math.round(Math.max(0, fromMs)),
+				atMs: Math.round(Math.max(0, atMs)),
+			});
+		}
+	}
+	retakes.sort((a, b) => a.fromMs - b.fromMs);
+	const pauses: PauseSpan[] = [];
+	if (Array.isArray(data.pauses)) {
+		for (const entry of data.pauses) {
+			if (!entry || typeof entry !== "object") continue;
+			const raw = entry as Record<string, unknown>;
+			const fromMs = Number(raw.fromMs);
+			const atMs = Number(raw.atMs);
+			if (!Number.isFinite(fromMs) || !Number.isFinite(atMs)) continue;
+			if (atMs <= fromMs) continue;
+			pauses.push({ fromMs: Math.round(Math.max(0, fromMs)), atMs: Math.round(Math.max(0, atMs)) });
+		}
+	}
+	pauses.sort((a, b) => a.fromMs - b.fromMs);
+
+	// 只有重来段、没有页标记（放映没连上 COM 就重来了一次）也是有效文件。
+	if (marks.length === 0 && retakes.length === 0) return null;
 	return {
 		version: 1,
 		total: marks.reduce((max, mark) => Math.max(max, mark.total), 0),
@@ -57,6 +91,8 @@ export function parseSlideMarksFile(raw: unknown): SlideMarksFile | null {
 		...(typeof data.file === "string" && data.file ? { file: data.file } : {}),
 		...(data.app === "wps" || data.app === "powerpoint" ? { app: data.app } : {}),
 		marks,
+		...(retakes.length > 0 ? { retakes } : {}),
+		...(pauses.length > 0 ? { pauses } : {}),
 	};
 }
 
@@ -98,6 +134,9 @@ export async function addSlideMark(
 		version: 1,
 		total: marks.reduce((max, mark) => Math.max(max, mark.total), 0),
 		marks,
+		// 补一页不该把已经记下的重来段/暂停段冲掉。
+		...(current?.retakes?.length ? { retakes: current.retakes } : {}),
+		...(current?.pauses?.length ? { pauses: current.pauses } : {}),
 	};
 	await writeFile(slideMarksPathFor(videoPath), `${JSON.stringify(file, null, "\t")}\n`, "utf8");
 	return file;
@@ -126,7 +165,67 @@ export async function removeSlideMark(
 		...(current.file ? { file: current.file } : {}),
 		...(current.app ? { app: current.app } : {}),
 		marks,
+		...(current.retakes?.length ? { retakes: current.retakes } : {}),
+		...(current.pauses?.length ? { pauses: current.pauses } : {}),
 	};
 	await writeFile(slideMarksPathFor(videoPath), `${JSON.stringify(file, null, "\t")}\n`, "utf8");
 	return marks.length > 0 ? file : null;
+}
+
+/**
+ * 记一段「重来」：从本页起点到按下的这一刻，这段讲废了。
+ *
+ * 连按两次就把两段接成一段——老师在原地又想了一遍，两段之间并没有留下要留的话，
+ * 拆成两条只会让后面「剪掉重录段」的列表看着碎。
+ */
+export async function addRetake(
+	videoPath: string,
+	input: { pageIndex?: number; fromMs: number; atMs: number },
+): Promise<SlideMarksFile> {
+	const current = await readSlideMarks(videoPath);
+	const retakes = current?.retakes?.slice() ?? [];
+	const fromMs = Math.max(0, Math.round(Number(input?.fromMs) || 0));
+	const atMs = Math.max(fromMs, Math.round(Number(input?.atMs) || 0));
+	const pageIndex = Math.max(1, Math.floor(finitePositive(input?.pageIndex) ?? 1));
+	const previous = retakes[retakes.length - 1];
+	if (previous && Math.abs(previous.atMs - fromMs) <= 500) {
+		previous.atMs = atMs;
+	} else {
+		retakes.push({ pageIndex, fromMs, atMs });
+	}
+	const file: SlideMarksFile = {
+		version: 1,
+		total: current?.total ?? 0,
+		...(current?.file ? { file: current.file } : {}),
+		...(current?.app ? { app: current.app } : {}),
+		marks: current?.marks ?? [],
+		retakes,
+		...(current?.pauses?.length ? { pauses: current.pauses } : {}),
+	};
+	await writeFile(slideMarksPathFor(videoPath), `${JSON.stringify(file, null, "\t")}\n`, "utf8");
+	return file;
+}
+
+/** 记一段暂停（从按下暂停到按回继续）。录制中不剪，后期「收紧长停顿」再谈。 */
+export async function addPauseSpan(
+	videoPath: string,
+	input: { fromMs: number; atMs: number },
+): Promise<SlideMarksFile> {
+	const current = await readSlideMarks(videoPath);
+	const pauses = current?.pauses?.slice() ?? [];
+	const fromMs = Math.max(0, Math.round(Number(input?.fromMs) || 0));
+	const atMs = Math.max(fromMs, Math.round(Number(input?.atMs) || 0));
+	if (atMs - fromMs < 200) return current ?? { version: 1, total: 0, marks: [], pauses };
+	pauses.push({ fromMs, atMs });
+	const file: SlideMarksFile = {
+		version: 1,
+		total: current?.total ?? 0,
+		...(current?.file ? { file: current.file } : {}),
+		...(current?.app ? { app: current.app } : {}),
+		marks: current?.marks ?? [],
+		...(current?.retakes?.length ? { retakes: current.retakes } : {}),
+		pauses,
+	};
+	await writeFile(slideMarksPathFor(videoPath), `${JSON.stringify(file, null, "\t")}\n`, "utf8");
+	return file;
 }

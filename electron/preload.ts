@@ -206,6 +206,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		}>,
 	slidesMark: (payload?: { index?: number; total?: number }) =>
 		ipcRenderer.invoke("slides:mark", payload),
+	// 「重来这一页」：整段本页讲废了，记下起止，录完一键剪掉。
+	slidesRetake: () => ipcRenderer.invoke("slides:retake"),
+	// 暂停了多久：录完可以「收紧长停顿」。
+	slidesPause: (payload?: { durationMs?: number }) => ipcRenderer.invoke("slides:pause", payload),
 	onSlidesEvent: (
 		callback: (event: import("../src/lib/slides/slideShow").SlideShowEvent) => void,
 	) => {
