@@ -10,78 +10,180 @@ export const PHONE_PAGE_HTML = `<!doctype html>
 <meta name="theme-color" content="#1f2a44" />
 <title>无忧备课 · 手机摄像头</title>
 <style>
-  :root { color-scheme: dark; --bg:#111827; --card:#1b2437; --line:#2c3a55; --ink:#e7edf7; --muted:#93a2bb; --blue:#3d7bff; --ok:#22c55e; --warn:#f59e0b; }
+  :root { color-scheme: light; --bg:#eef3fc; --card:#ffffff; --line:#e2e9f6; --ink:#0f1d3a; --muted:#66758c;
+          --navy:#17254c; --navy-2:#1b2d5c; --blue:#2456e6; --blue-lo:#1b3f9e; --ok:#16a34a; --warn:#f5920b; --red:#e5484d; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom)); }
-  h1 { font-size:19px; margin:0 0 4px; }
-  .sub { color:var(--muted); font-size:13px; margin-bottom:16px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
-  .video { width:100%; max-height:62vh; background:#000; border-radius:12px; object-fit:contain; display:block; }
-  .row { display:flex; gap:8px; margin-top:10px; }
-  button { flex:1; border:1px solid var(--line); background:#243049; color:var(--ink); border-radius:12px; padding:12px 10px; font-size:15px; font-weight:600; }
-  button.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
-  button:disabled { opacity:.45; }
-  button.danger { border-color:#4b2330; background:#2a1620; color:#ff9aa2; }
-  .code { display:flex; gap:8px; margin-top:10px; }
-  .code input { flex:1; background:#0e1626; border:1px solid var(--line); color:var(--ink); border-radius:12px; padding:12px; font-size:22px; letter-spacing:6px; text-align:center; font-variant-numeric:tabular-nums; }
+  html, body { margin:0; }
+  body { min-height:100vh; overflow-x:hidden; color:var(--ink); background:var(--bg);
+         font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+         padding-bottom:max(20px,env(safe-area-inset-bottom)); }
+
+  /* 顶栏：和电脑端同一套深蓝骨架，压一层细腻高光，读起来像产品而不是设置页 */
+  .brand { position:relative; padding:max(16px,env(safe-area-inset-top)) 18px 44px;
+           background:linear-gradient(165deg,var(--navy-2) 0%,var(--navy) 62%,#12203f 100%);
+           color:#fff; border-radius:0 0 22px 22px;
+           box-shadow:0 10px 24px -8px rgba(23,37,76,.45); }
+  .brand::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+           background:radial-gradient(600px 200px at 18% -30%,rgba(255,255,255,.16),transparent 70%); }
+  .brandRow { display:flex; align-items:center; gap:12px; position:relative; }
+  /* 副标题和连接胶囊同一行：标题行就交给标题，胶囊靠右，不会把标题挤成两行。 */
+  .brandSecond { display:flex; align-items:center; gap:10px; margin-top:3px; }
+  .mark { flex:none; width:40px; height:40px; border-radius:12px; display:grid; place-items:center;
+          background:linear-gradient(150deg,#4f7bff,#2456e6); font-weight:700; font-size:18px;
+          box-shadow:0 6px 16px -4px rgba(36,86,230,.7), inset 0 1px 0 rgba(255,255,255,.35); }
+  h1 { font-size:19px; margin:0; letter-spacing:.02em; font-weight:650; }
+  .sub { color:var(--topbar-dim,#c8d5ee); font-size:12.5px; margin-top:2px; }
+  .linkChip { margin-left:auto; flex:none; display:flex; align-items:center; gap:6px; white-space:nowrap;
+              padding:6px 11px; border-radius:999px; font-size:12px; color:#dce6f9;
+              background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.18); backdrop-filter:blur(8px); }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--warn); box-shadow:0 0 0 3px rgba(245,146,11,.18); transition:background .2s, box-shadow .2s; }
+  .dot.on { background:#34d399; box-shadow:0 0 0 3px rgba(52,211,153,.2); }
+
+  /* 内容区整体上浮，压住顶栏底边，形成 App 常见的「内容压在页头上」的层次 */
+  .sheet { position:relative; margin:-28px 14px 0; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:14px;
+          box-shadow:0 12px 28px -18px rgba(23,37,76,.35), 0 1px 2px rgba(23,37,76,.04); }
+
+  /* 预览：这块是产品的脸。未开时是一块带取景标记的深色画框，开了就是实拍画面 */
+  .stage { padding:10px; }
+  .view { position:relative; }
+  .video { width:100%; aspect-ratio:3/4; max-height:40vh; background:#0b1220; border-radius:13px; object-fit:cover; display:block; }
+  /* 还没开摄像头时别给一片死黑：给个取景框的样子，让人知道这块是画面位 */
+  .view::after { content:""; position:absolute; inset:0; border-radius:13px; pointer-events:none;
+                 background:linear-gradient(180deg,rgba(23,37,76,.10),rgba(11,18,32,.34)); opacity:0; }
+  .placeholder { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+                 pointer-events:none; color:#c9d7f2; text-align:center; padding:0 26px; transition:opacity .25s; }
+  .placeholder .cam { width:56px; height:56px; border-radius:16px; display:grid; place-items:center;
+                      background:rgba(255,255,255,.10); border:1px dashed rgba(201,215,242,.55); }
+  .placeholder .cam svg { width:26px; height:26px; }
+  .placeholder .tip { font-size:13px; line-height:1.6; color:#9fb2d4; }
+  .corner { position:absolute; width:18px; height:18px; border:2px solid rgba(201,215,242,.5); }
+  .corner.tl { left:14px; top:14px; border-right:0; border-bottom:0; border-radius:5px 0 0 0; }
+  .corner.tr { right:14px; top:14px; border-left:0; border-bottom:0; border-radius:0 5px 0 0; }
+  .corner.bl { left:14px; bottom:14px; border-right:0; border-top:0; border-radius:0 0 0 5px; }
+  .corner.br { right:14px; bottom:14px; border-left:0; border-top:0; border-radius:0 0 5px 0; }
+  body.live .placeholder, body.live .corner { opacity:0; }
+
+  .recBar { display:none; align-items:center; gap:8px; margin:10px 2px 0; font-size:13px; font-weight:600; color:var(--red); }
+  .recBar .dot { background:var(--red); animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{ box-shadow:0 0 0 0 rgba(229,72,77,.45); } 50%{ box-shadow:0 0 0 7px rgba(229,72,77,0); } }
+
+  .meter { height:8px; background:#eef2fa; border:1px solid var(--line); border-radius:6px; margin-top:10px; overflow:hidden; }
+  .meter i { display:block; height:100%; width:0%; border-radius:5px;
+             background:linear-gradient(90deg,#4f7bff,#22c3a6 70%,#f5920b); transition:width .08s linear; }
+
+  /* 分段控件：同一组里只该有一个亮着的，用它区分「摄像头 / 分辨率」这类二选一 */
+  .seg { display:flex; gap:4px; padding:3px; margin-top:10px; border-radius:12px; background:#f1f5fc; border:1px solid var(--line); }
+  .seg .chip { flex:1; text-align:center; border:0; background:transparent; border-radius:9px; padding:9px 6px; font-size:13.5px; color:var(--muted); font-weight:500; transition:background .16s, color .16s, box-shadow .16s; }
+  .seg .chip.on { background:rgba(36,86,230,.10); color:var(--blue-lo); font-weight:650; box-shadow:inset 0 0 0 1px rgba(36,86,230,.22); }
+
+  /* 开关型 chip（方向 / 镜像 / 麦克风）：亮起才是有意义的「开」 */
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-  .chip { border:1px solid var(--line); background:#243049; border-radius:999px; padding:8px 14px; font-size:13px; color:var(--muted); }
-  .chip.on { border-color:var(--blue); color:#fff; background:#1d3a72; }
-  .state { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
-  .dot { width:8px; height:8px; border-radius:50%; background:var(--warn); }
-  .dot.on { background:var(--ok); }
-  .hint { font-size:12.5px; color:var(--muted); }
-  .hint b { color:#cbd7ea; }
-  .meter { height:6px; background:#0e1626; border:1px solid var(--line); border-radius:4px; margin-top:8px; overflow:hidden; }
-  .meter i { display:block; height:100%; width:0%; background:linear-gradient(90deg,#3d7bff,#22c55e); transition:width .1s linear; }
-  .rec { color:#ff9aa2; }
-  code { background:#0e1626; padding:1px 5px; border-radius:5px; }
+  .chip { border:1px solid var(--line); background:#f7fafe; border-radius:999px; padding:8px 14px; font-size:13px; color:var(--muted); transition:background .16s, color .16s, border-color .16s; }
+  .chip.on { border-color:rgba(36,86,230,.55); color:var(--blue-lo); background:rgba(36,86,230,.08); font-weight:600; }
+
+  .row { display:flex; gap:8px; margin-top:12px; }
+  button { flex:1; border:1px solid var(--line); background:#f4f7fe; color:var(--ink); border-radius:13px;
+           padding:13px 10px; font-size:15px; font-weight:600; transition:transform .12s ease, box-shadow .18s, background .18s; }
+  button:active { transform:scale(.975); }
+  button.primary { background:linear-gradient(160deg,#4f7bff,var(--blue) 70%); border-color:transparent; color:#fff;
+                   box-shadow:0 10px 22px -10px rgba(36,86,230,.85), inset 0 1px 0 rgba(255,255,255,.28); }
+  button:disabled { opacity:.5; animation:none; }
+  button.danger { flex:1; background:#fff6f6; border-color:#f6d5d7; color:#c0393f; }
+
+  /* 配对：扫码进来时它自己会收起来，所以做得轻，别抢预览的位置 */
+  .pairHead { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
+  .code { display:flex; gap:8px; margin-top:10px; }
+  .code input { flex:1; min-width:0; background:#f4f7fe; border:1px solid var(--line); color:var(--ink); border-radius:12px;
+                padding:12px; font-size:22px; letter-spacing:6px; text-align:center; font-variant-numeric:tabular-nums; }
+  .code input:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(36,86,230,.12); }
+  .code button { flex:0 0 92px; }
+
+  .hint { font-size:12.5px; color:var(--muted); line-height:1.65; }
+  .hint b { color:#3c4b66; }
+  code { background:#f1f5fc; padding:1px 5px; border-radius:5px; font-size:12px; }
+
+  /* 证书说明折起来：只有连不上时才值得读，别让它常驻挤占首屏 */
+  details.help { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:0 14px; }
+  details.help summary { list-style:none; cursor:pointer; padding:13px 0; font-size:13px; color:#3c4b66; font-weight:600; display:flex; align-items:center; justify-content:space-between; }
+  details.help summary::-webkit-details-marker { display:none; }
+  details.help summary::after { content:"›"; color:var(--muted); transform:rotate(90deg); transition:transform .18s; }
+  details.help[open] summary::after { transform:rotate(-90deg); }
+  details.help .hint { padding:0 0 14px; }
 </style>
 </head>
 <body>
-<h1>无忧备课 · 手机摄像头</h1>
-<div class="sub">把这部手机当作录课的外接摄像头 / 麦克风</div>
-
-<div class="card" id="pairCard">
-  <div class="state"><span class="dot"></span><span id="pairState">等待输入电脑上的 4 位配对码</span></div>
-  <div class="code">
-    <input id="codeInput" inputmode="numeric" maxlength="4" placeholder="0000" />
-    <button class="primary" style="flex:0 0 96px" id="pairBtn">配对</button>
+<div class="brand">
+  <div class="brandRow">
+    <div class="mark">录</div>
+    <div>
+      <h1>手机摄像头</h1>
+    </div>
   </div>
-  <div class="hint" style="margin-top:10px">配对码显示在电脑录课界面的「手机当摄像头」面板里。手机与电脑要在同一个网络——没有 WiFi 时，手机开热点、电脑连这个热点即可。</div>
-</div>
-
-<div class="card">
-  <canvas id="preview" class="video"></canvas>
-  <video id="source" autoplay playsinline muted style="display:none"></video>
-  <div class="chips">
-    <span class="chip" id="rotChip">画面方向：自动</span>
-    <span class="chip" id="mirrorChip">镜像：关</span>
-    <span class="chip on" data-cam="environment">后置摄像头</span>
-    <span class="chip" data-cam="user">前置摄像头</span>
-    <span class="chip on" data-res="1280x720">720p</span>
-    <span class="chip" data-res="1920x1080">1080p</span>
-    <span class="chip on" id="micChip">带上麦克风</span>
-  </div>
-  <div class="row">
-    <button class="primary" id="startBtn">开启摄像头</button>
-  </div>
-  <div class="state" style="margin-top:10px"><span class="dot" id="linkDot"></span><span id="linkState">未连接电脑</span></div>
-  <div class="hint" id="deskState" style="margin-top:4px;display:none"></div>
-  <div class="state" id="recState" style="margin-top:8px;display:none"><span class="dot" id="recDot" style="background:#ff3b30"></span><span class="rec" id="recText">电脑正在录制</span></div>
-  <div class="meter" id="micMeter" style="display:none" title="手机麦克风的音量：说话时该有明显的起伏"><i></i></div>
-  <div class="hint" id="micHint" style="display:none;margin-top:4px">这条是手机麦克风的音量：平着不动说明没声，贴顶说明离得太近</div>
-  <div class="row" id="linkRow" style="display:none">
-    <button class="danger" id="disconnectBtn">断开连接</button>
+  <div class="brandSecond">
+    <div class="sub">当录课的外接摄像头</div>
+    <div class="linkChip"><span class="dot" id="linkDot"></span><span id="linkState">未连接电脑</span></div>
   </div>
 </div>
 
-<div class="card hint">
-  <b>第一次打开会提示「此网站证书不受信任」</b>，这是本机自签证书，属于正常现象：<br/>
-  · iPhone：点「显示详细信息」→「访问此网站」→ 再点一次「继续访问」。<br/>
-  · iPhone 若一直提示，把证书装成描述文件：Safari 打开本页 → 弹窗选「允许」下载 → 设置 → 通用 → VPN与设备管理 → 安装 → 设置 → 通用 → 关于本机 → 证书信任设置 → 打开开关。<br/>
-  · Android / Chrome：点「高级」→「继续前往（不安全）」。<br/>
-  · 热点场景：电脑连上手机热点后，电脑上会显示新的地址，用新地址重新打开本页即可。
+<div class="sheet">
+  <section class="card stage">
+    <div class="view">
+      <canvas id="preview" class="video"></canvas>
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <div class="placeholder">
+        <div class="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.5" y="6" width="12.5" height="12" rx="2.5"/><path d="M15 11.2l5.2-2.6v6.8L15 12.8"/></svg></div>
+        <div class="tip">这块是电脑上的画面位<br/>点下面「开启摄像头」开始取景</div>
+      </div>
+    </div>
+    <video id="source" autoplay playsinline muted style="display:none"></video>
+    <div class="recBar" id="recState"><span class="dot" id="recDot"></span><span id="recText">电脑正在录制</span></div>
+    <div class="hint" id="deskState" style="display:none;margin-top:8px"></div>
+    <div class="meter" id="micMeter" style="display:none" title="手机麦克风的音量：说话时该有明显的起伏"><i></i></div>
+    <div class="hint" id="micHint" style="display:none;margin-top:6px">这条是手机麦克风的音量：平着不动说明没声，贴顶说明离得太近</div>
+
+    <div class="seg">
+      <span class="chip on" data-cam="environment">后置</span>
+      <span class="chip" data-cam="user">前置</span>
+    </div>
+    <div class="seg">
+      <span class="chip on" data-res="1280x720">720p</span>
+      <span class="chip" data-res="1920x1080">1080p</span>
+    </div>
+    <div class="chips">
+      <span class="chip" id="rotChip">画面方向：自动</span>
+      <span class="chip" id="mirrorChip">镜像：关</span>
+      <span class="chip on" id="micChip">带上麦克风</span>
+    </div>
+
+    <div class="row">
+      <button class="primary" id="startBtn">开启摄像头</button>
+    </div>
+    <div class="row" id="linkRow" style="display:none">
+      <button class="danger" id="disconnectBtn">断开电脑连接</button>
+    </div>
+    <div class="hint" style="margin-top:10px">画面先在这块里取景，电脑那边开录时它就是你的机位。手机摆稳、镜头对着自己，别让屏幕光打到脸。</div>
+  </section>
+
+  <section class="card" id="pairCard">
+    <div class="pairHead"><span class="dot"></span><span id="pairState">等待输入电脑上的 4 位配对码</span></div>
+    <div class="code">
+      <input id="codeInput" inputmode="numeric" maxlength="4" placeholder="0000" />
+      <button class="primary" id="pairBtn">配对</button>
+    </div>
+    <div class="hint" style="margin-top:10px">配对码在电脑录课界面的「手机当摄像头」面板里。手机与电脑要在同一个网络——没有 WiFi 时，手机开热点、电脑连这个热点也行。</div>
+  </section>
+
+  <details class="help">
+    <summary>连不上？证书与热点说明</summary>
+    <div class="hint">
+      <b>第一次打开会提示「此网站证书不受信任」</b>，这是本机自签证书，属于正常现象：<br/>
+      · iPhone：点「显示详细信息」→「访问此网站」→ 再点一次「继续访问」。<br/>
+      · iPhone 若一直提示，把证书装成描述文件：Safari 打开本页 → 弹窗选「允许」下载 → 设置 → 通用 → VPN与设备管理 → 安装 → 设置 → 通用 → 关于本机 → 证书信任设置 → 打开开关。<br/>
+      · Android / Chrome：点「高级」→「继续前往（不安全）」。<br/>
+      · 热点场景：电脑连上手机热点后，电脑上会显示新的地址，用新地址重新打开本页即可。
+    </div>
+  </details>
 </div>
 
 <script>
@@ -316,6 +418,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
       startMeter();
       started = true;
       $("startBtn").textContent = "重新开启";
+      document.body.classList.add("live");
       $("startBtn").disabled = false;
       setLink(linkConnected ? "已就绪，等待电脑接收" : "摄像头已开，等待配对", true);
       renegotiate();
@@ -354,6 +457,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
     $("deskState").style.display = "none";
     setDeskRecording(false);
     $("pairCard").style.display = "block";
+    document.body.classList.remove("live");
     $("pairState").textContent = text;
   }
 

@@ -54,6 +54,10 @@
 		18px + 100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px)
 	);
 	background: var(--topbar-solid);
+	/* 深蓝骨架压一层顶部高光：色值不变（窗口原生控制区读的是 --topbar-solid），只是让
+	   这条 bar 有金属感，而不是一块平涂的深色。 */
+	background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 62%);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
 	border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 	min-width: 0;
 	-webkit-app-region: drag;
@@ -241,11 +245,18 @@
 	border: 0;
 	cursor: pointer;
 	flex-shrink: 0;
-	transition: background var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
+	transition:
+		background var(--motion-fast) var(--ease),
+		color var(--motion-fast) var(--ease),
+		transform var(--motion-base) var(--ease);
 }
 .iconBtn:hover {
 	background: var(--surface-2);
 	color: var(--fg);
+	transform: scale(1.07);
+}
+.iconBtn:active {
+	transform: scale(0.96);
 }
 .iconBtn:disabled,
 .iconBtn[aria-disabled="true"] {
@@ -769,6 +780,16 @@
 .facetRail button:hover {
 	background: #e9effa;
 	color: #132033;
+}
+/* 图标本体跟着放大一点：条带只有 48px，动整个方块会晃，动图标不会。 */
+.facetRail button:hover :global(svg) {
+	transform: scale(1.1);
+}
+.facetRail button :global(svg) {
+	transition: transform var(--motion-base) var(--ease);
+}
+.facetRail button:active :global(svg) {
+	transform: scale(0.96);
 }
 .facetRail button[aria-pressed="true"] {
 	color: #fff;

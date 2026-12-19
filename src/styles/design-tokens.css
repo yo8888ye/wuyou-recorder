@@ -177,6 +177,7 @@
 	--r-sm: 8px;
 	--r-md: 10px;
 	--r-lg: 12px;
+	--r-xl: 16px;
 	--r-pill: 9999px;
 
 	/* layout */
@@ -192,8 +193,10 @@
 	--elev-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 2px 8px -2px rgba(15, 23, 42, 0.05);
 	--elev-card-soft: 0 1px 2px rgba(15, 23, 42, 0.03);
 	--elev-pop: 0 8px 24px -8px rgba(15, 23, 42, 0.10), 0 2px 4px rgba(15, 23, 42, 0.04);
+	/* 浮在画布上的面板（手机面板、导出弹层）：比 --elev-pop 多一层扩散，贴近真实高度。 */
+	--elev-float: 0 18px 44px -16px rgba(23, 37, 76, 0.28), 0 2px 6px rgba(23, 37, 76, 0.06);
 
-	--focus-ring: 0 0 0 3px rgba(16, 185, 129, 0.18);
+	--focus-ring: 0 0 0 3px rgba(36, 86, 230, 0.20);
 
 	--motion-fast: 120ms;
 	--motion-base: 180ms;
@@ -293,5 +296,5 @@
 	--elev-card: 0 1px 2px rgba(0, 0, 0, 0.40), 0 4px 12px -4px rgba(0, 0, 0, 0.50);
 	--elev-card-soft: 0 1px 2px rgba(0, 0, 0, 0.30);
 	--elev-pop: 0 8px 24px -8px rgba(0, 0, 0, 0.60);
-	--focus-ring: 0 0 0 3px rgba(16, 185, 129, 0.30);
+	--focus-ring: 0 0 0 3px rgba(36, 86, 230, 0.32);
 }
