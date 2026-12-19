@@ -1015,6 +1015,7 @@
 	min-width: 0;
 	min-height: 0;
 	display: flex;
+	flex-direction: column;
 	align-items: center;
 	justify-content: center;
 }
@@ -1138,23 +1139,19 @@
 /* 设置面板的分组标题：原来是十行一个模子平铺，读到第五行就不知道自己在读什么了。
    一条 12px 的小字 + 一条淡线，把「录什么 / 声音 / 画面 / 开始与存放」分开。 */
 .recGroup {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	padding: 16px 16px 7px;
+	padding: 17px 16px 3px;
 	font-size: 12px;
 	font-weight: 600;
-	letter-spacing: 0.08em;
+	letter-spacing: 0.03em;
 	color: var(--muted);
-}
-.recGroup::after {
-	content: "";
-	flex: 1;
-	height: 1px;
-	background: var(--border-soft);
+	/* 线由上一行的 border-bottom 提供：组标题自己再画一条，两条细线相隔 3px
+	   就糊成一片，这才是「乱」的来处。 */
 }
 .recPanel > .recGroup:first-child {
-	padding-top: 12px;
+	padding-top: 13px;
+}
+.recGroup + .recRow {
+	padding-top: 9px;
 }
 
 .recRow {
@@ -1240,15 +1237,17 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	min-width: 44px;
+	min-width: 56px;
 	/* The toggle keeps its size; the device dropdown yields space instead, so the
 	   On/Off control is always fully visible (issue #624). */
 	flex-shrink: 0;
-	height: 32px;
+	height: 30px;
 	padding: 0 12px;
-	border-radius: 9px;
-	border: 1px solid var(--border);
-	background: var(--surface-hi);
+	border-radius: 9999px;
+	/* 十行开关长得一模一样、还都带白底黑框，整列就是一面「关」字墙。
+	   关态收成无边的淡灰软底，开态才是品牌蓝——状态靠颜色扫，不靠读字。 */
+	border: 1px solid transparent;
+	background: color-mix(in oklab, var(--fg) 6%, transparent);
 	color: var(--muted);
 	font-size: 13px;
 	font-weight: 600;
@@ -1264,19 +1263,61 @@
 	border-color: var(--accent-border);
 	color: var(--accent);
 }
-.recActions {
+/* 底部原来的四样东西（自检 chip、取消/开始、一句灰字、一条橙色长句）全居中竖着叠，
+   眼睛没处落。收成一条通栏操作带：自检靠左、按钮靠右，提示贴着按钮。 */
+.recFooter {
 	flex-shrink: 0;
 	display: flex;
 	align-items: center;
-	justify-content: center;
+	justify-content: space-between;
+	gap: 20px;
+	margin-top: 4px;
+	padding: 12px 2px 2px;
+	border-top: 1px solid var(--border-soft);
+}
+.recChecks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	min-width: 0;
+}
+.recActions {
+	flex-shrink: 0;
+	display: flex;
+	align-items: flex-end;
+	justify-content: flex-end;
 	gap: 10px;
+}
+.recStartCol {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 5px;
 }
 .recActionsHint {
 	flex-shrink: 0;
 	text-align: center;
 	color: var(--muted);
-	font-size: 13px;
-	margin: -6px 0 0;
+	font-size: 12.5px;
+	margin: 0;
+	white-space: nowrap;
+}
+/* 屏幕比例和 16:9 不一致时的「会裁多少」：它讲的是上面那个画框，就该贴在画框下面，
+   而不是压在按钮底下当第二段说明。 */
+.recFrameNote {
+	display: flex;
+	justify-content: center;
+}
+.recFrameNote > span {
+	max-width: 620px;
+	margin-top: 12px;
+	padding: 7px 13px;
+	border-radius: 10px;
+	background: color-mix(in oklab, var(--warn) 9%, transparent);
+	color: var(--warn);
+	font-size: 12.5px;
+	line-height: 1.55;
+	text-align: center;
 }
 .recCancelBtn {
 	height: 44px;

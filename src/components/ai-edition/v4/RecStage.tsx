@@ -483,6 +483,28 @@ export function RecStage({
 							</div>
 						)}
 					</div>
+			{(() => {
+				// 屏幕不是 16:9（常见 16:10 的轻薄本、超宽屏）时，录下来也是那个比例：
+				// 成片统一按 16:9 出，所以这里先把「会裁掉多少」说到前面，别等录完才
+				// 发现两边被切。超宽屏同理，只是裁的是上下。
+				const sw = typeof window === "undefined" ? 0 : window.screen?.width ?? 0;
+				const sh = typeof window === "undefined" ? 0 : window.screen?.height ?? 0;
+				if (!sw || !sh) return null;
+				const ratio = sw / sh;
+				const target = 16 / 9;
+				if (Math.abs(ratio - target) < 0.01) return null;
+				const keep = ratio > target ? target / ratio : ratio / target;
+				const cut = Math.round((1 - keep) * 100);
+				const edge = ratio > target ? "左右" : "上下";
+				return (
+					<div className={styles.recFrameNote}>
+					<span>
+						这块屏幕是 {sw}×{sh}，成片按 16:9 · 1080p 出：录完用「画面合成 →
+						填满画面」裁掉{edge} {cut}%（鼠标通常就停在中间的板书上，不会切到字）。
+					</span>
+					</div>
+				);
+			})()}
 				</div>
 
 				<div className={styles.recPanel}>
@@ -846,6 +868,7 @@ export function RecStage({
 
 			{/* 录前自检：把「录完才发现没声/没摄像头/盘满了」的三个坑摊在按钮上面。
 			    只提示、不拦人——想直接录就点，红了也能按。 */}
+			<div className={styles.recFooter}>
 			{(() => {
 				const chips: Array<{ label: string; ok: boolean; hint: string }> = [];
 				chips.push({
@@ -875,15 +898,7 @@ export function RecStage({
 					hint: recordingsDir ? recordingsDir.path : "还没指定录音存放目录",
 				});
 				return (
-					<div
-						style={{
-							display: "flex",
-							flexWrap: "wrap",
-							justifyContent: "center",
-							gap: 6,
-							margin: "0 0 10px",
-						}}
-					>
+					<div className={styles.recChecks}>
 						{chips.map((chip) => (
 							<span
 								key={chip.label}
@@ -922,6 +937,7 @@ export function RecStage({
 						{t("rec.cancel")}
 					</button>
 				) : null}
+				<div className={styles.recStartCol}>
 				<button
 					type="button"
 					className={styles.bigRecBtn}
@@ -944,39 +960,10 @@ export function RecStage({
 					<span className={styles.bigRecDot} aria-hidden />
 					{t("rec.startRecording")}
 				</button>
+				<p className={styles.recActionsHint}>{t("rec.startRecordingHint")}</p>
+				</div>
 			</div>
-			<p className={styles.recActionsHint}>{t("rec.startRecordingHint")}</p>
-			{(() => {
-				// 屏幕不是 16:9（常见 16:10 的轻薄本、超宽屏）时，录下来也是那个比例：
-				// 成片统一按 16:9 出，所以这里先把「会裁掉多少」说到前面，别等录完才
-				// 发现两边被切。超宽屏同理，只是裁的是上下。
-				const sw = typeof window === "undefined" ? 0 : window.screen?.width ?? 0;
-				const sh = typeof window === "undefined" ? 0 : window.screen?.height ?? 0;
-				if (!sw || !sh) return null;
-				const ratio = sw / sh;
-				const target = 16 / 9;
-				if (Math.abs(ratio - target) < 0.01) return null;
-				const keep = ratio > target ? target / ratio : ratio / target;
-				const cut = Math.round((1 - keep) * 100);
-				const edge = ratio > target ? "左右" : "上下";
-				return (
-					<p
-						className={styles.recActionsHint}
-						style={{
-							color: "var(--warn)",
-							margin: "2px auto 0",
-							maxWidth: 620,
-							padding: "6px 12px",
-							borderRadius: 9,
-							background: "color-mix(in oklab, var(--warn) 9%, transparent)",
-							lineHeight: 1.55,
-						}}
-					>
-						这块屏幕是 {sw}×{sh}，成片按 16:9 · 1080p 出：录完用「画面合成 →
-						填满画面」裁掉{edge} {cut}%（鼠标通常就停在中间的板书上，不会切到字）。
-					</p>
-				);
-			})()}
+			</div>
 
 			{sourceModalOpen ? (
 				<SourceModal
