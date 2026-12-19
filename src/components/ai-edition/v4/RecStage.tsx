@@ -486,6 +486,7 @@ export function RecStage({
 				</div>
 
 				<div className={styles.recPanel}>
+					<div className={styles.recGroup}>录什么</div>
 					{/* No source row on Linux: `SelectSources` has no parameter naming
 					    a source, so this picker could not steer the capture — it only
 					    raised a second portal dialog, via `desktopCapturer.getSources()`,
@@ -521,6 +522,7 @@ export function RecStage({
 						</div>
 					)}
 
+					<div className={styles.recGroup}>声音</div>
 					<div className={styles.recRow}>
 						<div id={rowLabelId("systemAudio")} className={styles.recRowLabel}>
 							{prefs.systemAudioEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
@@ -627,6 +629,7 @@ export function RecStage({
 						</div>
 					) : null}
 
+					<div className={styles.recGroup}>画面</div>
 					<div className={styles.recRow}>
 						<div id={rowLabelId("camera")} className={styles.recRowLabel}>
 							{prefs.camEnabled ? <Camera size={15} /> : <CameraOff size={15} />}
@@ -749,6 +752,7 @@ export function RecStage({
 						</div>
 					) : null}
 
+					<div className={styles.recGroup}>开始与存放</div>
 					<div className={styles.recRow}>
 						<div className={styles.recRowLabel}>
 							<Timer size={15} />
@@ -875,6 +879,7 @@ export function RecStage({
 						style={{
 							display: "flex",
 							flexWrap: "wrap",
+							justifyContent: "center",
 							gap: 6,
 							margin: "0 0 10px",
 						}}
@@ -957,7 +962,15 @@ export function RecStage({
 				return (
 					<p
 						className={styles.recActionsHint}
-						style={{ color: "var(--warn)", marginTop: 2 }}
+						style={{
+							color: "var(--warn)",
+							margin: "2px auto 0",
+							maxWidth: 620,
+							padding: "6px 12px",
+							borderRadius: 9,
+							background: "color-mix(in oklab, var(--warn) 9%, transparent)",
+							lineHeight: 1.55,
+						}}
 					>
 						这块屏幕是 {sw}×{sh}，成片按 16:9 · 1080p 出：录完用「画面合成 →
 						填满画面」裁掉{edge} {cut}%（鼠标通常就停在中间的板书上，不会切到字）。

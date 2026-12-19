@@ -270,7 +270,7 @@
 	"exportQuality": {
 		"title": "导出分辨率",
 		"low": "720p",
-		"high": "Source",
+		"high": "原始",
 		"medium": "1080p"
 	},
 	"audioTrack": {

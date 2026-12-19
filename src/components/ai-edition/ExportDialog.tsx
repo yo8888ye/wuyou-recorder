@@ -1149,10 +1149,14 @@ function ProgressBlock({
  *  fill when picked, a soft fill otherwise. The segments used to go solid mint while the cards
  *  above them were tinted — two ways of saying "selected" on one screen. */
 function choiceStyle(active: boolean): React.CSSProperties {
+	// 未选中也有淡边框：四张「交出去做什么」卡原本是四块同色灰，边界靠猜。
+	// 选中不靠加粗字，靠蓝边 + 品牌蓝底 + 一点内高光，扫一眼就知道选了哪个。
 	return {
-		border: `1px solid ${active ? "var(--accent)" : "transparent"}`,
+		border: `1px solid ${active ? "var(--accent)" : "color-mix(in oklab, var(--fg) 13%, transparent)"}`,
 		borderRadius: 10,
-		background: active ? "var(--accent-soft)" : "color-mix(in oklab, var(--fg) 5%, transparent)",
+		background: active ? "var(--accent-soft)" : "color-mix(in oklab, var(--fg) 4%, transparent)",
+		boxShadow: active ? "inset 0 0 0 1px color-mix(in oklab, var(--accent) 22%, transparent)" : "none",
+		transition: "background-color .16s ease, border-color .16s ease",
 	};
 }
 
