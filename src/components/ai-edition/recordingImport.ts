@@ -457,6 +457,7 @@ export async function importPendingRecording(
  */
 export async function applyPendingPageRetake(
 	onWarning?: (message: string) => void,
+	onDone?: (message: string) => void,
 ): Promise<boolean> {
 	const api = window.electronAPI;
 	if (!api?.getPageRetake) return false;
@@ -469,31 +470,56 @@ export async function applyPendingPageRetake(
 		return false;
 	}
 	if (!retake) return false;
-	let session: Awaited<ReturnType<NonNullable<typeof api.getCurrentRecordingSession>>> | undefined;
+	// 挂号摘掉的时机很重要：原来一进来就摘，然后任何一步失败都只弹一句 toast 就返回 true，
+	// 这条 take 既不换页、也不再进新工程——录完半小时发现白录，界面上什么都没变。
+	// 现在只有「换成功了」才算消费；失败照样摘掉挂号（免得下次打开又当重录），
+	// 但返回 false，让调用方按普通录制把这条 take 导进来，录制本身不丢。
+	const dropArm = async () => {
+		await api.clearPageRetake?.().catch(() => undefined);
+	};
+	const abort = async (message: string): Promise<boolean> => {
+		onWarning?.(message);
+		await dropArm();
+		return false;
+	};
+
+	let videoPath: string | undefined;
 	try {
-		session = api.getCurrentRecordingSession ? await api.getCurrentRecordingSession() : undefined;
+		const session = api.getCurrentRecordingSession
+			? await api.getCurrentRecordingSession()
+			: undefined;
+		videoPath = session?.success ? session.session?.screenVideoPath : undefined;
 	} catch {
-		session = undefined;
+		videoPath = undefined;
 	}
-	const videoPath = session?.success ? session.session?.screenVideoPath : undefined;
-	// 挂号先摘掉：即便下面失败，也不能让这条 take 在下次打开时又被当成重录。
-	await api.clearPageRetake().catch(() => undefined);
-	if (!videoPath) {
-		onWarning?.("重录这一页：没拿到这次的录制文件");
-		return true;
+	// 新编辑器窗口拿不到 session 时（录制走的是原生路径、或者窗口重建早于主进程写入），
+	// 退回主进程的「这次录的是哪个文件」：两条路指向同一个 take。
+	if (!videoPath && api.getRecordedVideoPath) {
+		try {
+			const fallback = await api.getRecordedVideoPath();
+			if (fallback?.success && fallback.path) videoPath = fallback.path;
+		} catch {
+			// 拿不到就走下面那条「没拿到录制文件」。
+		}
 	}
+	if (!videoPath) return abort("重录这一页：没拿到这次的录制文件，这条会按普通录制单独导进来");
+
 	try {
 		const store = useProjectStore.getState();
+		// 编辑器刚打开时 bridge 可能还没连上：加载失败就等一下再来一次，
+		// 别把「这次没连上」当成「这页找不到」直接把补录丢掉。
 		await store.loadProject(retake.projectId);
+		if (!useProjectStore.getState().document) {
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			await store.loadProject(retake.projectId).catch(() => undefined);
+		}
 		const asset = await store.addAsset(videoPath, `重录 第 ${retake.pageIndex} 页`);
 		if (!asset?.durationSec) {
-			onWarning?.("重录这一页：读不到补录的时长，原片没动");
-			return true;
+			return abort("重录这一页：读不到补录的时长，原片没动，这条会按普通录制单独导进来");
 		}
 		const document = useProjectStore.getState().document;
 		if (!document) {
-			onWarning?.("重录这一页：原来的工程没能打开，补录留在了视频目录里");
-			return true;
+			return abort("重录这一页：原来的工程没能打开，补录留在了视频目录里");
 		}
 		const result = replacePageWithTake(document, {
 			startSec: retake.startSec,
@@ -502,10 +528,12 @@ export async function applyPendingPageRetake(
 			takeDurationSec: asset.durationSec,
 		});
 		if (result.usedSec <= 0) {
-			onWarning?.("重录这一页：这一页的时间点找不到对应片段，原片没动");
-			return true;
+			return abort(
+				"重录这一页：这一页的时间点找不到对应片段（是不是这页刚被删过？），原片没动",
+			);
 		}
 		await store.saveDocument(result.document, { history: true });
+		await dropArm();
 		if (result.truncated) {
 			onWarning?.(
 				`重录比这一页长，多出的 ${Math.round(asset.durationSec - result.usedSec)} 秒已裁掉；想留长一点就在时间线上把这页拉长`,
@@ -513,8 +541,11 @@ export async function applyPendingPageRetake(
 		}
 		// 这条 take 已经被工程接走，清掉会话槽，免得编辑器下次再打开时又把它当新录制导入。
 		await api.setCurrentRecordingSession?.(null).catch(() => undefined);
+		onDone?.(`第 ${retake.pageIndex} 页已经换成刚才的补录`);
 	} catch (error) {
-		onWarning?.(`重录这一页失败：${error instanceof Error ? error.message : String(error)}`);
+		return abort(
+			`重录这一页失败：${error instanceof Error ? error.message : String(error)}。这条会按普通录制单独导进来`,
+		);
 	}
 	return true;
 }

@@ -415,6 +415,27 @@ export function RecStage({
 	// Same answer as the HUD, from the same place. This stage used to decide for
 	// itself and always showed a picker, so the same build hid the choice on the
 	// HUD and demanded it here.
+	// 分页面板上点了「重录这一页」：录制页最上面一直挂着是第几页，
+	// 补录时最容易错的就是页——录完对错了页只能再补一次。
+	const [armedRetakePage, setArmedRetakePage] = useState<number | null>(null);
+	useEffect(() => {
+		let alive = true;
+		const probe = () => {
+			void window.electronAPI
+				?.getPageRetake?.()
+				.then((answer) => {
+					if (alive) setArmedRetakePage(answer?.success && answer.retake ? answer.retake.pageIndex : null);
+				})
+				.catch(() => undefined);
+		};
+		probe();
+		const poll = setInterval(probe, 2000);
+		return () => {
+			alive = false;
+			clearInterval(poll);
+		};
+	}, []);
+
 	const portalOwnsSource = usePortalOwnsSource();
 	const sourceLabel = portalOwnsSource
 		? t("rec.systemPicker")
@@ -422,6 +443,35 @@ export function RecStage({
 
 	return (
 		<div className={styles.recStage}>
+			{armedRetakePage ? (
+				<div
+					data-testid="rec-page-retake-banner"
+					style={{
+						display: "flex",
+						alignItems: "center",
+						gap: 8,
+						alignSelf: "center",
+						margin: "-6px 0 -2px",
+						padding: "5px 12px",
+						borderRadius: 9999,
+						border: "1px solid rgba(245,146,11,.5)",
+						background: "rgba(245,146,11,.10)",
+						color: "#a85a02",
+						font: "600 13px/1.2 var(--font-body)",
+					}}
+				>
+					<span
+						aria-hidden
+						style={{
+							width: 7,
+							height: 7,
+							borderRadius: "50%",
+							background: "#f5920b",
+						}}
+					/>
+					正在补录第 {armedRetakePage} 页 · 录完自动替换原来那一页
+				</div>
+			) : null}
 			<div className={styles.recCols}>
 				<div className={styles.recPreviewCol}>
 					<div

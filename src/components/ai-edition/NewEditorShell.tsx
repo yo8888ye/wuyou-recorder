@@ -485,7 +485,13 @@ export function NewEditorShell() {
 			if (!window.electronAPI) return;
 			try {
 				// 「重录这一页」的回程先于新录制导入：这条 take 属于已有工程，不另开工程。
-				if (await applyPendingPageRetake((warning) => toast.warning(warning))) return;
+				if (
+					await applyPendingPageRetake(
+						(warning) => toast.warning(warning),
+						(done) => toast.success(done),
+					)
+				)
+					return;
 			} catch (err) {
 				toast.error("重录这一页没能接上", {
 					description: err instanceof Error ? err.message : String(err),

@@ -21,6 +21,8 @@ export function SlideShowBadge({ recording = false }: { recording?: boolean }) {
 	const [marked, setMarked] = useState(0);
 	/** 本条录制里已经按过几次「重来本页」。 */
 	const [retakes, setRetakes] = useState(0);
+	/** 分页面板上挂号了「重录第 N 页」：录制期间一直挂着，录完由编辑器换掉那一页。 */
+	const [armedRetakePage, setArmedRetakePage] = useState<number | null>(null);
 
 	useEffect(() => {
 		let alive = true;
@@ -43,6 +45,25 @@ export function SlideShowBadge({ recording = false }: { recording?: boolean }) {
 			alive = false;
 			clearInterval(poll);
 			unsubscribe?.();
+		};
+	}, []);
+
+	useEffect(() => {
+		let alive = true;
+		const probe = () => {
+			void window.electronAPI
+				?.getPageRetake?.()
+				.then((answer) => {
+					if (alive) setArmedRetakePage(answer?.success && answer.retake ? answer.retake.pageIndex : null);
+				})
+				.catch(() => undefined);
+		};
+		probe();
+		// 点「重录这一页」时录制小组件可能还没打开：这里也跟着轮，一开就能亮。
+		const poll = setInterval(probe, 2000);
+		return () => {
+			alive = false;
+			clearInterval(poll);
 		};
 	}, []);
 
@@ -88,11 +109,19 @@ export function SlideShowBadge({ recording = false }: { recording?: boolean }) {
 		</button>
 	) : null;
 
+	const retakeBadge = armedRetakePage ? (
+		<div className={styles.retake} data-testid="hud-page-retake" title={`这一条录完会替换第 ${armedRetakePage} 页`}>
+			<span className={styles.retakeDot} aria-hidden="true" />
+			<span>{`补录第 ${armedRetakePage} 页`}</span>
+		</div>
+	) : null;
+
 	if (state?.present && state.total) {
 		const page = state.index ?? 1;
 		const wording = `${state.app === "wps" ? "WPS" : "PPT"} ${page}/${state.total}`;
 		return (
 			<div className={styles.row}>
+				{retakeBadge}
 				<div className={styles.badge} title={state.notes ? `${wording} · ${state.notes}` : wording}>
 					<span className={styles.dot} aria-hidden="true" />
 					<span className={styles.text}>{wording}</span>
@@ -102,10 +131,12 @@ export function SlideShowBadge({ recording = false }: { recording?: boolean }) {
 		);
 	}
 
-	// 没在放映、也没在录：不该出现。
-	if (!recording) return null;
+	// 没在放映、也没在录：只有挂号了重录页的时候仍然要亮（那是这条录制的身份）。
+	if (!recording) return retakeBadge;
 
 	return (
+		<div className={styles.row}>
+			{retakeBadge}
 		<button
 			type="button"
 			className={styles.manual}
@@ -118,5 +149,6 @@ export function SlideShowBadge({ recording = false }: { recording?: boolean }) {
 				{marked > 0 ? t("slidePage.marked", { count: marked }) : t("slidePage.markNow")}
 			</span>
 		</button>
+		</div>
 	);
 }

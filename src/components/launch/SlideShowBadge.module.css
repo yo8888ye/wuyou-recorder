@@ -55,3 +55,28 @@
 	align-items: center;
 	gap: 6px;
 }
+
+/* 「正在补录第 N 页」：录制小组件上必须一直看得见——老师补录时最容易忘的就是
+   「我现在补的是哪一页」，录完对错了页只能再补一次。琥珀色，和放映页码的蓝点分开。 */
+.retake {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 28px;
+	padding: 0 10px;
+	border: 1px solid rgba(245, 146, 11, 0.55);
+	border-radius: 999px;
+	background: rgba(245, 146, 11, 0.16);
+	color: #ffd9a8;
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+	user-select: none;
+}
+
+.retakeDot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #f5920b;
+}
