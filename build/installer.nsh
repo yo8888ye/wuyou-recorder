@@ -19,6 +19,12 @@
 !include "nsDialogs.nsh"
 !include "WinMessages.nsh"
 
+; 下面这些只服务安装向导的三页动画。electron-builder 生成卸载器时会把同一个脚本再
+; include 一遍，并预先定义 BUILD_UNINSTALLER —— 卸载器没有页面，变量没人引用，
+; NSIS 就会报 warning 6001，而 electron-builder 把 warning 当错误（warning treated as
+; error），构建直接失败。所以整段只在安装器里编译。
+!ifndef BUILD_UNINSTALLER
+
 Var wybBmp
 Var wybBmpOld
 Var wybFrame
@@ -142,3 +148,5 @@ Var wybFrame
     !insertmacro StartApp
   FunctionEnd
 !macroend
+
+!endif ; ifndef BUILD_UNINSTALLER
