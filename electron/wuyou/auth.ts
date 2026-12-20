@@ -186,7 +186,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #2456
         <rect x="1" y="18" width="13" height="13" rx="4" fill="#fff" opacity=".72"/>
         <rect x="18" y="18" width="13" height="13" rx="4" fill="#fff" opacity=".95"/>
       </svg>
-      <div><b>无忧备课·录课</b><small>Recorder</small></div>
+      <div><b>无忧录课</b><small>Recorder</small></div>
     </div>
     <svg class="diagram" viewBox="0 0 168 168" aria-hidden>
       <circle cx="84" cy="84" r="62" stroke="rgba(255,255,255,.18)" stroke-width="1"/>
@@ -216,7 +216,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #2456
     <p class="alt">还没有账号？<a id="reg">先在网页端注册</a>，再回来登录</p>
     <div class="divider"><i></i>会员账号 · 与网页端同步<i></i></div>
     <p class="trust">登录后自动读取网站后台配置的 AI 接口与会员权益</p>
-    <div class="foot"><span class="ok"><span class="dot"></span>在线验证</span><span>© 2026 无忧备课</span></div>
+    <div class="foot"><span class="ok"><span class="dot"></span>在线验证</span><span>© 2026 无忧录课</span></div>
   </main>
 </div>
 <script>
@@ -328,7 +328,7 @@ function openLoginWindow(): Promise<boolean> {
 			frame: false,
 			transparent: true,
 			show: false,
-			title: "无忧备课·录课 · 登录",
+			title: "无忧录课 · 登录",
 			webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false },
 		});
 		void loginWin.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(LOGIN_HTML));

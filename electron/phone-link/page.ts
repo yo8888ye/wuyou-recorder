@@ -8,7 +8,7 @@ export const PHONE_PAGE_HTML = `<!doctype html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <meta name="theme-color" content="#1f2a44" />
-<title>无忧备课 · 手机摄像头</title>
+<title>无忧录课 · 手机摄像头</title>
 <style>
   :root { color-scheme: light; --bg:#eef3fc; --card:#ffffff; --line:#e2e9f6; --ink:#0f1d3a; --muted:#66758c;
           --navy:#17254c; --navy-2:#1b2d5c; --blue:#2456e6; --blue-lo:#1b3f9e; --ok:#16a34a; --warn:#f5920b; --red:#e5484d; }

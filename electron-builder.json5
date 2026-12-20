@@ -20,7 +20,7 @@
   // Windows LegalCopyright, so leaving it implicit put an attribution on the binary that the
   // LICENSE it ships alongside does not make. Any other surface that renders this line must
   // repeat it byte-for-byte.
-  "copyright": "© 2026 无忧备课",
+  "copyright": "© 2026 无忧录课",
   // Declared explicitly, NOT to start publishing from CI — every build still passes
   // `--publish never`, which suppresses uploading only. What this turns on is the update
   // METADATA: `latest.yml` / `latest-mac.yml` / `latest-linux.yml`, the `.blockmap` used for
@@ -479,8 +479,8 @@
     "installerHeader": "build/installerHeader.bmp",
     "installerSidebar": "build/installerSidebar.bmp",
     "uninstallerSidebar": "build/installerSidebar.bmp",
-    "shortcutName": "无忧备课 · 录课",
-    "uninstallDisplayName": "无忧备课 · 录课"
+    "shortcutName": "无忧录课",
+    "uninstallDisplayName": "无忧录课"
   },
   // Microsoft Store packaging identity, from Partner Center's "Product identity" page
   // (Applications et jeux > OpenScreen > Product identity).

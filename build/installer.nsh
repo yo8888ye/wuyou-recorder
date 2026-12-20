@@ -1,10 +1,27 @@
-; 无忧备课 · 录课 的 NSIS 定制。
+; 无忧录课 的 NSIS 定制。
 ; 录课只是「无忧备课通」的一件工具，桌面版备课通以后会单独出包，所以安装位置
 ; 统一收进 WuyouBeike 根目录下的子目录，给未来的备课通主程序留出同级位置：
 ;   C:\Program Files\WuyouBeike\Recorder   ← 录课（本包）
 ;   C:\Program Files\WuyouBeike\Beike      ← 备课通桌面版（将来）
 ; 只改默认目录，不改 productName / appId：productName 决定 exe 名与更新包命名，
 ; appId 决定卸载注册表 GUID，两者一动，已在用的客户端就会装出第二份、更新链也断。
+
+; 本文件被 include 在脚本最前面（MUI2 还没进来），所以页面函数一律写在对应宏里，
+; 等 electron-builder 在 MUI2 之后 !insertmacro 展开时才定义 —— 那里 StartApp 才存在。
+;
+; 三个页面（欢迎 / 功能 / 完成）都是逐帧位图动画：每页 7 帧 339×314，页面起来后
+; 用 nsDialogs 的定时器每 220ms 换一帧，播完停在最后一帧（不循环，避免文字闪烁）。
+;   欢迎：柔光渐亮 + 截图卡浮起
+;   功能：六张卡片逐张点亮
+;   完成：对勾按描线进度画出 + 一圈扩散波纹
+
+!include "LogicLib.nsh"
+!include "nsDialogs.nsh"
+!include "WinMessages.nsh"
+
+Var wybBmp
+Var wybBmpOld
+Var wybFrame
 
 !macro customInit
   ; 默认目录无条件指向新路径。2.6.7 时这里带了一个「$INSTDIR\WuyouBeike.exe 存在就沿用
@@ -19,12 +36,109 @@
   ${EndIf}
 !macroend
 
-; 快捷方式从「无忧备课」改名为「无忧备课 · 录课」（录课只是备课通的一件工具，名字要带功能名）。
+; 快捷方式名改为「无忧录课」（3.5.18 及之前叫「无忧备课 · 录课」，更早叫「无忧备课」）。
 ; 旧卸载程序会按自己的清单删旧 .lnk，但万一它没跑到（换了安装模式、旧目录已手删），
-; 这里再兜一次，避免桌面同时躺着「无忧备课」和「无忧备课 · 录课」两个图标。
+; 这里再兜一次，避免桌面同时躺两个图标。
 !macro customInstall
   Delete "$DESKTOP\无忧备课.lnk"
   Delete "$SMPROGRAMS\无忧备课.lnk"
   Delete "$SMPROGRAMS\无忧备课\无忧备课.lnk"
   RMDir "$SMPROGRAMS\无忧备课"
+  Delete "$DESKTOP\无忧备课 · 录课.lnk"
+  Delete "$SMPROGRAMS\无忧备课 · 录课.lnk"
+  Delete "$SMPROGRAMS\无忧备课 · 录课\无忧备课 · 录课.lnk"
+  RMDir "$SMPROGRAMS\无忧备课 · 录课"
+!macroend
+
+
+; ----------------------------------------------------------------------------
+; 逐帧动画的三个零件
+; --------------------------------------------------------------------------
+
+; 把某页的 7 帧位图放进 $PLUGINSDIR
+!macro wybPageFrames IMGNAME
+  File /oname=${IMGNAME}_1.bmp "${BUILD_RESOURCES_DIR}\${IMGNAME}_1.bmp"
+  File /oname=${IMGNAME}_2.bmp "${BUILD_RESOURCES_DIR}\${IMGNAME}_2.bmp"
+  File /oname=${IMGNAME}_3.bmp "${BUILD_RESOURCES_DIR}\${IMGNAME}_3.bmp"
+  File /oname=${IMGNAME}_4.bmp "${BUILD_RESOURCES_DIR}\${IMGNAME}_4.bmp"
+  File /oname=${IMGNAME}_5.bmp "${BUILD_RESOURCES_DIR}\${IMGNAME}_5.bmp"
+  File /oname=${IMGNAME}_6.bmp "${BUILD_RESOURCES_DIR}\${IMGNAME}_6.bmp"
+  File /oname=${IMGNAME}_7.bmp "${BUILD_RESOURCES_DIR}\${IMGNAME}_7.bmp"
+!macroend
+
+; 定时器回调：换下一帧，到第 7 帧就停表（停表后停在末帧的完整画面上）
+!macro wybAnimTick TICKNAME IMGNAME
+  Function ${TICKNAME}
+    IntOp $0 $wybFrame + 1
+    StrCpy $wybFrame $0
+    ${If} $wybFrame > 7
+      ${NSD_KillTimer} ${TICKNAME}
+      Return
+    ${EndIf}
+    ${NSD_SetBitmap} $wybBmp "$PLUGINSDIR\${IMGNAME}_$wybFrame.bmp" $wybBmpOld
+  FunctionEnd
+!macroend
+
+; 页面主体：解图 + 建控件 + 起定时器 + 显示
+!macro wybAnimPage IMGNAME TICKNAME
+  InitPluginsDir
+  SetOutPath $PLUGINSDIR
+  !insertmacro wybPageFrames ${IMGNAME}
+
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+
+  ${NSD_CreateBitmap} 0 0 100% 100% ""
+  Pop $wybBmp
+  ; SS_CENTERIMAGE：位图不缩放、在控件里居中。页面区域比图宽时（窗口 503 宽、
+  ; 图 339 宽）图仍居中，不会偏到左上角；区域正好大小时严丝合缝。
+  ${NSD_AddStyle} $wybBmp 512
+  ${NSD_SetBitmap} $wybBmp "$PLUGINSDIR\${IMGNAME}_1.bmp" $wybBmpOld
+
+  StrCpy $wybFrame 1
+  ${NSD_CreateTimer} ${TICKNAME} 220
+  nsDialogs::Show
+  ${NSD_KillTimer} ${TICKNAME}
+!macroend
+
+
+; 一、欢迎页
+!macro customWelcomePage
+  Page custom wybWelcomePageCreate
+
+  Function wybWelcomePageCreate
+    !insertmacro wybAnimPage installerPageWelcome wybWelcomeTick
+  FunctionEnd
+
+  !insertmacro wybAnimTick wybWelcomeTick installerPageWelcome
+!macroend
+
+; 二、功能页（目录选完、开装之前）
+!macro customPageAfterChangeDir
+  Page custom wybFeaturePageCreate
+
+  Function wybFeaturePageCreate
+    !insertmacro wybAnimPage installerPageFeature wybFeatureTick
+  FunctionEnd
+
+  !insertmacro wybAnimTick wybFeatureTick installerPageFeature
+!macroend
+
+; 三、完成页：点「完成」直接启动软件
+!macro customFinishPage
+  Page custom wybFinishPageCreate wybFinishPageLeave
+
+  Function wybFinishPageCreate
+    !insertmacro wybAnimPage installerPageFinish wybFinishTick
+  FunctionEnd
+
+  !insertmacro wybAnimTick wybFinishTick installerPageFinish
+
+  ; 点「完成」就打开刚装好的程序；StartApp 是模板里的宏，静默升级时会自动补 --updated。
+  Function wybFinishPageLeave
+    !insertmacro StartApp
+  FunctionEnd
 !macroend

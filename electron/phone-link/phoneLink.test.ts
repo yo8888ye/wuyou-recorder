@@ -186,7 +186,7 @@ describe("phone link server", () => {
 			expect(server.info.urls[0]).toMatch(/^https:\/\/[^/]+:(\d+)\/p$/);
 			const page = await fetchInsecure(`https://127.0.0.1:${server.info.port}/p`);
 			expect(page.status).toBe(200);
-			expect(page.body).toContain("无忧备课 · 手机摄像头");
+			expect(page.body).toContain("无忧录课 · 手机摄像头");
 			expect(page.body).toContain("getUserMedia");
 			// 编辑端的信令走这条回环明文通道，不经过证书判定。
 			expect(server.info.loopbackPort).toBeGreaterThan(0);

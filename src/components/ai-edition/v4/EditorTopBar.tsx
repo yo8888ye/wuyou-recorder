@@ -442,7 +442,7 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 				className={`${styles.brand} ${styles.brandBtn}`}
 				aria-haspopup="menu"
 				aria-expanded={open}
-				aria-label="无忧备课·录课"
+				aria-label="无忧录课"
 				onClick={() => setOpen((v) => !v)}
 			>
 				{/* Decorative: the wordmark beside it already names the app — and, being the
@@ -453,7 +453,7 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 					draggable={false}
 					className={invertMark ? styles.brandMarkOnDark : undefined}
 				/>
-				<span className={styles.name}>无忧备课<span className={styles.nameSuffix}>· 录课</span></span>
+				<span className={styles.name}>无忧录课</span>
 				<ChevronDown size={13} className={styles.brandChevron} aria-hidden />
 			</button>
 			{open ? (
