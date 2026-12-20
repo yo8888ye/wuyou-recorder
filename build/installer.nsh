@@ -143,9 +143,16 @@ Var wybFrame
 
   !insertmacro wybAnimTick wybFinishTick installerPageFinish
 
-  ; 点「完成」就打开刚装好的程序；StartApp 是模板里的宏，静默升级时会自动补 --updated。
+  ; 点「完成」就打开刚装好的程序。
+  ; 不 insert 模板的 StartApp（common.nsh:123）：那个宏第一行是 `Var /GLOBAL startAppArgs`，
+  ; 而 installSection.nsh 已经展开过一次，再插一次就是 "variable startAppArgs already
+  ; declared"；$launchLink 也只是在 installSection 里才被赋值。所以这里自己发一次
+  ; ShellExecute，只依赖 $INSTDIR 与 APP_EXECUTABLE_FILENAME 这两个编译期就有的名字。
   Function wybFinishPageLeave
-    !insertmacro StartApp
+    ${If} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      HideWindow
+      ${StdUtils.ExecShellAsUser} $0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "open" ""
+    ${EndIf}
   FunctionEnd
 !macroend
 
