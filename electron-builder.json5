@@ -413,6 +413,19 @@
       "xdg-desktop-portal"
     ]
   },
+  // 双击 `.wybk` 就用无忧备课打开（Windows 写注册表、macOS 写 Info.plist）。
+  // 主进程侧的处理在 electron/main.ts 的 pickExternalProjectPath：首次启动从 argv 取，
+  // 已经开着程序时从 second-instance 的 argv 取，都走渲染层既有的「打开工程文件」流程。
+  "fileAssociations": [
+    {
+      "ext": "wybk",
+      "name": "无忧课工程",
+      "description": "无忧备课 · 录课工程文件",
+      "icon": "build/icon.ico",
+      "role": "Editor",
+      "mimeType": "application/x-wuyou-courseware"
+    }
+  ],
   "win": {
     "target": [
       "nsis"

@@ -254,6 +254,52 @@ process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL
 
 // Window references
 let mainWindow: BrowserWindow | null = null;
+
+/**
+ * 双击 `.wybk` / `.openscreen` 打开程序时，路径就在 argv 里。
+ *
+ * Windows 把文件路径作为普通参数交过来（`WuyouBeike.exe "C:\…\录课.wybk"`）；
+ * 已经开着程序时会把同样一条 argv 交给 `second-instance`。这里只做一件事：
+ * 认出来，交给渲染层走「打开工程文件」那条既有流程，而不是自己另开一套载入逻辑。
+ */
+const EXTERNAL_PROJECT_EXTENSIONS = [".wybk", ".openscreen"];
+
+function pickExternalProjectPath(argv: string[] | undefined): string | null {
+	for (const arg of argv ?? []) {
+		if (typeof arg !== "string" || !arg || arg.startsWith("-")) continue;
+		const lower = arg.toLowerCase();
+		if (EXTERNAL_PROJECT_EXTENSIONS.some((ext) => lower.endsWith(ext))) return arg;
+	}
+	return null;
+}
+
+let pendingExternalProjectPath: string | null = pickExternalProjectPath(process.argv);
+
+/** 把「双击打开的那个文件」交给编辑器；窗口还没加载完就等它加载完再给。 */
+function deliverPendingExternalProject(preferred?: BrowserWindow | null): void {
+	const filePath = pendingExternalProjectPath;
+	if (!filePath) return;
+	const candidates = [preferred, mainWindow, ...BrowserWindow.getAllWindows()].filter(
+		(candidate): candidate is BrowserWindow => Boolean(candidate) && !candidate?.isDestroyed(),
+	);
+	// 只发给编辑器窗口：录制条/HUD 窗口没有这条事件的处理方，发过去也是白发。
+	const target = candidates.find((window) => isEditorWindow(window)) ?? null;
+	if (!target) {
+		// 桌面上只剩录制条时（用户把编辑器关了），先开编辑器窗口，加载完再交文件。
+		createEditorWindowWrapper();
+		const opened = mainWindow;
+		if (!opened || opened.isDestroyed()) return;
+		opened.webContents.once("did-finish-load", () => deliverPendingExternalProject(opened));
+		return;
+	}
+	// 刻意不清空 pendingExternalProjectPath：事件若早于渲染层订阅而丢掉，渲染层
+	// 挂载时还会主动 take 一次。只有 take 成功时才算处理掉，两边都按路径去重。
+	const send = () => {
+		if (!target.isDestroyed()) target.webContents.send("open-project-path", filePath);
+	};
+	if (target.webContents.isLoading()) target.webContents.once("did-finish-load", send);
+	else send();
+}
 let sourceSelectorWindow: BrowserWindow | null = null;
 let countdownOverlayWindow: BrowserWindow | null = null;
 /** 录制中画笔的全屏透明层：懒建，off 时只是 hide。 */
@@ -287,11 +333,27 @@ function showMainWindow() {
 	createWindow();
 }
 
+// 渲染层挂载时来取一次：兜住「事件早于订阅」的那一小段时间。
+ipcMain.handle("take-external-project-path", () => {
+	const filePath = pendingExternalProjectPath;
+	pendingExternalProjectPath = null;
+	return filePath;
+});
+
+// 窗口一建好、加载完，就把双击打开的那个工程文件交给编辑器（见 deliverPendingExternalProject）。
+app.on("browser-window-created", (_event, window) => {
+	if (!pendingExternalProjectPath || !isEditorWindow(window)) return;
+	window.webContents.once("did-finish-load", () => deliverPendingExternalProject(window));
+});
+
 if (cliCommand) {
 	runCli(cliCommand);
 } else if (hasSingleInstanceLock) {
-	app.on("second-instance", () => {
+	app.on("second-instance", (_event, argv) => {
+		const opensPath = pickExternalProjectPath(argv);
+		if (opensPath) pendingExternalProjectPath = opensPath;
 		showMainWindow();
+		deliverPendingExternalProject();
 	});
 } else {
 	app.quit();

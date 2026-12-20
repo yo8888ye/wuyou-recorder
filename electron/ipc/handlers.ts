@@ -5639,12 +5639,26 @@ export function registerIpcHandlers(
 				return { success: false, message: "File not found" };
 			}
 			const content = await fs.readFile(filePath, "utf-8");
+			const raw = JSON.parse(content);
+			// 和「打开工程 → 浏览文件」同一条解包路：`.wybk` 的顶层是包，文档在 `document` 里。
+			// 双击打开走的就是这个函数，所以这里也必须解包，否则会把整个包当成文档交给编辑器。
+			const packed = isCoursewarePackage(raw) ? raw : null;
 			const project = await relinkProjectMedia(
 				// 工程包里的素材是相对工程文件写的，先补成绝对路径再交给 relinker 判断在不在。
-				absolutizeRelativeMedia(JSON.parse(content), path.dirname(filePath)),
+				absolutizeRelativeMedia(packed ? packed.document : raw, path.dirname(filePath)),
 				DEFAULT_RECORDINGS_DIR,
 			);
 			currentProjectPath = filePath;
+			if (packed) {
+				currentCoursewarePath = filePath;
+				// 分页先进内存镜像（视频不在本机时面板与页轨仍能显示页码），
+				// 视频在本地而旁边缺 sidecar 的按包里的补回去（已有的一律不动）。
+				clearSlideMarksMirror();
+				mirrorSlideMarksFromPackage(packed.sidecars ?? {});
+				void restorePackageSidecars(project, packed.sidecars ?? {});
+			} else {
+				currentCoursewarePath = null;
+			}
 			// A document the editor saved grants the media it declares, within the same trusted
 			// dirs as a legacy v2 project below: the recordings dir and the project's own dir.
 			// This file came from an arbitrary path, not from the editor's projects dir.

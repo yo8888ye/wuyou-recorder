@@ -595,6 +595,8 @@ interface Window {
 			message?: string;
 		}>;
 		clearCurrentVideoPath: () => Promise<{ success: boolean }>;
+		onOpenProjectPath: (callback: (filePath: string) => void) => () => void;
+		takeExternalProjectPath: () => Promise<string | null>;
 		saveCoursewarePackage: (
 			document: unknown,
 			suggestedName?: string,

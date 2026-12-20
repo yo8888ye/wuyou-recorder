@@ -1068,6 +1068,54 @@ export function NewEditorShell() {
 		[enqueueTimelineWrite, saveDocument, te],
 	);
 
+	/**
+	 * 双击 `.wybk` / `.openscreen` 打开程序时，主进程把路径送到这里。
+	 *
+	 * 走的是和「打开工程 → 浏览文件」同一套：`loadProjectFileFromPath` 解包 →
+	 * `importProjectFile` 收进工程库 → `loadProject` 打开。包里的分页/摄像头/光标
+	 * 由主进程在解包时补回，所以打开就有分页，不缺任何一步。
+	 */
+	const openProjectPackage = useCallback(
+		async (filePath: string) => {
+			try {
+				const result = await window.electronAPI?.loadProjectFileFromPath?.(filePath);
+				if (!result?.success || !result.project) {
+					toast.error("打不开这个工程文件", { description: filePath });
+					return;
+				}
+				const { projectId } = await importProjectFile(result.project, result.storedProjectId);
+				await loadProject(projectId);
+			} catch (err) {
+				toast.error("打不开这个工程文件", {
+					description: err instanceof Error ? err.message : String(err),
+				});
+			}
+		},
+		[loadProject],
+	);
+
+	// 同一条路径只开一次：主进程推事件和渲染层主动 take 可能同时命中。
+	const openedExternalPathRef = useRef<string | null>(null);
+	const openExternalProjectOnce = useCallback(
+		(filePath: string | null) => {
+			if (!filePath || openedExternalPathRef.current === filePath) return;
+			openedExternalPathRef.current = filePath;
+			void openProjectPackage(filePath);
+		},
+		[openProjectPackage],
+	);
+
+	useEffect(() => {
+		const unsubscribe = window.electronAPI?.onOpenProjectPath?.((filePath) => {
+			openExternalProjectOnce(filePath);
+		});
+		// 事件可能在挂载前就发出（窗口 did-finish-load 早于首轮 effect），这里补取一次。
+		void window.electronAPI
+			?.takeExternalProjectPath?.()
+			.then((filePath) => openExternalProjectOnce(filePath));
+		return () => unsubscribe?.();
+	}, [openExternalProjectOnce]);
+
 	const handleSelectProject = useCallback(
 		async (id: string) => {
 			try {

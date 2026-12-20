@@ -626,6 +626,14 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	/** 「保存项目」：存成 .wybk 自包含工程包（文档 + 分页/会话/光标 sidecar）。 */
 	saveCoursewarePackage: (document: unknown, suggestedName?: string) =>
 		ipcRenderer.invoke("save-courseware-package", document, suggestedName),
+	/** 取一次主进程记下的「双击打开的那个文件」，取到即清空（挂载时兜底用）。 */
+	takeExternalProjectPath: () => ipcRenderer.invoke("take-external-project-path") as Promise<string | null>,
+	/** 双击 `.wybk` 打开程序时，主进程把文件路径送进来（首次启动与「已开着程序」都走这条）。 */
+	onOpenProjectPath: (callback: (filePath: string) => void) => {
+		const listener = (_event: unknown, filePath: string) => callback(filePath);
+		ipcRenderer.on("open-project-path", listener);
+		return () => ipcRenderer.removeListener("open-project-path", listener);
+	},
 	loadProjectFile: (projectFolder?: string) => {
 		return ipcRenderer.invoke("load-project-file", projectFolder);
 	},
