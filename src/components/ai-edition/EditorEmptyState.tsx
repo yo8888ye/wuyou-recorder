@@ -14,6 +14,7 @@ import { AlertCircle, Circle, Film, FolderOpen, Upload, X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useScopedT } from "@/contexts/I18nContext";
+import { defaultProjectTitle } from "@/lib/ai-edition/projectTitle";
 import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
 import { importProjectFile } from "./importProjectFile";
 import styles from "./NewEditorShell.module.css";
@@ -52,7 +53,7 @@ export function EditorEmptyState({
 	const ensureProject = useCallback(async (): Promise<string | null> => {
 		const existing = useProjectStore.getState().projectId;
 		if (existing) return existing;
-		const doc = await createProject(`Project ${new Date().toLocaleString()}`);
+		const doc = await createProject(defaultProjectTitle());
 		return doc.project.id;
 	}, [createProject]);
 

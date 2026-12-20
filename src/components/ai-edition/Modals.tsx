@@ -9,6 +9,7 @@ import {
 	useState,
 } from "react";
 import type { CropRegion } from "@/components/video-editor/types";
+import { defaultProjectTitle } from "@/lib/ai-edition/projectTitle";
 import { useScopedT } from "@/contexts/I18nContext";
 import { type ClipRotation, clipRotation, turnCropRegion } from "@/lib/ai-edition/clipRotation";
 import type { AxcutClip } from "@/lib/ai-edition/schema";
@@ -565,7 +566,7 @@ interface NewProjectModalProps extends BaseModalProps {
 export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProps) {
 	const t = useScopedT("editor");
 	const tc = useScopedT("common");
-	const [title, setTitle] = useState(t("newProjectDialog.defaultTitle"));
+	const [title, setTitle] = useState(defaultProjectTitle());
 	const [template, setTemplate] = useState<StartingPoint>("import");
 	return (
 		<ModalShell
@@ -636,7 +637,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
 						type="button"
 						className={`${styles.btn} ${styles.btnPrimary}`}
 						onClick={() => {
-							onCreate(title.trim() || t("newProjectDialog.defaultTitle"), template);
+							onCreate(title.trim() || defaultProjectTitle(), template);
 							onClose();
 						}}
 					>

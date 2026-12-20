@@ -325,6 +325,22 @@ function isPathAllowed(filePath: string): boolean {
 	return getAllowedReadDirs().some((dir) => isPathWithinDir(resolved, dir));
 }
 
+/**
+ * 工程自己声明的素材：文件真的在磁盘上就当场批准。
+ *
+ * 打开以前的项目时，文档里写的路径可能落在「默认录制目录」之外（改过存放位置、从别的
+ * 机器拷过来、工程包里的 assets/ 被解到别处）。那种情况下 `isPathAllowed` 一律为 false，
+ * 于是旁边的 `<video>.slides.json` 读不到，分页整块消失——而用户明明什么都没动过。
+ * 素材路径来自 App 自己的文档，不是用户随手粘的字符串，这里按「文档即授权」处理。
+ */
+async function approveExistingMedia(filePath: string | null): Promise<boolean> {
+	if (!filePath || !hasAllowedImportMediaExtension(filePath)) return false;
+	const stats = await fs.stat(filePath).catch(() => null);
+	if (!stats?.isFile()) return false;
+	approveFilePath(filePath);
+	return true;
+}
+
 function resolveApprovedVideoPath(videoPath?: string | null): string | null {
 	const normalizedPath = normalizeVideoSourcePath(videoPath);
 	if (!normalizedPath) {
@@ -5177,7 +5193,7 @@ export function registerIpcHandlers(
 		projectData: unknown,
 		suggestedName?: string,
 		existingProjectPath?: string,
-		parent?: BrowserWindow | null,
+		_parent?: BrowserWindow | null,
 	): Promise<ProjectFileResult> {
 		try {
 			const trustedExistingProjectPath = isTrustedProjectPath(existingProjectPath)
@@ -5198,39 +5214,23 @@ export function registerIpcHandlers(
 				};
 			}
 
-			const safeName = (suggestedName || `project-${Date.now()}`).replace(/[^a-zA-Z0-9-_]/g, "_");
+			// 中文工程名要留着：只清掉路径分隔符和 Windows 不允许的字符。
+			const safeName = (suggestedName || `project-${Date.now()}` ).replace(/[\\/:*?"<>|]/g, "_");
 			const defaultName = safeName.endsWith(`.${PROJECT_FILE_EXTENSION}`)
 				? safeName
 				: `${safeName}.${PROJECT_FILE_EXTENSION}`;
 
-			const dialogOptions: Electron.SaveDialogOptions = {
-				title: mainT("dialogs", "fileDialogs.saveProject"),
-				defaultPath: path.join(RECORDINGS_DIR, defaultName),
-				filters: [
-					{
-						name: mainT("dialogs", "fileDialogs.openscreenProject"),
-						extensions: [PROJECT_FILE_EXTENSION],
-					},
-					{ name: "JSON", extensions: ["json"] },
-				],
-				properties: ["createDirectory", "showOverwriteConfirmation"],
-			};
-			const result = await showSaveDialogOver(parent, dialogOptions);
-
-			if (result.canceled || !result.filePath) {
-				return {
-					success: false,
-					canceled: true,
-					message: "Save project canceled",
-				};
-			}
-
-			await fs.writeFile(result.filePath, JSON.stringify(projectData, null, 2), "utf-8");
-			currentProjectPath = result.filePath;
+			// 「保存项目」不再弹系统保存对话框：编辑器里的工程本来就有自己的位置
+			// （工程库里那一份），这一份只是随手落到录制目录的副本。用户点一次保存
+			// 就该静默写完，而不是被问「存到哪个盘、叫什么名」。
+			const targetPath = path.join(RECORDINGS_DIR, defaultName);
+			await fs.mkdir(RECORDINGS_DIR, { recursive: true }).catch(() => undefined);
+			await fs.writeFile(targetPath, JSON.stringify(projectData, null, 2), "utf-8");
+			currentProjectPath = targetPath;
 
 			return {
 				success: true,
-				path: result.filePath,
+				path: targetPath,
 				message: "Project saved successfully",
 			};
 		} catch (error) {
@@ -5778,7 +5778,10 @@ export function registerIpcHandlers(
 	ipcMain.handle("slides-read-marks", async (_event, videoPath: string) => {
 		try {
 			const normalized = normalizeVideoSourcePath(videoPath);
-			if (!normalized || !isPathAllowed(normalized)) {
+			if (!normalized) {
+				return { success: false as const, error: "Video path has not been approved" };
+			}
+			if (!isPathAllowed(normalized) && !(await approveExistingMedia(normalized))) {
 				return { success: false as const, error: "Video path has not been approved" };
 			}
 			const file = await readSlideMarks(normalized);
@@ -5800,7 +5803,10 @@ export function registerIpcHandlers(
 		async (_event, videoPath: string, input: { atMs: number; index?: number; total?: number }) => {
 			try {
 				const normalized = normalizeVideoSourcePath(videoPath);
-				if (!normalized || !isPathAllowed(normalized)) {
+				if (!normalized) {
+					return { success: false as const, error: "Video path has not been approved" };
+				}
+				if (!isPathAllowed(normalized) && !(await approveExistingMedia(normalized))) {
 					return { success: false as const, error: "Video path has not been approved" };
 				}
 				const file = await addSlideMark(normalized, {
@@ -5827,7 +5833,10 @@ export function registerIpcHandlers(
 		async (_event, videoPath: string, input: { atMs: number }) => {
 			try {
 				const normalized = normalizeVideoSourcePath(videoPath);
-				if (!normalized || !isPathAllowed(normalized)) {
+				if (!normalized) {
+					return { success: false as const, error: "Video path has not been approved" };
+				}
+				if (!isPathAllowed(normalized) && !(await approveExistingMedia(normalized))) {
 					return { success: false as const, error: "Video path has not been approved" };
 				}
 				const file = await removeSlideMark(normalized, { atMs: Number(input?.atMs) || 0 });

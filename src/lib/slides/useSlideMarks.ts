@@ -25,7 +25,14 @@ export function useSlideMarks(): SlideMarksState {
 	const videoPath = useMemo(() => {
 		if (!document) return null;
 		const primary = document.assets.find((asset) => asset.id === document.project?.primaryAssetId);
-		const chosen = primary ?? document.assets.find((asset) => asset.kind === "video");
+		// 旧工程（3.5 之前写的 schema）里 assets[].kind 可能没落盘，只看 kind === "video"
+		// 会让整条录制被判成「没有视频」——页轨和分页面板一起消失。所以退到最后一条：
+		// 只要资产路径看着像视频就用它。
+		const chosen =
+			primary ??
+			document.assets.find((asset) => asset.kind === "video") ??
+			document.assets.find((asset) => /^\.(mp4|mov|m4v|webm|mkv)$/i.test(asset.originalPath ?? "") ) ??
+			document.assets[0];
 		return chosen?.originalPath ?? null;
 	}, [document]);
 

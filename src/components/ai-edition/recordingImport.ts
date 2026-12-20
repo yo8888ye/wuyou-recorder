@@ -16,6 +16,7 @@
 
 import type { CursorTelemetryPoint } from "@/components/video-editor/types";
 import { createId } from "@/lib/ai-edition/document/ids";
+import { defaultProjectTitle } from "@/lib/ai-edition/projectTitle";
 import { replacePageWithTake } from "@/lib/ai-edition/document/slideRetake";
 import { clipAwaitsProbedDuration } from "@/lib/ai-edition/document/timeline";
 import type { AxcutDocument } from "@/lib/ai-edition/schema";
@@ -386,7 +387,7 @@ export async function importPendingRecording(
 		const label = screenPath.split(/[\\/]/).pop() || "Recording";
 		const created = await useProjectStore
 			.getState()
-			.createProject(`Recording ${new Date().toLocaleString()}`);
+			.createProject(defaultProjectTitle());
 		if (pending) pending.projectId = created.project.id;
 		await useProjectStore.getState().addAsset(screenPath, label);
 		// Mark before the video element can fire `loadedmetadata`. The asset path is

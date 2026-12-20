@@ -14,6 +14,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import fs, { type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import { createId } from "../../src/lib/ai-edition/document/ids";
+import { defaultProjectTitle } from "../../src/lib/ai-edition/projectTitle";
 import { removeClip } from "../../src/lib/ai-edition/document/timeline";
 import {
 	type AxcutAsset,
@@ -524,7 +525,7 @@ export class DocumentService {
 		// Every new project comes through here — the New dialog, the empty state and a finished
 		// recording alike — so this is the one place it takes the user's look.
 		const doc: AxcutDocument = {
-			...createEmptyDocument({ projectId, title: title?.trim() || "Untitled Project" }),
+			...createEmptyDocument({ projectId, title: title?.trim() || defaultProjectTitle() }),
 			legacyEditor: await this.newProjectLook(),
 		};
 		await this.writeProject(doc);
