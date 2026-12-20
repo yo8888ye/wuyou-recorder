@@ -25,6 +25,15 @@ import {
 	isAxcutDocumentFile,
 	parseDocumentFile,
 } from "../../src/lib/ai-edition/schema";
+import {
+	COURSEWARE_FILE_EXTENSION,
+	clearSlideMarksMirror,
+	isCoursewarePackage,
+	mirrorSlideMarksFromPackage,
+	sidecarPathsForVideo,
+	slideMarksFromMirror,
+	writeCoursewarePackage,
+} from "../ai-edition/coursewarePackage";
 import type { ShaderEffectImageStore } from "../../src/lib/ai-edition/shaderEffects";
 import type { CliSourcesResult } from "../../src/lib/cliContracts";
 import { pickRecordingSource } from "../../src/lib/cliSourcePick";
@@ -5177,6 +5186,104 @@ export function registerIpcHandlers(
 		}
 	});
 
+	/**
+	 * 把包里的 sidecar 写回视频旁边。
+	 *
+	 * 只在磁盘上没有那一个文件时写：磁盘上的是录制当场写的，通常比包里新；用包覆盖它
+	 * 等于把用户后来补的页抹掉。
+	 */
+	async function restorePackageSidecars(
+		document: unknown,
+		sidecars: Record<string, unknown>,
+	): Promise<void> {
+		const assets =
+			(document && typeof document === "object"
+				? ((document as { assets?: unknown }).assets as unknown[])
+				: []) ?? [];
+		for (const asset of assets) {
+			const originalPath = (asset as { originalPath?: string })?.originalPath;
+			if (typeof originalPath !== "string" || !originalPath) continue;
+			const key = path.basename(originalPath);
+			const entry = sidecars[key] as
+				| { slides?: unknown; session?: unknown; cursor?: unknown }
+				| undefined;
+			if (!entry) continue;
+			const targets = sidecarPathsForVideo(originalPath);
+			for (const [kind, target] of Object.entries(targets) as [keyof typeof targets, string][]) {
+				const payload = entry[kind];
+				if (payload === undefined) continue;
+				if (await fs.stat(target).then(() => true, () => false)) continue;
+				await fs.writeFile(target, JSON.stringify(payload, null, 2), "utf-8").catch(() => undefined);
+			}
+		}
+	}
+
+	let currentCoursewarePath: string | null = null;
+
+	/**
+	 * 「保存项目」= 存成 `.wybk` 自包含工程包。
+	 *
+	 * 第一次弹对话框让用户起名、挑位置；之后同一个包直接静默覆盖，不再每按一次都问。
+	 * 包里带 document（剪辑、字幕、转录、素材引用）+ 视频旁的 sidecar（PPT 分页、
+	 * 摄像头会话、光标遥测），所以把这个文件拷到另一台机器、双击打开，分页和字幕一起回来。
+	 */
+	ipcMain.handle(
+		"save-courseware-package",
+		async (_event, document: unknown, suggestedName?: string) => {
+			try {
+				if (!document || typeof document !== "object") {
+					return { success: false as const, error: "No document to save" };
+				}
+				let targetPath = currentCoursewarePath;
+				const exists = targetPath
+					? await fs.stat(targetPath).then((s) => s.isFile(), () => false)
+					: false;
+				if (!targetPath || !exists) {
+					const safeName = (suggestedName || "录课")
+						.replace(/[\\/:*?"<>|]/g, "_")
+						.trim();
+					const defaultName = `${safeName || "录课"}.${COURSEWARE_FILE_EXTENSION}`;
+					const result = await showSaveDialogOver(
+						BrowserWindow.fromWebContents(_event.sender),
+						{
+							title: "保存工程文件",
+							defaultPath: path.join(
+								app.getPath("documents"),
+								PRODUCT_NAME,
+								defaultName,
+							),
+							filters: [
+								{ name: "无忧课工程", extensions: [COURSEWARE_FILE_EXTENSION] },
+								{ name: "JSON", extensions: ["json"] },
+							],
+							properties: ["createDirectory", "showOverwriteConfirmation"],
+						},
+					);
+					if (result.canceled || !result.filePath) {
+						return { success: false as const, canceled: true };
+					}
+					targetPath = result.filePath;
+					if (!targetPath.toLowerCase().endsWith(`.${COURSEWARE_FILE_EXTENSION}`)) {
+						targetPath = `${targetPath}.${COURSEWARE_FILE_EXTENSION}`;
+					}
+				}
+				const pack = await writeCoursewarePackage(targetPath, document);
+				currentCoursewarePath = targetPath;
+				approveFilePath(targetPath);
+				return {
+					success: true as const,
+					path: targetPath,
+					sidecars: Object.keys(pack.sidecars ?? {}).length,
+				};
+			} catch (error) {
+				return {
+					success: false as const,
+					error: error instanceof Error ? error.message : String(error),
+				};
+			}
+		},
+	);
+
 	ipcMain.handle(
 		"save-project-file",
 		async (event, projectData: unknown, suggestedName?: string, existingProjectPath?: string) => {
@@ -5446,9 +5553,9 @@ export function registerIpcHandlers(
 				filters: [
 					{
 						name: mainT("dialogs", "fileDialogs.openscreenProject"),
-						// All projects are `.openscreen`; `.axcut` is kept only so files
-						// written by older builds (pre-migration) still show up.
-						extensions: [PROJECT_FILE_EXTENSION, "axcut"],
+						// `.wybk` 是「保存项目」写出的自包含包（文档 + 分页/会话/光标），
+						// `.openscreen` 是老工程，`.axcut` 只为更早的文件还能被列出来。
+						extensions: [COURSEWARE_FILE_EXTENSION, PROJECT_FILE_EXTENSION, "axcut"],
 					},
 					{ name: "JSON", extensions: ["json"] },
 					{ name: mainT("dialogs", "fileDialogs.allFiles"), extensions: ["*"] },
@@ -5463,12 +5570,25 @@ export function registerIpcHandlers(
 
 			const filePath = result.filePaths[0];
 			const content = await fs.readFile(filePath, "utf-8");
+			const raw = JSON.parse(content);
+			// `.wybk` 的顶层是包，文档在 `document` 里，旁边还带着分页/会话/光标三类 sidecar。
+			const packed = isCoursewarePackage(raw) ? raw : null;
 			const project = await relinkProjectMedia(
 				// 工程包里的素材是相对工程文件写的，先补成绝对路径再交给 relinker 判断在不在。
-				absolutizeRelativeMedia(JSON.parse(content), path.dirname(filePath)),
+				absolutizeRelativeMedia(packed ? packed.document : raw, path.dirname(filePath)),
 				DEFAULT_RECORDINGS_DIR,
 			);
 			currentProjectPath = filePath;
+			if (packed) {
+				currentCoursewarePath = filePath;
+				// 分页先进内存镜像：视频不在本机时，分页面板和页轨也要能显示出页码。
+				clearSlideMarksMirror();
+				mirrorSlideMarksFromPackage(packed.sidecars ?? {});
+				// 视频在本地、旁边却没有 sidecar 的，按包里的补回去（已有的一律不动）。
+				void restorePackageSidecars(project, packed.sidecars ?? {});
+			} else {
+				currentCoursewarePath = null;
+			}
 			let session: RecordingSession | null = null;
 			try {
 				session = await getApprovedProjectSession(project, filePath);
@@ -5505,8 +5625,13 @@ export function registerIpcHandlers(
 			if (!filePath || typeof filePath !== "string") {
 				return { success: false, message: "Invalid file path" };
 			}
-			// Validate extension and readability
-			if (path.extname(filePath).toLowerCase() !== `.${PROJECT_FILE_EXTENSION}`) {
+			// Validate extension and readability. `.wybk` 是「无忧课」自包含工程包，
+			// `.openscreen` 是老的纯文档工程，两种都开。
+			const extension = path.extname(filePath).toLowerCase();
+			if (
+				extension !== `.${PROJECT_FILE_EXTENSION}` &&
+				extension !== `.${COURSEWARE_FILE_EXTENSION}`
+			) {
 				return { success: false, message: "Not an Openscreen project file" };
 			}
 			const stats = await fs.stat(filePath).catch(() => null);
@@ -5573,7 +5698,15 @@ export function registerIpcHandlers(
 			}
 
 			const content = await fs.readFile(currentProjectPath, "utf-8");
-			const project = JSON.parse(content);
+			const parsed = JSON.parse(content);
+			// 这里也可能是 `.wybk`：重开时文档在包里，不当成文档读会整份 load 失败。
+			const packed = isCoursewarePackage(parsed) ? parsed : null;
+			const project = packed ? packed.document : parsed;
+			if (packed) {
+				currentCoursewarePath = currentProjectPath;
+				clearSlideMarksMirror();
+				mirrorSlideMarksFromPackage(packed.sidecars ?? {});
+			}
 			setCurrentRecordingSessionState(await getApprovedProjectSession(project, currentProjectPath));
 			return {
 				success: true,
@@ -5785,6 +5918,11 @@ export function registerIpcHandlers(
 				return { success: false as const, error: "Video path has not been approved" };
 			}
 			const file = await readSlideMarks(normalized);
+			// 磁盘上没有（视频被移走 / 在另一台机器上）时，用工程包里带回来的那一份。
+			const mirrored = file ? null : slideMarksFromMirror(normalized);
+			if (!file && mirrored) {
+				return { success: true as const, file: mirrored as never, restoredFromProject: true };
+			}
 			return file ? { success: true as const, file } : { success: true as const, file: null };
 		} catch (err) {
 			return {

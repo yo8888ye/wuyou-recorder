@@ -595,6 +595,16 @@ interface Window {
 			message?: string;
 		}>;
 		clearCurrentVideoPath: () => Promise<{ success: boolean }>;
+		saveCoursewarePackage: (
+			document: unknown,
+			suggestedName?: string,
+		) => Promise<{
+			success: boolean;
+			path?: string;
+			sidecars?: number;
+			canceled?: boolean;
+			error?: string;
+		}>;
 		saveProjectFile: (
 			projectData: unknown,
 			suggestedName?: string,

@@ -623,6 +623,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	saveProjectFile: (projectData: unknown, suggestedName?: string, existingProjectPath?: string) => {
 		return ipcRenderer.invoke("save-project-file", projectData, suggestedName, existingProjectPath);
 	},
+	/** 「保存项目」：存成 .wybk 自包含工程包（文档 + 分页/会话/光标 sidecar）。 */
+	saveCoursewarePackage: (document: unknown, suggestedName?: string) =>
+		ipcRenderer.invoke("save-courseware-package", document, suggestedName),
 	loadProjectFile: (projectFolder?: string) => {
 		return ipcRenderer.invoke("load-project-file", projectFolder);
 	},

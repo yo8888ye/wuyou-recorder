@@ -1146,10 +1146,46 @@ export function NewEditorShell() {
 		[te],
 	);
 
+	/**
+	 * 「保存项目」两件事一起做：
+	 * 1. 存进工程库（列表里那一节课、撤销历史都靠它）；
+	 * 2. 存成 `.wybk` 自包含工程包——第一次弹对话框起名、选位置，之后同一个包静默覆盖。
+	 *    包里带剪辑/字幕/转录 + 视频旁的分页/摄像头/光标 sidecar，拷到另一台机器打开，
+	 *    分页和字幕一起回来。
+	 */
 	const handleSave = useCallback(async () => {
 		const doc = useProjectStore.getState().document;
 		if (!doc) return;
-		if (await saveDocument(doc, { history: true })) toast.success("Project saved");
+		const savedToLibrary = await saveDocument(doc, { history: true });
+		const api = window.electronAPI;
+		let packagePath: string | undefined;
+		if (api?.saveCoursewarePackage) {
+			try {
+				const started = Date.now();
+				const answer = await api.saveCoursewarePackage(doc, doc.project?.title);
+				if (answer.success) {
+					packagePath = answer.path;
+					if (!savedToLibrary) {
+						// 工程库那次失败（比如工程只读）也不挡这一份，用户手里至少要有个文件。
+						toast.success("工程文件已保存", {
+							description: `${packagePath}${answer.sidecars ? ` · 带 ${answer.sidecars} 份分页记录` : ""}`,
+						});
+						return;
+					}
+					toast.success("已保存", {
+						description: `${packagePath}${answer.sidecars ? ` · 带 ${answer.sidecars} 份分页记录` : ""}（${Math.round((Date.now() - started) / 100) / 10}s）`,
+					});
+					return;
+				}
+				if (answer.canceled) return;
+				toast.error("工程文件没能保存", { description: answer.error ?? "" });
+			} catch (err) {
+				toast.error("工程文件没能保存", {
+					description: err instanceof Error ? err.message : String(err),
+				});
+			}
+		}
+		if (savedToLibrary) toast.success("Project saved");
 	}, [saveDocument]);
 
 	// Native File menu (electron/main.ts) → v4 actions. The menu is shown via
