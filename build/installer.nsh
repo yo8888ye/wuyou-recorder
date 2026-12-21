@@ -115,9 +115,10 @@ Var wybFrame
 
   ${NSD_CreateBitmap} 0 0 100% 100% ""
   Pop $wybBmp
-  ; SS_CENTERIMAGE：位图不缩放、在控件里居中。页面区域比图宽时（窗口 503 宽、
-  ; 图 339 宽）图仍居中，不会偏到左上角；区域正好大小时严丝合缝。
-  ${NSD_AddStyle} $wybBmp 512
+  ; SS_REALSIZECONTROL(0x40)：位图按控件实际大小铺满。用 SS_CENTERIMAGE 时位图
+  ; 一像素不缩放，控件比图小时上下会被直接切掉（3.5.22 功能页标题就是这么被裁的）；
+  ; 铺满后无论页面区域是 503x215 还是略有出入，都不会再出现裁切。
+  ${NSD_AddStyle} $wybBmp 64
   ${NSD_SetBitmap} $wybBmp "$PLUGINSDIR\${IMGNAME}_1.bmp" $wybBmpOld
 
   StrCpy $wybFrame 1
