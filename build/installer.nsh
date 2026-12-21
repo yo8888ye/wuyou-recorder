@@ -26,6 +26,9 @@
 ; 更新包命名（那些走 APP_FILENAME / PRODUCT_FILENAME），所以可以安全覆盖。
 !macro customHeader
   Name "无忧录课"
+  ; 窗口左下角那行版本水印，模板 common.nsh:4 写的是 "${PRODUCT_NAME} ${VERSION}"，
+  ; 装完看到的还是「WuyouBeike 3.5.20」。这里覆盖成中文名，版本号跟着 VERSION 走。
+  BrandingText "无忧录课 ${VERSION}"
 !macroend
 
 ; 下面这些只服务安装向导的三页动画。electron-builder 生成卸载器时会把同一个脚本再
