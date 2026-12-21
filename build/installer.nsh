@@ -115,10 +115,11 @@ Var wybFrame
 
   ${NSD_CreateBitmap} 0 0 100% 100% ""
   Pop $wybBmp
-  ; SS_REALSIZECONTROL(0x40)：位图按控件实际大小铺满。用 SS_CENTERIMAGE 时位图
-  ; 一像素不缩放，控件比图小时上下会被直接切掉（3.5.22 功能页标题就是这么被裁的）；
-  ; 铺满后无论页面区域是 503x215 还是略有出入，都不会再出现裁切。
-  ${NSD_AddStyle} $wybBmp 64
+  ; SS_CENTERIMAGE(512)：位图 1:1、在控件里居中。位图必须按页面内容区实际大小出
+  ; （约 503x215），图比控件高就会被上下直接切掉——3.5.22 用 339x314 出帧，功能页
+  ; 标题就是这么被裁的；3.5.24 试过 SS_REALSIZECONTROL(0x40) 铺满，静态位图不绘制、
+  ; 整页变白，已回退。
+  ${NSD_AddStyle} $wybBmp 512
   ${NSD_SetBitmap} $wybBmp "$PLUGINSDIR\${IMGNAME}_1.bmp" $wybBmpOld
 
   StrCpy $wybFrame 1
