@@ -19,6 +19,15 @@
 !include "nsDialogs.nsh"
 !include "WinMessages.nsh"
 
+; 窗口标题和 NSIS 语言文件里的 $(^Name) 一起换成「无忧录课」。
+; 不这么做的话，标题栏写的是「WuyouBeike 安装」，安装进度页的副标题是
+; 「正在安装 WuyouBeike，请稍候」—— 全是 productName 的英文名。
+; Name 指令只喂 $(^Name) 与 $(^Caption) 这类字幕文案，不参与安装目录、exe 名、
+; 更新包命名（那些走 APP_FILENAME / PRODUCT_FILENAME），所以可以安全覆盖。
+!macro customHeader
+  Name "无忧录课"
+!macroend
+
 ; 下面这些只服务安装向导的三页动画。electron-builder 生成卸载器时会把同一个脚本再
 ; include 一遍，并预先定义 BUILD_UNINSTALLER —— 卸载器没有页面，变量没人引用，
 ; NSIS 就会报 warning 6001，而 electron-builder 把 warning 当错误（warning treated as
@@ -85,8 +94,12 @@ Var wybFrame
   FunctionEnd
 !macroend
 
-; 页面主体：解图 + 建控件 + 起定时器 + 显示
-!macro wybAnimPage IMGNAME TICKNAME
+; 页面主体：页头文案 + 解图 + 建控件 + 起定时器 + 显示
+; 自定义页不会自己生成页头文字，不设的话会沿用上一页的标题 —— 那一版用户看到的
+; 就是「安装选项 / 为哪位用户安装该应用？」「选定安装位置 / 选定 WuyouBeike 要安装的
+; 文件夹」残留在我们自己的动画页上，一眼看去跟没改一样。
+!macro wybAnimPage IMGNAME TICKNAME TITLE SUBTITLE
+  !insertmacro MUI_HEADER_TEXT "${TITLE}" "${SUBTITLE}"
   InitPluginsDir
   SetOutPath $PLUGINSDIR
   !insertmacro wybPageFrames ${IMGNAME}
@@ -116,7 +129,7 @@ Var wybFrame
   Page custom wybWelcomePageCreate
 
   Function wybWelcomePageCreate
-    !insertmacro wybAnimPage installerPageWelcome wybWelcomeTick
+    !insertmacro wybAnimPage installerPageWelcome wybWelcomeTick "开始安装" "装好一个工具，从备课到录课一条流程"
   FunctionEnd
 
   !insertmacro wybAnimTick wybWelcomeTick installerPageWelcome
@@ -127,7 +140,7 @@ Var wybFrame
   Page custom wybFeaturePageCreate
 
   Function wybFeaturePageCreate
-    !insertmacro wybAnimPage installerPageFeature wybFeatureTick
+    !insertmacro wybAnimPage installerPageFeature wybFeatureTick "无忧录课能做什么" "六件事，装完当天就能用"
   FunctionEnd
 
   !insertmacro wybAnimTick wybFeatureTick installerPageFeature
@@ -138,7 +151,7 @@ Var wybFrame
   Page custom wybFinishPageCreate wybFinishPageLeave
 
   Function wybFinishPageCreate
-    !insertmacro wybAnimPage installerPageFinish wybFinishTick
+    !insertmacro wybAnimPage installerPageFinish wybFinishTick "安装完成" "从第一节课开始录"
   FunctionEnd
 
   !insertmacro wybAnimTick wybFinishTick installerPageFinish

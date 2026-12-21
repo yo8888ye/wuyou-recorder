@@ -465,6 +465,17 @@
   },
   "nsis": {
     "oneClick": false,
+    // 3.5.20：perMachine 打开后，「为哪位用户安装该应用」这页不再出现；
+    // 目录页保留（可以自己选装到哪）。页面序列：
+    //   开始安装（我们的动画）→ 选择安装位置 → 无忧录课能做什么（我们的动画）
+    //   → 正在安装 → 安装完成（我们的动画）
+    // 默认位置由 build/installer.nsh 的 customInit 设为
+    // C:\Program Files\WuyouBeike\Recorder（32 位系统走 C:\Program Files）。
+    // 之前 perMachine=false 时，选了「所有用户」那一刻 multiUser.nsh 的
+    // setInstallModePerAllUsers 会把 $INSTDIR 重置成 C:\Program Files\WuyouBeike，
+    // customInit 里设的子目录被覆盖掉 —— 这就是上一版装完落在 WuyouBeike 根目录、
+    // 而不是 Recorder 子目录的原因。perMachine 打开后这条不再触发。
+    "perMachine": true,
     "allowToChangeInstallationDirectory": true,
     // 默认安装到 C:\Program Files\WuyouBeike\Recorder：录课是备课通的一件工具，
     // 根目录 WuyouBeike 留给将来的备课通桌面版，两者互为同级子目录。升级安装沿用
