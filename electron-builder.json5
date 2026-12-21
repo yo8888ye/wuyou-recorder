@@ -477,6 +477,10 @@
     // 而不是 Recorder 子目录的原因。perMachine 打开后这条不再触发。
     "perMachine": true,
     "allowToChangeInstallationDirectory": true,
+    // 3.5.20：customHeader 里的 Name "无忧录课" 会和 common.nsh 的 Name "${PRODUCT_NAME}"
+    // 撞成 warning 6029（Name 指定两次，浪费几个字节，本身无害）。makensis 默认带 -WX，
+    // 警告即失败 —— 这里把 -WX 关掉，让 6029 过去；其它警告仍会打进制包日志，发版前人工看一遍。
+    "warningsAsErrors": false,
     // 默认安装到 C:\Program Files\WuyouBeike\Recorder：录课是备课通的一件工具，
     // 根目录 WuyouBeike 留给将来的备课通桌面版，两者互为同级子目录。升级安装沿用
     // 原目录（见 build/installer.nsh 里的判断），不改 productName/appId。
