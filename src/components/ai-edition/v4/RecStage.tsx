@@ -519,7 +519,9 @@ export function RecStage({
 							<div className={styles.recPreviewPlaceholder}>
 								<MonitorSmartphone size={28} />
 								<span>{sourceLabel}</span>
-								<span className={styles.recPreviewHint}>{t("rec.turnOnCameraHint")}</span>
+								{/* 这一支是「摄像头没开」的预览位；真机上一进来摄像头默认是关的，
+								    所以这里要指的是「去选录什么」，写「开启摄像头」会把人引到错的开关上。 */}
+								<span className={styles.recPreviewHint}>{t("rec.chooseSourceHint")}</span>
 							</div>
 						)}
 						<div className={styles.recBadge}>

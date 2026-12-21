@@ -84,6 +84,17 @@ async function decodeRecording(filePath: string): Promise<AudioBuffer> {
 	}
 }
 
+/** 无声的录像：容器里根本没有音轨，或者音轨解不开。`decodeAudioData` 对这两种都只会
+ *  抛 Chromium 自带的英文 `EncodingError`（"Unable to decode audio data"），直接透给老师
+ *  看不懂，也不知道是自己点错了还是文件坏了。 */
+function isNoAudioDecodeError(error: unknown): boolean {
+	if (error instanceof DOMException && error.name === "EncodingError") return true;
+	const message = error instanceof Error ? error.message : String(error ?? "");
+	return /decode|decodeAudioData|EncodingError/i.test(message);
+}
+
+const NO_AUDIO_HINT = "这条录像没有音频轨道（是无声画面），没有可试听 / 可处理的声音";
+
 export function AudioPostPane() {
 	const document_ = useProjectStore((s) => s.document);
 	const saveDocument = useProjectStore((s) => s.saveDocument);
@@ -98,6 +109,9 @@ export function AudioPostPane() {
 	const [busy, setBusy] = useState("");
 	const [pct, setPct] = useState(0);
 	const [playing, setPlaying] = useState<"orig" | "post" | "">("");
+	// 试听 / 处理时才知道某条录像其实没有声音，记在本地，紧接着把按钮置灰：
+	// 同一条再点一次只会重复同一个失败。
+	const [silentIds, setSilentIds] = useState<Record<string, boolean>>({});
 	const audioCtxRef = useRef<AudioContext | null>(null);
 	const sourceRef = useRef<AudioBufferSourceNode | null>(null);
 
@@ -105,6 +119,16 @@ export function AudioPostPane() {
 		const ids = assets.filter((a) => checked[a.id] !== false).map((a) => a.id);
 		return ids;
 	}, [assets, checked]);
+
+	// 转录那次撞到过的「没有音轨」结论也复用：同一条录像不必再用一次解码去确认。
+	const isSilent = useCallback(
+		(asset: (typeof assets)[number]) =>
+			Boolean(silentIds[asset.id]) ||
+			asset.transcriptionFailure?.kind === "no-audio" ||
+			asset.transcriptionFailure?.kind === "unsupported-audio",
+		[silentIds],
+	);
+	const silentSelected = assets.filter((a) => selection.includes(a.id) && isSilent(a));
 
 	const setParam = (key: keyof AudioPostParams, value: number) => {
 		setParams((p) => ({ ...p, [key]: value }));
@@ -146,6 +170,10 @@ export function AudioPostPane() {
 				toast.error("这个工程里还没有录像");
 				return;
 			}
+			if (isSilent(asset)) {
+				toast.error(NO_AUDIO_HINT);
+				return;
+			}
 			setBusy("preview");
 			try {
 				const decoded = await decodeRecording(asset.originalPath);
@@ -166,12 +194,17 @@ export function AudioPostPane() {
 				sourceRef.current = src;
 				setPlaying(which);
 			} catch (error) {
-				toast.error(error instanceof Error ? error.message : "试听失败");
+				if (isNoAudioDecodeError(error)) {
+					setSilentIds((prev) => ({ ...prev, [asset.id]: true }));
+					toast.error(NO_AUDIO_HINT);
+				} else {
+					toast.error(error instanceof Error ? error.message : "试听失败");
+				}
 			} finally {
 				setBusy("");
 			}
 		},
-		[assets, selection, params, playing, stopPlayback],
+		[assets, selection, params, playing, stopPlayback, isSilent],
 	);
 
 	const restore = useCallback(async () => {
@@ -201,6 +234,14 @@ export function AudioPostPane() {
 			toast.error("这个版本缺少后期降噪的接口");
 			return;
 		}
+		const targets = selection.filter((id) => {
+			const asset = document_.assets.find((a) => a.id === id);
+			return asset ? !isSilent(asset) : false;
+		});
+		if (targets.length === 0) {
+			toast.error(NO_AUDIO_HINT);
+			return;
+		}
 		// 处理时也按停：跑 DSP 期间让时间轴继续播既吵又会跟新产物抢声。
 		stopPlayback();
 		if (useProjectStore.getState().playing) useProjectStore.getState().setPlaying(false);
@@ -209,7 +250,7 @@ export function AudioPostPane() {
 		const nextAssets = [...document_.assets];
 		let done = 0;
 		try {
-			for (const id of selection) {
+			for (const id of targets) {
 				const index = nextAssets.findIndex((a) => a.id === id);
 				if (index < 0) continue;
 				const asset = nextAssets[index];
@@ -217,7 +258,7 @@ export function AudioPostPane() {
 				const decoded = await decodeRecording(asset.originalPath);
 				const mono = mixdown(decoded);
 				const processed = await processAudioPost(mono, decoded.sampleRate, params, (p) => {
-					setPct((done + p.value) / selection.length);
+					setPct((done + p.value) / targets.length);
 				});
 				const result = await mux(asset.originalPath, encodeWav16(processed, decoded.sampleRate));
 				if (!result.success || !result.path) throw new Error(result.message ?? "合回音轨失败");
@@ -227,18 +268,19 @@ export function AudioPostPane() {
 					originalPath: result.path,
 				};
 				done += 1;
-				setPct(done / selection.length);
+				setPct(done / targets.length);
 			}
 			const ok = await saveDocument({ ...document_, assets: nextAssets }, { history: true });
 			if (!ok) throw new Error("工程保存失败");
 			toast.success(`已处理 ${done} 条录像，原声还在「还原原声」里`);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : "处理失败");
+			if (isNoAudioDecodeError(error)) toast.error(NO_AUDIO_HINT);
+			else toast.error(error instanceof Error ? error.message : "处理失败");
 		} finally {
 			setBusy("");
 			setPct(0);
 		}
-	}, [document_, selection, params, saveDocument, stopPlayback]);
+	}, [document_, selection, params, saveDocument, stopPlayback, isSilent]);
 
 	// 反过来也一样：用户在时间轴上按了播放，试听就停，否则又会两路声音叠在一起。
 	const timelinePlaying = useProjectStore((s) => s.playing);
@@ -248,6 +290,10 @@ export function AudioPostPane() {
 
 	const hasRestorable = Boolean(document_?.assets.some((a) => a.audioPostOriginalPath));
 	const processing = busy !== "" && busy !== "preview";
+	const previewAsset = assets.find((a) => selection.includes(a.id)) ?? assets[0];
+	const previewSilent = previewAsset ? isSilent(previewAsset) : false;
+	// 勾的全是无声录像时，「处理并应用」也没有意义：禁掉，并在下面写清原因。
+	const nothingToProcess = assets.length === 0 || (selection.length > 0 && silentSelected.length === selection.length);
 
 	return (
 		// 检查器这块是浮在时间轴上方的，本身不给滚动的话最后一段（试听）会被时间轴挡住。
@@ -306,8 +352,12 @@ export function AudioPostPane() {
 							>
 								{a.label}
 							</span>
-							<span style={{ fontSize: 12, color: "#6B7C9B" }}>
-								{a.audioPostOriginalPath ? "已处理" : Math.round(a.durationSec ?? 0) + " 秒"}
+							<span style={{ fontSize: 12, color: isSilent(a) ? "#B4690E" : "#6B7C9B" }}>
+								{isSilent(a)
+									? "无声画面 · 跳过"
+									: a.audioPostOriginalPath
+										? "已处理"
+										: Math.round(a.durationSec ?? 0) + " 秒"}
 							</span>
 						</label>
 					))
@@ -373,17 +423,36 @@ export function AudioPostPane() {
 			<section style={sectionStyle}>
 				<div style={sectionTitle}>试听（前 {PREVIEW_SECONDS} 秒）</div>
 				<div style={{ display: "flex", gap: 8 }}>
-					<button type="button" onClick={() => void preview("orig")} style={btnStyle}>
+					<button
+						type="button"
+						onClick={() => void preview("orig")}
+						disabled={previewSilent || busy !== ""}
+						style={{
+							...btnStyle,
+							opacity: previewSilent || busy !== "" ? 0.55 : 1,
+						}}
+					>
 						<Volume2 size={13} /> {playing === "orig" ? "先停一下" : "原始"}
 					</button>
 					<button
 						type="button"
 						onClick={() => void preview("post")}
-						style={{ ...btnStyle, borderColor: "#1B5CE0", color: "#1B5CE0" }}
+						disabled={previewSilent || busy !== ""}
+						style={{
+							...btnStyle,
+							borderColor: "#1B5CE0",
+							color: "#1B5CE0",
+							opacity: previewSilent || busy !== "" ? 0.55 : 1,
+						}}
 					>
 						<Volume2 size={13} /> {playing === "post" ? "先停一下" : "处理后"}
 					</button>
 				</div>
+				{previewSilent ? (
+					<div style={{ fontSize: 12.5, color: "#B4690E", marginTop: 8, lineHeight: 1.5 }}>
+						{NO_AUDIO_HINT}。想让录像有声音，录制时请在「录什么」里打开麦克风。
+					</div>
+				) : null}
 				<div style={{ fontSize: 12.5, color: "#6B7C9B", marginTop: 8, lineHeight: 1.5 }}>
 					处理后这一段会按当前参数跑一遍；觉得闷就把「保留底噪」往回拉，觉得吵就往 −26 dB 走。
 				</div>
@@ -393,8 +462,8 @@ export function AudioPostPane() {
 				<button
 					type="button"
 					onClick={() => void apply()}
-					disabled={processing || assets.length === 0}
-					style={{ ...primaryStyle, opacity: processing || assets.length === 0 ? 0.6 : 1 }}
+					disabled={processing || nothingToProcess}
+					style={{ ...primaryStyle, opacity: processing || nothingToProcess ? 0.6 : 1 }}
 				>
 					{processing ? <Loader2 size={14} className="animate-spin" /> : null}
 					<span style={{ marginLeft: processing ? 6 : 0 }}>

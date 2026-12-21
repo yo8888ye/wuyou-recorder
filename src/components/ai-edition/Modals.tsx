@@ -976,6 +976,11 @@ export function EditClipModal({
 		Math.abs(draftStart - clip.sourceStartSec) > 0.001 ||
 		Math.abs(draftEnd - (clip.sourceEndSec ?? 0)) > 0.001;
 	const hasChanges = hasTrimChanges || cropTouched || draftRotation !== clipRotation(clip);
+	// 「重置」回到的是素材本身：整段长度、不裁剪、不旋转。所以只要这条片段还带着
+	// 裁剪或旋转，即使对话框里的草稿一个字没动，它也有东西可重置——此前按
+	// hasChanges 判断，已有裁剪的片段一打开就是灰的，用户没有退回原画幅的出口。
+	const canReset =
+		hasChanges || Boolean(clip.cropRegion) || clipRotation(clip) !== 0 || Boolean(clip.sourceEndSec);
 	const clipSources = videoSources.filter((s) => s.id === clip.assetId);
 	const cropPreviewSource = clipSources[0] ?? null;
 
@@ -1155,19 +1160,21 @@ export function EditClipModal({
 	};
 
 	const handleReset = () => {
-		const end = clip.sourceEndSec ?? clip.sourceStartSec;
-		setDraftStart(clip.sourceStartSec);
+		// 回到素材的原始状态（不是回到「打开对话框时存的那个裁剪」）：整段、不裁剪、
+		// 不旋转。`cropTouched` 置真，应用时才会把裁剪显式写成 null（清掉原画幅之外
+		// 的那块），否则这里只是把草稿拨回原样、存盘的裁剪还留在工程里。
+		const end = assetDurationSec ?? clip.sourceEndSec ?? clip.sourceStartSec;
+		setDraftStart(0);
 		setDraftEnd(end);
-		setPlayheadSec((p) => Math.min(Math.max(p, clip.sourceStartSec), end));
-		setDraftRotation(clipRotation(clip));
-		const region = clip.cropRegion ?? IDENTITY_CROP;
-		const pct = cropDraftToPct(cropDraftFromRegion(shownCropRegion(clip)));
+		setPlayheadSec((p) => Math.min(Math.max(p, 0), end));
+		setDraftRotation(0);
+		const pct = cropDraftToPct(IDENTITY_CROP);
 		setCropXPct(pct.x);
 		setCropYPct(pct.y);
 		setCropWPct(pct.w);
 		setCropHPct(pct.h);
-		setCropRatio(detectRatio(region, videoAspectRatio));
-		setCropTouched(false);
+		setCropRatio(detectRatio(IDENTITY_CROP, videoAspectRatio));
+		setCropTouched(true);
 	};
 	const handleApply = () => {
 		const width = Math.max(0.01, Math.min(1, cropWPct / 100));
@@ -1214,7 +1221,7 @@ export function EditClipModal({
 						type="button"
 						className={`${styles.btn} ${styles.btnSecondary}`}
 						onClick={handleReset}
-						disabled={!hasChanges}
+						disabled={!canReset}
 					>
 						{t("editClipDialog.reset")}
 					</button>

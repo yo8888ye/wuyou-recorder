@@ -18,6 +18,7 @@ import {
 	Undo2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import logoMark from "@/assets/openscreen-mark.png";
 import { getBrandLogo, loadBrandLogo, subscribeBrandLogo } from "@/lib/brandLogo";
 import { cachedLogoInvert, measureLogoInvert } from "@/lib/logoContrast";
@@ -70,10 +71,8 @@ interface EditorTopBarProps {
 
 /** The update button's click. The main process answers at once; the dialogs or the restart that
  *  follow are its own. */
-function applyUpdate() {
-	void window.electronAPI?.applyUpdate?.().catch(() => {
-		// The main process logs and reports its own failures.
-	});
+function requestUpdate() {
+	return window.electronAPI?.applyUpdate?.();
 }
 
 const MODES: Array<{ id: EditorMode; labelKey: string }> = [
@@ -102,6 +101,23 @@ export function EditorTopBar({
 	const { isMac } = useShortcuts();
 	const savedLabel = dirty ? t("topbar.unsaved") : t("topbar.saved");
 	const updateBadge = useUpdateBadge();
+	// 点「更新」到系统对话框之间有一段空窗（per-machine 安装还要过一次 UAC），此前这一段
+	// 屏幕上看不到任何反应，像点了个死按钮。这里先给一句应用内的确认。
+	const [updateBusy, setUpdateBusy] = useState(false);
+	const installUpdate = () => {
+		if (updateBusy) return;
+		setUpdateBusy(true);
+		toast.info("正在准备更新", {
+			id: "app-update-start",
+			description: "马上会弹出系统提示，请点「是」允许安装；装好后程序会自动重启。",
+			duration: 8000,
+		});
+		void requestUpdate()
+			?.catch(() => {
+				toast.error("更新没能启动，请稍后再试一次");
+			})
+			.finally(() => setUpdateBusy(false));
+	};
 
 	// The AI agent panel (and its left-hand toggle) is gone: the bar opens on the
 	// brand now, so no fixed-width lead slot is reserved for a control that no
@@ -203,10 +219,13 @@ export function EditorTopBar({
 						type="button"
 						className={styles.updateBtn}
 						aria-label={tCommon("actions.updateTo", { version: updateBadge.version })}
-						onClick={applyUpdate}
+						onClick={installUpdate}
+						disabled={updateBusy}
 					>
 						<CircleArrowDown size={15} />
-						<span className={styles.updateLabel}>{tCommon("actions.update")}</span>
+						<span className={styles.updateLabel}>
+							{updateBusy ? "准备更新…" : tCommon("actions.update")}
+						</span>
 					</button>
 				</Tooltip>
 			) : null}

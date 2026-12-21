@@ -436,17 +436,30 @@ describe("EditClipModal rotation", () => {
 		expect(onApply).toHaveBeenCalledWith(20, 105, undefined, 180);
 	});
 
-	it("Reset restores the stored rotation", () => {
+	// 「重置」回的是素材本身，不是打开对话框时存的那个裁剪：这是 Clips 里唯一一个
+	// 能把已有裁剪退回原画幅的出口（此前它按「草稿有没有改动」禁用，带裁剪的片段
+	// 一进来就是灰的，用户没有回头路）。
+	it("Reset goes back to the source frame, not to the stored crop", () => {
 		renderTurned();
 
-		fireEvent.click(rotationButton("0°"));
 		expect(screen.getByRole("button", { name: "Reset" })).toBeEnabled();
 		fireEvent.click(screen.getByRole("button", { name: "Reset" }));
 
-		expect(rotationButton("180°")).toHaveAttribute("aria-pressed", "true");
-		expect(cropText()).toBe("40%, 50%, 50% × 30%");
-		expect(screen.getByRole("button", { name: "Reset" })).toBeDisabled();
-		expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+		expect(rotationButton("0°")).toHaveAttribute("aria-pressed", "true");
+		expect(cropText()).toBe("0%, 0%, 100% × 100%");
+		// 重置本身就是要落盘的一次改动，所以 Apply 必须可按。
+		expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled();
+	});
+
+	it("Reset keeps the stored crop reachable when the draft was edited", () => {
+		renderTurned();
+
+		fireEvent.click(rotationButton("0°"));
+		fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+
+		// 改完草稿再重置，回到的仍然是素材原画幅（旋转一并归零）。
+		expect(rotationButton("0°")).toHaveAttribute("aria-pressed", "true");
+		expect(cropText()).toBe("0%, 0%, 100% × 100%");
 	});
 
 	it("Apply converts a crop moved on the turned picture back to source coordinates", () => {

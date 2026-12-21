@@ -65,17 +65,17 @@ export interface ExportSettings {
 
 export const GIF_SIZE_PRESETS: Record<GifSizePreset, { maxHeight: number; label: string }> = {
 	// A README column is about 880 px wide: 854x480 fills it, and weighs a third of 720p.
-	small: { maxHeight: 480, label: "Small (480p)" },
-	medium: { maxHeight: 720, label: "Medium (720p)" },
-	large: { maxHeight: 1080, label: "Large (1080p)" },
-	original: { maxHeight: Infinity, label: "Original" },
+	small: { maxHeight: 480, label: "小 · 480p" },
+	medium: { maxHeight: 720, label: "中 · 720p" },
+	large: { maxHeight: 1080, label: "大 · 1080p" },
+	original: { maxHeight: Infinity, label: "原始尺寸" },
 };
 
 export const GIF_FRAME_RATES: { value: GifFrameRate; label: string }[] = [
-	{ value: 15, label: "15 FPS - Balanced" },
-	{ value: 20, label: "20 FPS - Smooth" },
-	{ value: 25, label: "25 FPS - Very smooth" },
-	{ value: 30, label: "30 FPS - Maximum" },
+	{ value: 15, label: "15 帧 · 体积小" },
+	{ value: 20, label: "20 帧 · 均衡" },
+	{ value: 25, label: "25 帧 · 顺滑" },
+	{ value: 30, label: "30 帧 · 最顺" },
 ];
 
 // Valid frame rates for validation

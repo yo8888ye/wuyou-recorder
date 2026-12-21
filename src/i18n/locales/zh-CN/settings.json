@@ -89,7 +89,7 @@
 		"shortcutsAndTips": "快捷键与提示",
 		"deleteAnnotation": "删除标注",
 		"fontStyle": "字体样式",
-		"defaultText": "你好",
+		"defaultText": "在这里输入文字",
 		"mosaicBlockSize": "马赛克块大小",
 		"blurColorBlack": "黑色",
 		"strokeWidth": "描边宽度：{{width}}px",

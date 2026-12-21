@@ -477,6 +477,23 @@ export function NewEditorShell() {
 		})();
 	}, [openProjectOpen]);
 
+	// 左栏那份项目清单只在「打开项目」弹窗里刷新过，所以一打开工程就看到「项目与录制 0 /
+	// 还没有项目」——列表本身是好的，只是没人去取。工程一换、名字一改，这里补一次。
+	useEffect(() => {
+		let alive = true;
+		void (async () => {
+			try {
+				const next = await nativeBridgeClient.aiEdition.listProjects();
+				if (alive) setProjectSummaries(next);
+			} catch {
+				// 左栏不是关键路径：取不到就保持现状，不弹错。
+			}
+		})();
+		return () => {
+			alive = false;
+		};
+	}, [projectId, document?.project.id, document?.project.title]);
+
 	// Auto-load project recording session on mount
 	useEffect(() => {
 		if (initRef.current) return;
