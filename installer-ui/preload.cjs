@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('inst', {
   openApp: (p) => ipcRenderer.invoke('open-app', p),
   winAction: (a) => ipcRenderer.invoke('win-action', a),
   onProgress: (cb) => ipcRenderer.on('install-progress', (_e, d) => cb(d)),
+  onPhase: (cb) => ipcRenderer.on('install-phase', (_e, d) => cb(d)),
   onDone: (cb) => ipcRenderer.on('install-done', (_e, d) => cb(d)),
 });

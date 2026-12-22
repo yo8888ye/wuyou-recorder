@@ -236,7 +236,7 @@ button{font-family:inherit}
 
 <script>
 const $ = (s) => document.querySelector(s);
-let state = { page: 1, dir: 'C:\\Program Files\\WuyouBeike\\Recorder', agree: true, version: '', installing: false };
+let state = { page: 1, dir: 'C:\\Program Files\\WuyouBeike\\Recorder', agree: true, version: '', installing: false, busy: false };
 
 const STEPS = {
   1: [0, 0, 0, 0], 2: [1, 2, 0, 0], 3: [1, 1, 2, 0], 4: [1, 1, 1, 2],
@@ -253,7 +253,7 @@ function renderButtons() {
   const b = $('#btns');
   if (state.page === 1) b.innerHTML = `<button class="b2" data-act="close">取消</button><button class="b1" data-act="next">下一步</button>`;
   if (state.page === 2) b.innerHTML = `<button class="b2" data-act="back">上一步</button><button class="b1" data-act="install">开始安装</button>`;
-  if (state.page === 3) b.innerHTML = `<button class="b2" data-act="abort">取消</button>`;
+  if (state.page === 3) b.innerHTML = `<button class="b2" data-act="abort">取消</button><button class="b1" data-act="retry">重新安装</button>`;
   if (state.page === 4) b.innerHTML = `<button class="b2" data-act="dir">查看安装目录</button><button class="b1" data-act="open">打开无忧录课</button>`;
   b.querySelectorAll('button').forEach((x) => (x.onclick = () => act(x.dataset.act)));
 }
@@ -274,12 +274,16 @@ async function act(a) {
   if (a === 'dir') return window.inst.openTarget(state.dir);
   if (a === 'open') { window.inst.openApp(state.dir); return; }
   if (a === 'abort') { await window.inst.cancelInstall(); $('#hint3').textContent = '已取消，安装可能留下半成品，请重新运行安装程序。'; return; }
-  if (a === 'install') {
+  if (a === 'install' || a === 'retry') {
+    if (state.busy) return;
     $('#pl2dir').textContent = state.dir;
     show(3);
-    $('#hint3').textContent = '接下来会弹一次系统授权（UAC），点「是」即可，界面会自己继续走。';
+    state.busy = true;
+    $('#hint3').textContent = '正在准备安装，必要时会先关闭正在运行的旧版本…';
+    $('#pfill').style.width = '0%';
+    $('#pnum').firstChild.textContent = '0 ';
     const r = await window.inst.startInstall(state.dir);
-    if (!r.ok) $('#hint3').textContent = r.error;
+    if (!r.ok) { state.busy = false; $('#hint3').textContent = r.error; }
   }
 }
 
@@ -315,7 +319,12 @@ window.inst.onProgress(({ ratio }) => {
   });
 });
 
-window.inst.onDone(({ ok, dir }) => {
+window.inst.onPhase(({ text }) => {
+  if (text) $('#hint3').textContent = text;
+});
+
+window.inst.onDone(({ ok, dir, code }) => {
+  state.busy = false;
   if (ok) {
     state.dir = dir;
     $('#hint3').textContent = '';
@@ -325,8 +334,12 @@ window.inst.onDone(({ ok, dir }) => {
     ['ok1', 'ok2', 'ok3', 'ok4'].forEach((k) => ($('#' + k).className = 'ok done'));
     setTimeout(() => show(4), 700);
   } else {
-    $('#hint3').textContent = '安装没有完成（可能是取消了系统授权）。重新运行安装程序即可，不会留下半个软件。';
+    $('#hint3').textContent =
+      code === 2
+        ? '旧版本的文件没能卸掉（通常是它还在运行或被安全软件占用）。已尝试自动关闭，请退出「无忧录课」后点「开始安装」重试。'
+        : '安装没有完成（可能是取消了系统授权，或被安全软件拦截）。重新运行安装程序即可，不会留下半个软件。';
   }
+  renderButtons();
 });
 
 /* 演示进度（仅用于截图/设计走查） */
