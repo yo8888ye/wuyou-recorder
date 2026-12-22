@@ -21,8 +21,8 @@
     "icon": "build/icon.ico",
     "artifactName": "WuyouInstaller-${version}-x64.${ext}"
   },
-  // 外壳自己不提权：只有「开始安装」那一步用 runas 跑 NSIS，UAC 只弹一次。
-  "requestExecutionLevel": "user",
+  // 外壳自己不提权：exe 用默认 asInvoker，只有「开始安装」那一步用 runas 跑 NSIS，UAC 只弹一次。
+  // （只有 portable 目标有 requestExecutionLevel 这个开关，nsis 目标靠下面的 perMachine 决定。）
   "nsis": {
     // 一键式：不弹老式向导（那正是我们要摆脱的东西），装完自动启动我们的自绘窗口。
     "oneClick": true,
