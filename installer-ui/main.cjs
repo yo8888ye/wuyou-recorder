@@ -196,10 +196,16 @@ function startInstall(dir) {
   const ps = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(psScript, 'utf16le').toString('base64')];
   // 上面这串要用管理员身份跑：Node 自己不能提权，所以外面再套一层（非提权）PowerShell 来 RunAs，
   // 并把内层的退出码透传回来。
+  // 注意：用户在 UAC 上点「否」时 Start-Process 会抛错、$p 为空，原来那句「exit $p.ExitCode」
+  // 会变成 exit 空值 → 退出码 0，界面就误报「装好了」。这里必须显式捕获，返回 1223（用户取消）。
   const outer = [
-    `$p = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','${ps[3]}') -Verb RunAs -Wait -PassThru`,
-    `exit $p.ExitCode`,
-  ].join('; ');
+    `$ErrorActionPreference = 'Stop'`,
+    `try {`,
+    `  $p = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','${ps[3]}') -Verb RunAs -Wait -PassThru`,
+    `  if ($null -eq $p) { exit 1223 }`,
+    `  exit $p.ExitCode`,
+    `} catch { exit 1223 }`,
+  ].join('\n');
 
   sendPhase('等待系统授权（UAC）…');
   installChild = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(outer, 'utf16le').toString('base64')], {
@@ -214,7 +220,9 @@ function startInstall(dir) {
     win && win.webContents.send('install-done', { ok: code === 0, code, dir: target });
   });
 
-  // 进度：按目标目录已写入字节估算（NSIS 静默模式没有进度输出）
+  // 进度：NSIS 静默模式没有进度输出，只能看目录。覆盖安装时旧文件本来就在，
+  // 直接数总字节会一路 100%，所以只累计「这次开始之后被写过的文件」的字节。
+  const t0 = Date.now() - 1000;
   const timer = setInterval(() => {
     if (!installing) { clearInterval(timer); return; }
     let bytes = 0;
@@ -223,7 +231,12 @@ function startInstall(dir) {
         for (const e of fs.readdirSync(d, { withFileTypes: true })) {
           const p = path.join(d, e.name);
           if (e.isDirectory()) walk(p);
-          else { try { bytes += fs.statSync(p).size; } catch {} }
+          else {
+            try {
+              const st = fs.statSync(p);
+              if (st.mtimeMs >= t0) bytes += st.size;
+            } catch {}
+          }
         }
       };
       if (fs.existsSync(target)) walk(target);
