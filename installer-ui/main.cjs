@@ -152,15 +152,39 @@ function startInstall(dir) {
 
   installing = true;
   const target = dir || DEFAULT_DIR;
-  // -PassThru + exit $p.ExitCode：把 NSIS 的真实退出码带回来，否则 PowerShell 一律返回 0，
-  // 失败也当成功，界面直接跳“完成”。
-  const ps = [
-    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-    `$p = Start-Process -FilePath '${exe}' -ArgumentList '/S','/D=${target}' -Verb RunAs -Wait -PassThru; exit $p.ExitCode`,
-  ];
+  // 提权只弹一次，里面按顺序做三件事：
+  // 1) 收掉还在跑的主程序（进程占着文件，卸载/覆盖都会失败）；
+  // 2) 先摘掉旧版主程序留在系统里的「卸载登记」（UninstallString 指向 WuyouBeike 的那些）。
+  //    原因：NSIS 包更新时会先去跑旧版卸载器，而这台机器上旧卸载器实际返回 2、
+  //    什么都删不掉，于是弹出「Failed to uninstall old application files…: 2」直接中断。
+  //    摘掉登记后安装包就跳过卸载器、直接覆盖写入，装完仍然是正常的一份程序。
+  // 3) 跑载荷并把 NSIS 的真实退出码带回来（-PassThru + exit $p.ExitCode）。
+  const q = (s) => s.replace(/'/g, "''");
+  const psScript = [
+    `$ErrorActionPreference = 'SilentlyContinue'`,
+    `Get-Process -Name WuyouBeike | Stop-Process -Force`,
+    `Start-Sleep -Milliseconds 1500`,
+    `foreach ($r in 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall') {`,
+    `  Get-ChildItem -LiteralPath $r | ForEach-Object {`,
+    `    $u = (Get-ItemProperty -LiteralPath $_.PSPath).UninstallString`,
+    `    if ($u -like '*WuyouBeike*') { Remove-Item -LiteralPath $_.PSPath -Recurse -Force }`,
+    `  }`,
+    `}`,
+    `$p = Start-Process -FilePath '${q(exe)}' -ArgumentList @('/S', '/D=${q(target)}') -Wait -PassThru`,
+    `exit $p.ExitCode`,
+  ].join('\n');
+  const ps = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(psScript, 'utf16le').toString('base64')];
+  // 上面这串要用管理员身份跑：Node 自己不能提权，所以外面再套一层（非提权）PowerShell 来 RunAs，
+  // 并把内层的退出码透传回来。
+  const outer = [
+    `$p = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','${ps[3]}') -Verb RunAs -Wait -PassThru`,
+    `exit $p.ExitCode`,
+  ].join('; ');
 
   sendPhase('等待系统授权（UAC）…');
-  installChild = spawn('powershell.exe', ps, { windowsHide: true });
+  installChild = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(outer, 'utf16le').toString('base64')], {
+    windowsHide: true,
+  });
 
   let finished = false;
   installChild.on('exit', (code) => {
