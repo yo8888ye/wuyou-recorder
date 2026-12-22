@@ -214,6 +214,10 @@
 		"paneHelp": "Eén doorlopende opname, op elke diawissel in pagina’s gesneden. Elke rij is een pagina: klik springt daarheen, ↻ neemt alleen die pagina opnieuw op (de rest blijft), 🗑 verwijdert alleen de paginamarkering, geen beeld. Is de presentatie nooit herkend, gebruik „Hier een pagina markeren” bij de afspeelkop.",
 		"paneTip": "Rij klikken = naar die pagina · ↻ deze pagina opnieuw opnemen · 🗑 alleen de markering weg",
 		"armed": "Klaar: pagina {{index}} opnieuw opnemen",
-		"playPage": "Deze pagina afspelen"
+		"playPage": "Deze pagina afspelen",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

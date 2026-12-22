@@ -214,6 +214,10 @@
 		"paneHelp": "Eine durchgehende Aufnahme, an jedem Folienwechsel in Seiten geschnitten. Jede Zeile ist eine Seite: Klick springt dorthin, ↻ nimmt nur diese Seite neu auf (die anderen bleiben), 🗑 entfernt nur die Seitenmarke, kein Bild. Wurde die Präsentation nie erkannt, hilft „Hier eine Seite markieren“ an der Abspielposition.",
 		"paneTip": "Zeile klicken = dorthin springen · ↻ diese Seite neu aufnehmen · 🗑 nur die Marke löschen",
 		"armed": "Vorgemerkt: Seite {{index}} neu aufnehmen",
-		"playPage": "Diese Seite abspielen"
+		"playPage": "Diese Seite abspielen",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

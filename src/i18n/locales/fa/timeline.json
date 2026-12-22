@@ -214,6 +214,10 @@
 		"paneHelp": "یک ضبط پیوسته که در هر تغییر اسلاید به صفحهها بریده شده است. هر ردیف یک صفحه است: کلیک شما را به آنجا میبرد، ↻ فقط همان صفحه را دوباره ضبط میکند (بقیه دستنخورده میمانند)، 🗑 فقط نشانهٔ صفحه را برمیدارد، حتی یک فریم تصویر. اگر اسلایدها هرگز شناسایی نشدند، از «اینجا یک صفحه ثبت کن» در محل سر پخش استفاده کنید.",
 		"paneTip": "کلیک روی ردیف = رفتن به آن صفحه · ↻ ضبط دوبارهٔ این صفحه · 🗑 فقط برداشتن نشانه",
 		"armed": "ثبت شد: در انتظار ضبط دوبارهٔ صفحهٔ {{index}}",
-		"playPage": "پخش این صفحه"
+		"playPage": "پخش این صفحه",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

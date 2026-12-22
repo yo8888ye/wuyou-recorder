@@ -214,6 +214,10 @@
 		"paneHelp": "Uma gravação contínua, cortada em páginas a cada troca de slide. Cada linha é uma página: o clique leva até ela, ↻ regrava só essa página (as outras ficam), 🗑 remove apenas a marca da página, não um quadro. Se a apresentação nunca foi detectada, use «Marcar uma página aqui» na cabeça de reprodução.",
 		"paneTip": "Clique na linha = ir para essa página · ↻ regravar esta página · 🗑 remove só a marca",
 		"armed": "Na fila: regravar a página {{index}}",
-		"playPage": "Reproduzir esta página"
+		"playPage": "Reproduzir esta página",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

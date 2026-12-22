@@ -1,4 +1,14 @@
-import { BookmarkPlus, Play, RotateCcw, Scissors, TimerReset, Trash2, X } from "lucide-react";
+import {
+	BookmarkPlus,
+	Camera,
+	CameraOff,
+	Play,
+	RotateCcw,
+	Scissors,
+	TimerReset,
+	Trash2,
+	X,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { toFileUrl } from "@/components/video-editor/projectPersistence";
@@ -6,18 +16,23 @@ import { useScopedT } from "@/contexts/I18nContext";
 import { createId } from "@/lib/ai-edition/document/ids";
 import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
 import { useSequentialTimelineOps } from "@/lib/ai-edition/store/useSequentialTimelineOps";
+import {
+	cameraVisibleAt,
+	DEFAULT_CAMERA_FX,
+	setCameraVisibleAt,
+} from "@/lib/ai-edition/timeline/cameraVisibility";
 import { mergeCloseCuts } from "@/lib/ai-edition/timeline/cut-breath";
+import { formatSec } from "@/lib/ai-edition/timeline/format";
 import {
 	trimAppliesToClip,
 	ventilateTimelineSpanToTrims,
 } from "@/lib/ai-edition/timeline/trim-mapping";
-import { formatSec } from "@/lib/ai-edition/timeline/format";
-import { requestPagePlay } from "@/lib/ai-edition/ui/pagePlayback";
 import {
 	type FacetRequest,
 	subscribeFacetRequest,
 	takePendingFacetRequest,
 } from "@/lib/ai-edition/ui/facetRequest";
+import { requestPagePlay } from "@/lib/ai-edition/ui/pagePlayback";
 import { slidePageAt } from "@/lib/slides/slideMarks";
 import { useSlideMarks } from "@/lib/slides/useSlideMarks";
 import styles from "./v4/SlidePages.module.css";
@@ -93,7 +108,11 @@ export function SlidePageStrip() {
 				}> = [];
 				for (const span of spans) {
 					if (span.endSec - span.startSec < 0.05) continue;
-					const ranges = ventilateTimelineSpanToTrims(span.startSec, span.endSec, doc.timeline.clips);
+					const ranges = ventilateTimelineSpanToTrims(
+						span.startSec,
+						span.endSec,
+						doc.timeline.clips,
+					);
 					for (const range of ranges) {
 						const merged = mergeCloseCuts(
 							{ startSec: range.sourceStartSec, endSec: range.sourceEndSec },
@@ -189,6 +208,37 @@ export function SlidePageStrip() {
 		setArmedPage(null);
 	};
 
+	/**
+	 * 这一页开头有没有人像。
+	 *
+	 * 布局切换是按片段算的，空文档/坏档里没有 clips 就没法算——那种工程本来也没有
+	 * 分页可谈，按默认「有画面」处理，不让面板因为一个算不出来的值整块炸掉。
+	 */
+	const cameraShownOnPage = (sec: number) =>
+		document?.timeline ? cameraVisibleAt(document, sec) : true;
+
+	/**
+	 * 这一页要不要显示摄像头人像。
+	 *
+	 * 摄像头的显隐本来就不是一个开关，而是时间轴上的布局切换（`no-webcam` 那段），
+	 * 预览和导出共用同一份数据——所以这里不做第二个"页级开关"，而是**在这一页的头尾
+	 * 各写一个布局切换**：从页首起按目标状态，到页尾再恢复成它原本的状态。
+	 * 这样点一下的效果严格限制在这一页，下一页不会跟着被改。
+	 */
+	const togglePageCamera = async (page: { startSec: number; endSec: number }) => {
+		if (!document?.timeline) return;
+		const visibleNow = cameraShownOnPage(page.startSec);
+		const target = !visibleNow;
+		// 页尾之后原本是什么状态：从页首往后改之前先记下来，改完在页尾补一刀还原。
+		const tailVisible = cameraShownOnPage(page.endSec);
+		let next = setCameraVisibleAt(document, page.startSec, target, DEFAULT_CAMERA_FX);
+		if (next === document) return;
+		if (tailVisible !== target) {
+			next = setCameraVisibleAt(next, page.endSec, tailVisible, DEFAULT_CAMERA_FX);
+		}
+		await saveDocument(next, { history: true });
+	};
+
 	// 时间轴上「点页段」/「右键重录」在这里落地：定位 + 必要的挂号。
 	// 依赖里带 pages 与 arm，是因为请求发出的时刻列表可能已经变了（刚删过一页）。
 	useEffect(() => {
@@ -255,7 +305,8 @@ export function SlidePageStrip() {
 							<span className={styles.cutText}>
 								暂停 {pauses.length} 次 · 共{" "}
 								{formatSec(
-									pauses.reduce((sum, span) => sum + Math.max(0, span.atMs - span.fromMs), 0) / 1000,
+									pauses.reduce((sum, span) => sum + Math.max(0, span.atMs - span.fromMs), 0) /
+										1000,
 								)}
 							</span>
 							<button type="button" className={styles.cutBtn} onClick={tightenPauses}>
@@ -344,6 +395,39 @@ export function SlidePageStrip() {
 								<span className={styles.pageNote}>
 									{page.notes ?? page.title ?? formatSec(page.endSec - page.startSec)}
 								</span>
+								{/* 这一页要不要露人像：摄像头图标亮着=这一页有画面，灰=这一页只有屏幕。
+								    点一下就在页首/页尾各写一个布局切换，只影响这一页（见 togglePageCamera）。 */}
+								<button
+									type="button"
+									className={[
+										styles.camera,
+										cameraShownOnPage(page.startSec) ? styles.cameraOn : styles.cameraOff,
+									]
+										.filter(Boolean)
+										.join(" ")}
+									data-testid="slide-page-camera"
+									title={`${
+										cameraShownOnPage(page.startSec)
+											? t("slidePage.cameraOnTip")
+											: t("slidePage.cameraOffTip")
+									}`}
+									aria-label={
+										cameraShownOnPage(page.startSec)
+											? t("slidePage.cameraOn")
+											: t("slidePage.cameraOff")
+									}
+									aria-pressed={cameraShownOnPage(page.startSec)}
+									onClick={(event) => {
+										event.stopPropagation();
+										void togglePageCamera(page);
+									}}
+								>
+									{cameraShownOnPage(page.startSec) ? (
+										<Camera size={12} aria-hidden />
+									) : (
+										<CameraOff size={12} aria-hidden />
+									)}
+								</button>
 								<button
 									type="button"
 									className={styles.retake}

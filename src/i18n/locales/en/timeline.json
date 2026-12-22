@@ -212,8 +212,12 @@
 		"marked": "{{count}} pages marked",
 		"markNowHint": "When the slideshow page cannot be read: after finishing a slide, press this to mark the page in this take",
 		"paneHelp": "One continuous recording, cut into pages wherever the slides changed. Each row is a page: click it to jump there; ↻ re-records only that page, leaving the others untouched; 🗑 removes only the page mark, not a frame of footage. If your deck was never detected, use “Mark a page here” at the playhead.",
-		"paneTip": "Click a row to jump · ↻ re-record this page · 🗑 removes the mark only",
+		"paneTip": "Click a row to jump · 📷 camera on/off for this page · ↻ retake this page · 🗑 remove this page mark",
 		"armed": "Armed: waiting for you to re-record page {{index}}",
-		"playPage": "Play this page"
+		"playPage": "Play this page",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

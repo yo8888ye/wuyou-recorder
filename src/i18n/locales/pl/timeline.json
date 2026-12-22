@@ -214,6 +214,10 @@
 		"paneHelp": "Jedno ciągłe nagranie, pocięte na strony w miejscach zmiany slajdu. Każdy wiersz to jedna strona: klik przenosi tam, ↻ ponagrywa tylko tę stronę (reszta zostaje), 🗑 usuwa jedynie znacznik strony, nie klatkę. Jeśli prezentacja nigdy nie została wykryta, użyj „Zaznacz tu stronę” przy głowicy.",
 		"paneTip": "Klik w wiersz = przejdź tam · ↻ ponagraj tę stronę · 🗑 usuwa tylko znacznik",
 		"armed": "Czeka: ponagraj stronę {{index}}",
-		"playPage": "Odtwórz tę stronę"
+		"playPage": "Odtwórz tę stronę",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

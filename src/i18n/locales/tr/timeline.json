@@ -214,6 +214,10 @@
 		"paneHelp": "Tek bir kesintisiz kayıt, slayt değişimlerinde sayfalara bölünür. Her satır bir sayfadır: tıklama oraya atlar, ↻ yalnız o sayfayı yeniden kaydeder (diğerleri yerinde kalır), 🗑 yalnız sayfa işaretini siler, tek kare görüntü silinmez. Sunu hiç algılanmadıysa oynatma başlığında «Buraya bir sayfa işaretle»yi kullanın.",
 		"paneTip": "Satıra tıkla = o sayfaya git · ↻ bu sayfayı yeniden kaydet · 🗑 yalnız işareti sil",
 		"armed": "Hazır: {{index}}. sayfa yeniden kaydedilmeyi bekliyor",
-		"playPage": "Bu sayfayı oynat"
+		"playPage": "Bu sayfayı oynat",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

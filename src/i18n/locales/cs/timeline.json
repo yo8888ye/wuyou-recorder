@@ -214,6 +214,10 @@
 		"paneHelp": "Jedno souvislé natáčení rozdělené na stránky v místech změny snímku. Každý řádek je jedna stránka: klik tam přeskočí, ↻ přetočí jen tuto stránku (ostatní zůstanou), 🗑 smaže jen značku stránky, ani snímek obrazu. Pokud se prezentace nikdy nenačetla, použijte „Značku stránky zde“ u přehrávací hlavy.",
 		"paneTip": "Klik na řádek = skočit tam · ↻ přetočit tuto stránku · 🗑 smazat jen značku",
 		"armed": "Připraveno: čeká přetočení stránky {{index}}",
-		"playPage": "Přehrát tuto stránku"
+		"playPage": "Přehrát tuto stránku",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

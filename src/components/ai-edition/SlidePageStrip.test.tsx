@@ -67,3 +67,22 @@ describe("SlidePageStrip play button", () => {
 		expect(harness.armPageRetake).not.toHaveBeenCalled();
 	});
 });
+
+describe("SlidePageStrip camera toggle", () => {
+	afterEach(() => vi.clearAllMocks());
+
+	it("给每一页都挂一个摄像头开关，默认是「有画面」", () => {
+		render(<SlidePageStrip />);
+		const cameras = screen.getAllByTestId("slide-page-camera");
+		expect(cameras).toHaveLength(2);
+		// 文档里没有布局切换，就按默认「这一页露人像」显示，按钮呈按下态。
+		expect(cameras[0].getAttribute("aria-pressed")).toBe("true");
+	});
+
+	it("点摄像头开关不跳页，也不播这一页", () => {
+		render(<SlidePageStrip />);
+		fireEvent.click(screen.getAllByTestId("slide-page-camera")[0]);
+		expect(harness.setCurrentTime).not.toHaveBeenCalled();
+		expect(harness.requestPagePlay).not.toHaveBeenCalled();
+	});
+});

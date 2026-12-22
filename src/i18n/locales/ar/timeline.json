@@ -214,6 +214,10 @@
 		"paneHelp": "تسجيل واحد متصل، مقسّم إلى صفحات عند كل تغيير شريحة. كل صف صفحة: النقر ينقلك إليها، ↻ يعيد تسجيل تلك الصفحة وحدها (الباقي لا يتغير)، 🗑 يحذف علامة الصفحة فقط لا إطارًا من الصورة. إذا لم تُقرأ الشرائح تلقائيًا فاستخدم «علّم صفحة هنا» عند مؤشر التشغيل.",
 		"paneTip": "انقر صفًا = اذهب إلى تلك الصفحة · ↻ أعد تسجيل هذه الصفحة · 🗑 احذف العلامة فقط",
 		"armed": "تم التسجيل: بانتظار إعادة تسجيل الصفحة {{index}}",
-		"playPage": "تشغيل هذه الصفحة"
+		"playPage": "تشغيل هذه الصفحة",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

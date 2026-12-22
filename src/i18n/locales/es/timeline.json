@@ -214,6 +214,10 @@
 		"paneHelp": "Una grabación continua, cortada en páginas donde cambió la diapositiva. Cada fila es una página: al hacer clic saltas allí, ↻ regraba solo esa página (las demás no se tocan), 🗑 quita solo la marca de página, no un fotograma. Si nunca se detectó la presentación, usa «Marcar una página aquí» en el cabezal.",
 		"paneTip": "Clic en la fila = ir a esa página · ↻ regrabar esta página · 🗑 solo quita la marca",
 		"armed": "En espera: regrabar la página {{index}}",
-		"playPage": "Reproducir esta página"
+		"playPage": "Reproducir esta página",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

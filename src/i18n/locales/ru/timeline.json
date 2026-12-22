@@ -214,6 +214,10 @@
 		"paneHelp": "Одна непрерывная запись, разрезанная на страницы по смене слайда. Каждая строка — страница: клик переводит туда, ↻ перезаписывает только эту страницу (остальные не трогаются), 🗑 удаляет только метку страницы, ни одного кадра. Если презентация не была распознана, используйте «Отметить страницу здесь» у курсора воспроизведения.",
 		"paneTip": "Клик по строке = перейти туда · ↻ перезаписать эту страницу · 🗑 только снять метку",
 		"armed": "Отмечено: ждём перезаписи страницы {{index}}",
-		"playPage": "Проиграть эту страницу"
+		"playPage": "Проиграть эту страницу",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

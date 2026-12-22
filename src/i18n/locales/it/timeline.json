@@ -214,6 +214,10 @@
 		"paneHelp": "Una registrazione continua, tagliata in pagine a ogni cambio di diapositiva. Ogni riga è una pagina: il clic ti porta lì, ↻ registra di nuovo solo quella pagina (le altre restano), 🗑 toglie solo il segno di pagina, non un fotogramma. Se la presentazione non è mai stata rilevata, usa «Segna una pagina qui» sulla testina.",
 		"paneTip": "Clic sulla riga = vai a quella pagina · ↻ registra di nuovo questa pagina · 🗑 toglie solo il segno",
 		"armed": "In attesa: registra di nuovo la pagina {{index}}",
-		"playPage": "Riproduci questa pagina"
+		"playPage": "Riproduci questa pagina",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

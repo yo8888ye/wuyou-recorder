@@ -214,6 +214,10 @@
 		"paneHelp": "한 번의 연속 녹화를 슬라이드가 넘어간 지점에서 페이지로 나눕니다. 각 행이 한 페이지입니다. 행을 클릭하면 그 페이지로 이동하고, ↻ 는 그 페이지만 다시 녹음하며(다른 페이지는 그대로), 🗑 는 페이지 표시만 지웁니다(영상은 한 프레임도 바뀌지 않음). 페이지를 자동으로 못 읽었다면 위의 “여기에 한 페이지 기록”으로 재생 헤드 위치에 추가하세요.",
 		"paneTip": "행 클릭=해당 페이지로 이동 · ↻ 이 페이지 다시 녹음 · 🗑 표시만 삭제",
 		"armed": "등록됨: {{index}}페이지 다시 녹음 대기",
-		"playPage": "이 페이지 재생"
+		"playPage": "이 페이지 재생",
+		"cameraOn": "Camera shown on this page",
+		"cameraOff": "Camera hidden on this page",
+		"cameraOnTip": "This page shows the camera frame. Click to show only the screen — this page only.",
+		"cameraOffTip": "This page shows only the screen. Click to add the camera frame — this page only."
 	}
 }

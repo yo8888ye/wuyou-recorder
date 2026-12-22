@@ -158,6 +158,39 @@
 	color: var(--accent);
 }
 
+/* 每行的摄像头开关：亮着=这一页有人像画面，灰着=这一页只有屏幕。
+   它和 ↻ / 🗑 一样宽，但状态要一眼看出来，所以「开」的时候带一点底色，
+   不像另外两个那样平时保持极淡——这是这一页的画面构成，不是一个可选动作。 */
+.camera {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border: none;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--meta);
+	cursor: pointer;
+	opacity: 0.55;
+}
+
+.cameraOn {
+	opacity: 1;
+	color: var(--accent);
+	background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+
+.cameraOff {
+	opacity: 0.45;
+}
+
+.camera:hover {
+	opacity: 1;
+	background: color-mix(in oklab, var(--accent) 16%, transparent);
+	color: var(--accent);
+}
+
 /* 挂号中的那条横幅：说明下一步要做什么，并给一个取消。 */
 .armed {
 	display: flex;
