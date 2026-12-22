@@ -1,0 +1,16 @@
+{
+  "name": "wuyou-installer-ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "无忧录课 · 自绘安装器外壳（方向 A 深蓝玻璃）",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "dist": "electron-builder --win portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "41.2.1",
+    "electron-builder": "^26.16.1"
+  }
+}

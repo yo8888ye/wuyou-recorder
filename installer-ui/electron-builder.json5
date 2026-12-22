@@ -1,0 +1,21 @@
+// 无忧录课 · 自绘安装器外壳的打包配置（独立于主程序）。
+// 产物是一个便携 exe（无安装界面）：双击即是我们自己的 720×520 无边框窗口，
+// 真正的安装由资源目录 payload/ 里的 NSIS 包以 /S /D= 静默执行。
+{
+  "appId": "com.wuyou.beike.installer",
+  "productName": "WuyouInstaller",
+  // 外壳用与主程序同一版 Electron，避免第二套运行时下载与版本漂移。
+  "electronVersion": "41.2.1",
+  "asar": true,
+  "directories": { "output": "release", "buildResources": "build" },
+  "files": ["main.cjs", "preload.cjs", "renderer/**/*", "package.json"],
+  // 载荷由 CI 在主包构建完成后塞进 payload/（WuyouBeike.Setup.<ver>-x64.exe）。
+  "extraResources": [{ "from": "payload", "to": "payload", "filter": ["*.exe"] }],
+  "win": {
+    "target": [{ "target": "portable", "arch": ["x64"] }],
+    "icon": "build/icon.ico",
+    "artifactName": "WuyouInstaller-${version}-x64.${ext}"
+  },
+  // 外壳自己不提权：只有「开始安装」那一步用 runas 跑 NSIS，UAC 只弹一次。
+  "portable": { "requestExecutionLevel": "user" }
+}

@@ -78,3 +78,47 @@ jobs:
             release/**/*.yml
           if-no-files-found: error
           retention-days: 14
+
+  # 自绘安装器外壳（方向 A）。拿上面那一包的 NSIS setup 当载荷塞进 payload/，
+  # 打成一个便携 exe：双击后是我们自己的窗口，真实安装由 setup 以 /S /D= 静默完成。
+  build-installer-ui:
+    needs: build-win-x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.1"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: wuyou-recorder-win64
+          path: dist-win
+
+      - name: Stage payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p installer-ui/payload
+          setup="$(find dist-win -type f -name 'WuyouBeike.Setup.*-x64.exe' | head -1)"
+          test -n "$setup"
+          echo "payload: $setup"
+          cp "$setup" installer-ui/payload/
+
+      - name: npm install (installer-ui)
+        working-directory: installer-ui
+        run: npm install --no-audit --no-fund
+
+      - name: Build portable shell
+        working-directory: installer-ui
+        run: npx electron-builder --win portable --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wuyou-installer-ui
+          path: installer-ui/release/*.exe
+          if-no-files-found: error
+          retention-days: 14

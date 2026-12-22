@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>无忧录课 安装</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:720px;height:520px;overflow:hidden;background:transparent}
+body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;-webkit-font-smoothing:antialiased;user-select:none}
+.win{position:relative;width:720px;height:520px;border-radius:14px;overflow:hidden;background:#fff;
+  box-shadow:0 20px 50px rgba(14,34,88,.30),0 2px 8px rgba(14,34,88,.14)}
+/* ---------------- 顶栏 ---------------- */
+.tb{height:52px;display:flex;align-items:center;padding:0 18px 0 20px;position:relative;z-index:5;
+  background:linear-gradient(100deg,#0C1E52 0%,#173A93 62%,#1E4BB5 100%);-webkit-app-region:drag}
+.tb:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 220% at 88% -30%,rgba(255,138,47,.30),transparent 55%)}
+.mark{width:26px;height:26px;margin-right:10px;position:relative;flex:0 0 auto}
+.leaf{position:absolute;width:12px;height:12px;border-radius:4px;background:#fff;opacity:.92}
+.l1{left:0;top:0}.l2{left:14px;top:0}.l3{left:0;top:14px}.l4{left:14px;top:14px;background:#FF8A2F}
+.cam{position:absolute;right:-3px;bottom:-3px;width:14px;height:11px;border-radius:3px;background:#FF8A2F;box-shadow:0 0 0 2px #12306B}
+.cam:after{content:"";position:absolute;right:-5px;top:2px;border-left:4px solid #FF8A2F;border-top:3px solid transparent;border-bottom:3px solid transparent}
+.brand{color:#fff;font-size:15px;letter-spacing:1px;font-weight:600}
+.tver{margin-left:10px;font-size:11px;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:2px 9px}
+.wctl{margin-left:auto;display:flex;gap:18px;align-items:center;z-index:6;-webkit-app-region:no-drag}
+.wc{display:block;position:relative;cursor:pointer;opacity:.8}
+.wc:hover{opacity:1}
+.w1{width:11px;height:1px;background:rgba(255,255,255,.6)}
+.w3{width:13px;height:12px}
+.w3:before,.w3:after{content:"";position:absolute;left:0;top:5px;width:13px;height:1.5px;background:rgba(255,255,255,.6)}
+.w3:before{transform:rotate(45deg)}.w3:after{transform:rotate(-45deg)}
+/* ---------------- 主体 ---------------- */
+.bd{position:relative;height:468px;background:radial-gradient(900px 420px at 88% 8%,#EAF0FC 0%,rgba(234,240,252,0) 62%),#fff}
+.bd:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:
+  linear-gradient(rgba(23,58,147,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(23,58,147,.055) 1px,transparent 1px);
+  background-size:28px 28px;mask-image:radial-gradient(720px 520px at 92% 0%,#000 0%,transparent 78%)}
+.page{position:absolute;inset:0;opacity:0;transform:translateX(14px);pointer-events:none;transition:opacity .28s ease,transform .28s ease}
+.page.on{opacity:1;transform:none;pointer-events:auto}
+/* 通用文字块 */
+.left{position:absolute;left:52px;width:300px}
+.kicker{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#1E4BB5;background:#EAF0FC;border-radius:20px;padding:5px 12px}
+.kicker b{width:6px;height:6px;border-radius:50%;background:#FF8A2F;display:block}
+.h2{font-size:27px;color:#0C1E52;font-weight:700;line-height:1.38;margin:18px 0 12px;letter-spacing:.5px}
+.sub{font-size:13px;color:#51618A;line-height:1.95}
+.meta{margin-top:22px;display:flex;gap:24px}
+.meta div{font-size:12px;color:#8492AE}
+.meta em{display:block;font-style:normal;font-size:17px;color:#12306B;font-weight:600;margin-top:3px}
+/* P1 插画 */
+.disc{position:absolute;right:20px;top:24px;width:250px;height:250px;border-radius:50%;
+  background:radial-gradient(circle at 34% 28%,#fff 0%,#DCE6FA 44%,#BCCFEE 100%);box-shadow:inset 0 0 0 1px rgba(23,58,147,.10)}
+.ring{position:absolute;right:80px;top:84px;width:130px;height:130px;border-radius:50%;border:1px dashed rgba(23,58,147,.22)}
+.mock{position:absolute;left:340px;top:112px;width:318px;height:206px;border-radius:14px;background:rgba(255,255,255,.9);
+  backdrop-filter:blur(10px);border:1px solid rgba(23,58,147,.10);box-shadow:0 20px 42px rgba(23,58,147,.16);padding:12px 14px}
+.traffic{display:flex;gap:5px;margin-bottom:10px}
+.traffic i{width:7px;height:7px;border-radius:50%;background:#D6DEEC}
+.traffic i:first-child{background:#FF8A2F}
+.mockbody{display:grid;grid-template-columns:88px 1fr 72px;gap:12px;height:152px}
+.col{background:#F4F7FD;border-radius:8px;padding:10px 9px}
+.line{height:5px;border-radius:3px;background:#CBD8EE;margin-bottom:7px}
+.line.acc{background:#1E4BB5;width:62%}
+.line.org{background:#FF8A2F}
+.canvas{background:#fff;border:1px solid #E2E9F6;border-radius:8px;position:relative;overflow:hidden}
+.canvas:before{content:"";position:absolute;left:50%;top:50%;transform:translate(-46%,-50%) rotate(-8deg);
+  border-left:24px solid #FF8A2F;border-top:16px solid transparent;border-bottom:16px solid transparent;opacity:.85}
+.gridline{position:absolute;inset:0;background-image:linear-gradient(rgba(30,75,181,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(30,75,181,.07) 1px,transparent 1px);background-size:16px 16px}
+.ava{width:24px;height:24px;border-radius:50%;background:#CBD8EE;margin:0 auto 8px}
+.rectag{position:absolute;left:562px;top:224px;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #E2E9F6;
+  border-radius:10px;padding:7px 10px;box-shadow:0 8px 18px rgba(23,58,147,.12);font-size:11px;color:#12306B}
+.rdot{width:7px;height:7px;border-radius:50%;background:#E8453C;box-shadow:0 0 0 3px rgba(232,69,60,.16);display:block}
+.agree{position:absolute;left:52px;bottom:86px;display:flex;align-items:center;gap:8px;font-size:12.5px;color:#51618A}
+.ck{width:15px;height:15px;border-radius:4px;background:#1E4BB5;position:relative;flex:0 0 auto;cursor:pointer}
+.ck.off{background:#fff;border:1px solid #C8D3E6}
+.ck:after{content:"";position:absolute;left:4px;top:1px;width:6px;height:9px;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(38deg)}
+.ck.off:after{display:none}
+.agree u{color:#1E4BB5;text-decoration:none}
+/* P2 */
+.pathbox{position:absolute;left:52px;right:52px;top:250px;border:1px solid #DCE4F3;border-radius:12px;padding:16px 18px;background:#FAFBFF}
+.pathlbl{font-size:11.5px;color:#8492AE;letter-spacing:.5px;margin-bottom:8px}
+.pathval{font-size:14px;color:#12306B;font-family:Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:520px}
+.browse{position:absolute;right:14px;top:14px;background:#EAF0FC;color:#1E4BB5;border:0;font-size:12.5px;padding:8px 14px;border-radius:8px;font-family:inherit;cursor:pointer}
+.browse:hover{background:#DFE8FB}
+.chips{position:absolute;left:52px;top:340px;display:flex;gap:10px}
+.chip{font-size:11.5px;color:#51618A;background:#F4F7FD;border-radius:8px;padding:8px 12px}
+.chip b{color:#12306B}
+/* P3 */
+.pwrap{position:absolute;left:52px;top:84px;width:400px}
+.pnum{font-size:44px;font-weight:700;color:#0C1E52;letter-spacing:1px}
+.pnum small{font-size:15px;color:#8492AE;font-weight:400;margin-left:8px}
+.pbar{margin-top:16px;height:8px;border-radius:5px;background:#E7EDF9;overflow:hidden}
+.pfill{width:0%;height:100%;border-radius:5px;background:linear-gradient(90deg,#1E4BB5,#FF8A2F);transition:width .35s linear}
+.plist{margin-top:24px;display:flex;flex-direction:column;gap:13px}
+.pl{display:flex;align-items:center;gap:11px;font-size:13.5px;color:#51618A;transition:color .2s}
+.ok{width:18px;height:18px;border-radius:50%;background:#F1F5FC;position:relative;flex:0 0 auto}
+.ok:after{content:"";position:absolute;left:5px;top:3px;width:7px;height:10px;border-right:2px solid #1E4BB5;border-bottom:2px solid #1E4BB5;transform:rotate(38deg);opacity:0}
+.ok.done{background:#EAF0FC}.ok.done:after{opacity:1}
+.ok.run{background:#FF7A2F}
+.ok.run:after{opacity:1;border:0;left:6px;top:6px;width:6px;height:6px;border-radius:50%;background:#fff}
+.pl.off{color:#A8B4CB}
+.part{position:absolute;right:34px;top:110px;width:250px;height:250px}
+.part-disc{position:absolute;right:10px;top:0;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff,#DCE6FA 52%,#BCD0F0)}
+.part-card{position:absolute;left:0;top:96px;width:250px;height:150px;border-radius:14px;background:rgba(255,255,255,.92);border:1px solid rgba(23,58,147,.10);box-shadow:0 16px 34px rgba(23,58,147,.14);padding:14px}
+.part-line{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#12306B}
+.bars{margin-top:12px;display:flex;gap:3px;align-items:flex-end;height:44px}
+.bars i{flex:1;border-radius:2px}
+/* P4 */
+.finlist{position:absolute;left:52px;top:222px;display:flex;flex-direction:column;gap:12px}
+.fi{display:flex;align-items:center;gap:10px;font-size:13px;color:#51618A}
+.fi b{width:20px;height:20px;border-radius:7px;background:#EAF0FC;color:#1E4BB5;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:600}
+.seal{position:absolute;right:44px;top:96px;width:236px;height:236px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff,#DCE6FA 52%,#BCD0F0);display:flex;align-items:center;justify-content:center;text-align:center}
+.seal i{display:block;width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:#FF7A2F;position:relative;box-shadow:0 8px 20px rgba(255,122,47,.34)}
+.seal i:after{content:"";position:absolute;left:18px;top:12px;width:12px;height:20px;border-right:3px solid #fff;border-bottom:3px solid #fff;transform:rotate(38deg)}
+.seal em{font-style:normal;font-size:16px;color:#0C1E52;font-weight:600;display:block}
+.seal p{font-size:11.5px;color:#66759A;margin-top:5px}
+/* ---------------- 页脚 ---------------- */
+.ft{position:absolute;left:0;right:0;bottom:0;height:72px;display:flex;align-items:center;padding:0 22px 0 26px;z-index:4;
+  background:linear-gradient(180deg,rgba(255,255,255,0),#fff 42%);border-top:1px solid #EDF1F9}
+.wm{font-size:12px;color:#96A3BC}
+.steps{display:flex;gap:6px;margin-left:26px}
+.steps i{width:22px;height:3px;border-radius:2px;background:#DCE4F3}
+.steps i.on{background:#1E4BB5}
+.steps i.now{background:#FF8A2F}
+.btn{margin-left:auto;display:flex;gap:10px}
+button{font-family:inherit}
+.b1{background:#FF7A2F;color:#fff;border:0;font-size:14.5px;font-weight:600;letter-spacing:.6px;padding:11px 30px;border-radius:26px;
+  box-shadow:0 10px 22px rgba(255,122,47,.36);cursor:pointer;transition:transform .12s,box-shadow .12s}
+.b1:hover{transform:translateY(-1px);box-shadow:0 14px 26px rgba(255,122,47,.42)}
+.b1:active{transform:translateY(0)}
+.b1[disabled]{opacity:.45;box-shadow:none;cursor:default;transform:none}
+.b2{background:#fff;color:#51618A;border:1px solid #DCE4F3;font-size:14px;padding:11px 22px;border-radius:26px;cursor:pointer}
+.b2:hover{border-color:#C3CFE6;color:#12306B}
+.hint{position:absolute;left:52px;bottom:20px;font-size:12px;color:#C7783A}
+</style></head>
+<body>
+<div class="win">
+  <div class="tb">
+    <div class="mark"><span class="leaf l1"></span><span class="leaf l2"></span><span class="leaf l3"></span><span class="leaf l4"></span><span class="cam"></span></div>
+    <div class="brand">无忧录课</div>
+    <div class="tver" id="tver">3.5.26</div>
+    <div class="wctl">
+      <span class="wc w1" id="btnMin"></span>
+      <span class="wc w3" id="btnClose"></span>
+    </div>
+  </div>
+
+  <div class="bd">
+    <!-- ============ P1 欢迎 ============ -->
+    <section class="page on" data-p="1">
+      <div class="disc"></div><div class="ring"></div>
+      <div class="left" style="top:60px">
+        <div class="kicker"><b></b>Windows 10 / 11 · 64 位</div>
+        <div class="h2">装好无忧录课<br>备课 · 讲课 · 录课</div>
+        <div class="sub">屏幕、人像、声音合到一轨。<br>装完当天就能开讲。</div>
+        <div class="meta">
+          <div>版本<em id="mVer">3.5.26</em></div>
+          <div>体积<em>161 MB</em></div>
+          <div>占用<em>560 MB</em></div>
+        </div>
+      </div>
+      <div class="mock">
+        <div class="traffic"><i></i><i></i><i></i></div>
+        <div class="mockbody">
+          <div class="col"><div class="line acc"></div><div class="line"></div><div class="line org" style="width:44%"></div><div class="line"></div><div class="line" style="width:70%"></div></div>
+          <div class="canvas"><div class="gridline"></div></div>
+          <div class="col"><div class="ava"></div><div class="line" style="width:74%"></div><div class="line" style="width:52%"></div></div>
+        </div>
+      </div>
+      <div class="rectag"><span class="rdot"></span>录制中 00:12:34</div>
+      <div class="agree"><span class="ck" id="ck"></span>已阅读并同意 <u>《无忧录课软件许可协议》</u></div>
+    </section>
+
+    <!-- ============ P2 安装位置 ============ -->
+    <section class="page" data-p="2">
+      <div class="left" style="top:70px;width:560px">
+        <div class="kicker"><b></b>第 2 步 / 共 4 步</div>
+        <div class="h2" style="font-size:29px">装到哪里</div>
+        <div class="sub">默认装进下面这个目录，想换位置点「浏览」自己挑。<br>录像和工程文件不会跟着走，仍旧放在你的「文档」里。</div>
+      </div>
+      <div class="pathbox">
+        <div class="pathlbl">目标文件夹</div>
+        <div class="pathval" id="pathval">C:\Program Files\WuyouBeike\Recorder</div>
+        <button class="browse" id="btnBrowse">浏览…</button>
+      </div>
+      <div class="chips">
+        <div class="chip">所需空间 <b>560 MB</b></div>
+        <div class="chip">可用空间 <b>64.0 GB</b></div>
+        <div class="chip">需要 <b>管理员权限</b></div>
+      </div>
+      <div class="hint" id="hint2"></div>
+    </section>
+
+    <!-- ============ P3 正在写入 ============ -->
+    <section class="page" data-p="3">
+      <div class="pwrap">
+        <div class="kicker"><b></b>第 3 步 / 共 4 步</div>
+        <div class="pnum" id="pnum">0<small id="peta">· 正在准备</small></div>
+
+        <div class="pbar"><div class="pfill" id="pfill"></div></div>
+        <div class="plist">
+          <div class="pl" id="pl1"><span class="ok" id="ok1"></span>解压程序文件 · 161 MB</div>
+          <div class="pl" id="pl2"><span class="ok" id="ok2"></span>写入 <span id="pl2dir">C:\Program Files\WuyouBeike\Recorder</span></div>
+          <div class="pl" id="pl3"><span class="ok" id="ok3"></span>创建桌面图标与开始菜单项</div>
+          <div class="pl off" id="pl4"><span class="ok" id="ok4"></span>注册录课组件（摄像头 / 麦克风 / 虚拟摄像头）</div>
+        </div>
+      </div>
+      <div class="part">
+        <div class="part-disc"></div>
+        <div class="part-card">
+          <div class="part-line"><span class="rdot" style="background:#B9C7E4;box-shadow:none"></span>准备录制组件…</div>
+          <div class="bars">
+            <i style="height:38%;background:#DCE6FA"></i><i style="height:62%;background:#CBD8EE"></i><i style="height:80%;background:#1E4BB5"></i>
+            <i style="height:54%;background:#CBD8EE"></i><i style="height:70%;background:#FF8A2F"></i><i style="height:44%;background:#DCE6FA"></i>
+            <i style="height:66%;background:#CBD8EE"></i><i style="height:30%;background:#DCE6FA"></i>
+          </div>
+        </div>
+      </div>
+      <div class="hint" id="hint3"></div>
+    </section>
+
+    <!-- ============ P4 装好了 ============ -->
+    <section class="page" data-p="4">
+      <div class="left" style="top:74px;width:336px">
+        <div class="kicker"><b></b>装好了</div>
+        <div class="h2" style="font-size:30px">可以开讲了</div>
+        <div class="sub">教程和示例课件已经放在软件里，<br>第一次打开会有引导。</div>
+      </div>
+      <div class="finlist">
+        <div class="fi"><b>1</b>打开软件，选一个屏幕或窗口当讲台</div>
+        <div class="fi"><b>2</b>导入你的 PPT，翻一页自动切一次镜</div>
+        <div class="fi"><b>3</b>点红色按钮开始录，讲错只说一句、只重录一页</div>
+      </div>
+      <div class="seal"><div><i></i><em>安装完成</em><p id="sealVer">无忧录课 3.5.26</p></div></div>
+    </section>
+  </div>
+
+  <div class="ft">
+    <div class="wm" id="wm">无忧录课 3.5.26</div>
+    <div class="steps" id="steps"><i class="now"></i><i></i><i></i><i></i></div>
+    <div class="btn" id="btns"></div>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let state = { page: 1, dir: 'C:\\Program Files\\WuyouBeike\\Recorder', agree: true, version: '3.5.26', installing: false };
+
+const STEPS = {
+  1: [0, 0, 0, 0], 2: [1, 2, 0, 0], 3: [1, 1, 2, 0], 4: [1, 1, 1, 2],
+};
+
+function paintSteps() {
+  const s = STEPS[state.page];
+  [...$('#steps').children].forEach((el, i) => {
+    el.className = s[i] === 1 ? 'on' : s[i] === 2 ? 'now' : '';
+  });
+}
+
+function renderButtons() {
+  const b = $('#btns');
+  if (state.page === 1) b.innerHTML = `<button class="b2" data-act="close">取消</button><button class="b1" data-act="next">下一步</button>`;
+  if (state.page === 2) b.innerHTML = `<button class="b2" data-act="back">上一步</button><button class="b1" data-act="install">开始安装</button>`;
+  if (state.page === 3) b.innerHTML = `<button class="b2" data-act="abort">取消</button>`;
+  if (state.page === 4) b.innerHTML = `<button class="b2" data-act="dir">查看安装目录</button><button class="b1" data-act="open">打开无忧录课</button>`;
+  b.querySelectorAll('button').forEach((x) => (x.onclick = () => act(x.dataset.act)));
+}
+
+function show(p) {
+  state.page = p;
+  document.querySelectorAll('.page').forEach((s) => s.classList.toggle('on', +s.dataset.p === p));
+  paintSteps(); renderButtons();
+}
+
+async function act(a) {
+  if (a === 'close') return window.inst.winAction('close');
+  if (a === 'next') {
+    if (!state.agree) return ($('#hint2').textContent = '先勾选同意许可协议才能继续');
+    return show(2);
+  }
+  if (a === 'back') return show(1);
+  if (a === 'dir') return window.inst.openTarget(state.dir);
+  if (a === 'open') { window.inst.openApp(state.dir); return; }
+  if (a === 'abort') { await window.inst.cancelInstall(); $('#hint3').textContent = '已取消，安装可能留下半成品，请重新运行安装程序。'; return; }
+  if (a === 'install') {
+    $('#pl2dir').textContent = state.dir;
+    show(3);
+    $('#hint3').textContent = '接下来会弹一次系统授权（UAC），点「是」即可，界面会自己继续走。';
+    const r = await window.inst.startInstall(state.dir);
+    if (!r.ok) $('#hint3').textContent = r.error;
+  }
+}
+
+/* 顶栏窗口控制 */
+$('#btnMin').onclick = () => window.inst.winAction('min');
+$('#btnClose').onclick = () => window.inst.winAction('close');
+
+/* 协议勾选 */
+$('#ck').onclick = () => {
+  state.agree = !state.agree;
+  $('#ck').classList.toggle('off', !state.agree);
+  if (state.agree) $('#hint2').textContent = '';
+};
+
+/* 浏览目录 */
+$('#btnBrowse').onclick = async () => {
+  const p = await window.inst.pickDir();
+  if (p) { state.dir = p; $('#pathval').textContent = p; }
+};
+
+/* 进度：按已写入字节估算，并让清单逐条打勾 */
+window.inst.onProgress(({ ratio }) => {
+  const pct = Math.floor(ratio * 100);
+  $('#pnum').firstChild.textContent = pct + ' ';
+  $('#pfill').style.width = Math.min(100, pct) + '%';
+  $('#peta').textContent = pct < 8 ? '· 正在准备' : pct < 96 ? '· 正在写入' : '· 收尾中';
+  const marks = [[8, 'ok1', 'pl1'], [22, 'ok2', 'pl2'], [70, 'ok3', 'pl3'], [94, 'ok4', 'pl4']];
+  marks.forEach(([t, ok, pl]) => {
+    const isDone = pct >= t + 6, isRun = pct >= t && pct < t + 6;
+    $('#' + ok).className = 'ok' + (isDone ? ' done' : isRun ? ' run' : '');
+    $('#' + pl).classList.toggle('off', !isDone && !isRun);
+    if (isDone) $('#' + pl).classList.remove('off');
+  });
+});
+
+window.inst.onDone(({ ok, dir }) => {
+  if (ok) {
+    state.dir = dir;
+    $('#hint3').textContent = '';
+    $('#pfill').style.width = '100%';
+    $('#pnum').firstChild.textContent = '100 ';
+    $('#peta').textContent = '· 完成';
+    ['ok1', 'ok2', 'ok3', 'ok4'].forEach((k) => ($('#' + k).className = 'ok done'));
+    setTimeout(() => show(4), 700);
+  } else {
+    $('#hint3').textContent = '安装没有完成（可能是取消了系统授权）。重新运行安装程序即可，不会留下半个软件。';
+  }
+});
+
+/* 演示进度（仅用于截图/设计走查） */
+function fakeProgress() {
+  let r = 0;
+  const t = setInterval(() => {
+    r += 0.04;
+    const pct = Math.floor(Math.min(r, 0.68) * 100);
+    document.querySelector('#pnum').firstChild.textContent = pct + ' ';
+    document.querySelector('#pfill').style.width = pct + '%';
+    document.querySelector('#peta').textContent = '· 正在写入';
+    const marks = [[8, 'ok1', 'pl1'], [22, 'ok2', 'pl2'], [70, 'ok3', 'pl3'], [94, 'ok4', 'pl4']];
+    marks.forEach(([th, ok, pl]) => {
+      const done = pct >= th + 6, run = pct >= th && pct < th + 6;
+      document.querySelector('#' + ok).className = 'ok' + (done ? ' done' : run ? ' run' : '');
+      document.querySelector('#' + pl).classList.toggle('off', !done && !run);
+    });
+    if (r >= 0.68) clearInterval(t);
+  }, 90);
+}
+
+/* 启动 */
+(async () => {
+  const b = await window.inst.bootstrap();
+  state.dir = b.dir || state.dir;
+  state.version = b.version || state.version;
+  $('#pathval').textContent = state.dir;
+  $('#tver').textContent = state.version;
+  $('#mVer').textContent = state.version;
+  $('#wm').textContent = '无忧录课 ' + state.version;
+  $('#sealVer').textContent = '无忧录课 ' + state.version;
+  if (b.dev && !b.payload) $('#hint2').textContent = '（开发模式：没有放入安装载荷，可先看界面）';
+  const q = new URLSearchParams(location.search);
+  if (q.get('p')) show(+q.get('p'));
+  if (q.get('demo') === '1' && q.get('p') === '3') fakeProgress();
+  renderButtons();
+})();
+</script>
+</body></html>
+
+
