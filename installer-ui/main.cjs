@@ -31,10 +31,22 @@ function payloadPath() {
   return null;
 }
 
+// 版本一律从载荷文件名里读，读不到就如实说「未知」，绝不写死一个数字：
+// 写死过一次 3.5.26，结果载荷已经是 3.5.27 时界面照样印 3.5.26，看上去像装错了版本。
 function payloadVersion() {
   const p = payloadPath();
-  const m = p && p.match(/Setup\.([\d.]+)-/);
-  return m ? m[1] : '3.5.26';
+  const m = p && path.basename(p).match(/Setup\.([\d.]+)-/);
+  return m ? m[1] : '';
+}
+
+/** 载荷的实际体积（MB），界面用它代替写死的 161。 */
+function payloadMegabytes() {
+  const p = payloadPath();
+  try {
+    return p ? Math.round(fs.statSync(p).size / (1024 * 1024)) : 0;
+  } catch {
+    return 0;
+  }
 }
 
 function createWindow() {
@@ -67,6 +79,7 @@ app.whenReady().then(() => {
   ipcMain.handle('bootstrap', () => ({
     dir: DEFAULT_DIR,
     version: payloadVersion(),
+    payloadMb: payloadMegabytes(),
     payload: payloadPath(),
     dev: DEV,
   }));

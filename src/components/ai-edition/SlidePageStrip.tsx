@@ -20,6 +20,7 @@ import {
 	cameraVisibleAt,
 	DEFAULT_CAMERA_FX,
 	setCameraVisibleAt,
+	showsCameraOnPage,
 } from "@/lib/ai-edition/timeline/cameraVisibility";
 import { mergeCloseCuts } from "@/lib/ai-edition/timeline/cut-breath";
 import { formatSec } from "@/lib/ai-edition/timeline/format";
@@ -337,6 +338,10 @@ export function SlidePageStrip() {
 				<div className={styles.pages}>
 					{pages.map((page) => {
 						const isActive = active?.startSec === page.startSec;
+						// 只有这一页本身有人像才挂摄像头图标：整段没开摄像头的页，图标放上去
+						// 也无事可做，只是噪音（见 showsCameraOnPage）。
+						const hasPerson = showsCameraOnPage(document, page.startSec, page.endSec);
+						const personShown = hasPerson && cameraShownOnPage(page.startSec);
 						return (
 							<div
 								key={`${page.index}-${page.startSec}`}
@@ -396,38 +401,30 @@ export function SlidePageStrip() {
 									{page.notes ?? page.title ?? formatSec(page.endSec - page.startSec)}
 								</span>
 								{/* 这一页要不要露人像：摄像头图标亮着=这一页有画面，灰=这一页只有屏幕。
-								    点一下就在页首/页尾各写一个布局切换，只影响这一页（见 togglePageCamera）。 */}
-								<button
-									type="button"
-									className={[
-										styles.camera,
-										cameraShownOnPage(page.startSec) ? styles.cameraOn : styles.cameraOff,
-									]
-										.filter(Boolean)
-										.join(" ")}
-									data-testid="slide-page-camera"
-									title={`${
-										cameraShownOnPage(page.startSec)
-											? t("slidePage.cameraOnTip")
-											: t("slidePage.cameraOffTip")
-									}`}
-									aria-label={
-										cameraShownOnPage(page.startSec)
-											? t("slidePage.cameraOn")
-											: t("slidePage.cameraOff")
-									}
-									aria-pressed={cameraShownOnPage(page.startSec)}
-									onClick={(event) => {
-										event.stopPropagation();
-										void togglePageCamera(page);
-									}}
-								>
-									{cameraShownOnPage(page.startSec) ? (
-										<Camera size={12} aria-hidden />
-									) : (
-										<CameraOff size={12} aria-hidden />
-									)}
-								</button>
+								    点一下就在页首/页尾各写一个布局切换，只影响这一页（见 togglePageCamera）。
+								    这一页本来就没有人像的，整个图标不画（见 showsCameraOnPage）。 */}
+								{hasPerson ? (
+									<button
+										type="button"
+										className={[styles.camera, personShown ? styles.cameraOn : styles.cameraOff]
+											.filter(Boolean)
+											.join(" ")}
+										data-testid="slide-page-camera"
+										title={personShown ? t("slidePage.cameraOnTip") : t("slidePage.cameraOffTip")}
+										aria-label={personShown ? t("slidePage.cameraOn") : t("slidePage.cameraOff")}
+										aria-pressed={personShown}
+										onClick={(event) => {
+											event.stopPropagation();
+											void togglePageCamera(page);
+										}}
+									>
+										{personShown ? (
+											<Camera size={12} aria-hidden />
+										) : (
+											<CameraOff size={12} aria-hidden />
+										)}
+									</button>
+								) : null}
 								<button
 									type="button"
 									className={styles.retake}

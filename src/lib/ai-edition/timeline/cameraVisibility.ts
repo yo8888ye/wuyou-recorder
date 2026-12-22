@@ -63,6 +63,46 @@ export function cameraVisibleAt(document: AxcutDocument | null, timeSec: number)
 }
 
 /**
+ * Does this page carry a camera person at all?
+ *
+ * Two ways a page counts as "has a person":
+ * - a camera-visible run overlaps its span (the recording itself showed the camera
+ *   somewhere inside this page), or
+ * - the page was switched off by the page toggle, which writes a `no-webcam` run that
+ *   starts and ends on the page's own head and tail AND carries a transition config
+ *   (`cameraFx`). Without that second case the icon would vanish the moment you switch
+ *   the camera off, leaving no way to switch it back.
+ *
+ * A page inside a `no-webcam` stretch the recording produced (camera off while recording,
+ * a screenshot-only segment, a hide-change that simply starts at a page boundary) has no
+ * `cameraFx` on that run, so it draws no icon at all.
+ *
+ * With no layout partition there is nothing to judge: keep the icon, which is what a
+ * document whose regions never got written has always done.
+ */
+export function showsCameraOnPage(
+	document: AxcutDocument | null,
+	startSec: number,
+	endSec: number,
+): boolean {
+	if (!document?.timeline) return true;
+	const runs = layoutRuns(document);
+	if (runs.length === 0) return true;
+	const edge = Math.min(0.05, Math.max(0.001, (endSec - startSec) / 4));
+	for (const run of runs) {
+		if (run.member.preset !== CAMERA_HIDDEN_PRESET) {
+			if (run.start < endSec - edge && run.end > startSec + edge) return true;
+			continue;
+		}
+		if (!run.member.cameraFx) continue;
+		if (Math.abs(run.start - startSec) <= edge && Math.abs(run.end - endSec) <= edge) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
  * Show or hide the camera from `timeSec` onwards (until the next change). Hiding
  * and showing are both one layout change, so they undo like any other timeline edit.
  */

@@ -10,6 +10,7 @@ import {
 	DEFAULT_CAMERA_TRANSITION_SEC,
 	setCameraFxAt,
 	setCameraVisibleAt,
+	showsCameraOnPage,
 } from "./cameraVisibility";
 
 function document() {
@@ -138,5 +139,29 @@ describe("camera visibility over the layout partition", () => {
 		});
 		expect(cameraFxAt(doc, 4.5)?.effect).toBe("blur");
 		expect(cameraVisibilitySegments(doc)[1].startSec).toBe(4);
+	});
+
+	it("录的时候没开摄像头的那一页不算有人像", () => {
+		let doc = document();
+		// 第二页（10–20s）录的时候摄像头关着：这一页不该出现摄像头图标。
+		doc = addLayoutChange(doc, 10, "no-webcam");
+		expect(showsCameraOnPage(doc, 0, 10)).toBe(true);
+		expect(showsCameraOnPage(doc, 10, 20)).toBe(false);
+	});
+
+	it("用页级开关关掉人像的页，图标留着能再打开", () => {
+		let doc = document();
+		// 页级开关的动作就是页首/页尾各一刀，这里照它真实写出来。
+		doc = setCameraVisibleAt(doc, 0, false);
+		doc = setCameraVisibleAt(doc, 10, true);
+		expect(cameraVisibleAt(doc, 5)).toBe(false);
+		expect(showsCameraOnPage(doc, 0, 10)).toBe(true);
+		expect(showsCameraOnPage(doc, 10, 20)).toBe(true);
+	});
+
+	it("没有布局数据的工程当作有人像，图标照旧", () => {
+		const doc = createEmptyDocument({ title: "Empty", projectId: "empty" });
+		expect(showsCameraOnPage(doc, 0, 5)).toBe(true);
+		expect(showsCameraOnPage(null, 0, 5)).toBe(true);
 	});
 });

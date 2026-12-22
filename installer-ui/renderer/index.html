@@ -130,7 +130,7 @@ button{font-family:inherit}
   <div class="tb">
     <div class="mark"><span class="leaf l1"></span><span class="leaf l2"></span><span class="leaf l3"></span><span class="leaf l4"></span><span class="cam"></span></div>
     <div class="brand">无忧录课</div>
-    <div class="tver" id="tver">3.5.26</div>
+    <div class="tver" id="tver">--</div>
     <div class="wctl">
       <span class="wc w1" id="btnMin"></span>
       <span class="wc w3" id="btnClose"></span>
@@ -146,8 +146,8 @@ button{font-family:inherit}
         <div class="h2">装好无忧录课<br>备课 · 讲课 · 录课</div>
         <div class="sub">屏幕、人像、声音合到一轨。<br>装完当天就能开讲。</div>
         <div class="meta">
-          <div>版本<em id="mVer">3.5.26</em></div>
-          <div>体积<em>161 MB</em></div>
+          <div>版本<em id="mVer">--</em></div>
+          <div>体积<em id="mMb">--</em></div>
           <div>占用<em>560 MB</em></div>
         </div>
       </div>
@@ -176,7 +176,7 @@ button{font-family:inherit}
         <button class="browse" id="btnBrowse">浏览…</button>
       </div>
       <div class="chips">
-        <div class="chip">所需空间 <b>560 MB</b></div>
+        <div class="chip">所需空间 <b id="mDisk">--</b></div>
         <div class="chip">可用空间 <b>64.0 GB</b></div>
         <div class="chip">需要 <b>管理员权限</b></div>
       </div>
@@ -191,7 +191,7 @@ button{font-family:inherit}
 
         <div class="pbar"><div class="pfill" id="pfill"></div></div>
         <div class="plist">
-          <div class="pl" id="pl1"><span class="ok" id="ok1"></span>解压程序文件 · 161 MB</div>
+          <div class="pl" id="pl1"><span class="ok" id="ok1"></span>解压程序文件 · <span id="plMb">--</span></div>
           <div class="pl" id="pl2"><span class="ok" id="ok2"></span>写入 <span id="pl2dir">C:\Program Files\WuyouBeike\Recorder</span></div>
           <div class="pl" id="pl3"><span class="ok" id="ok3"></span>创建桌面图标与开始菜单项</div>
           <div class="pl off" id="pl4"><span class="ok" id="ok4"></span>注册录课组件（摄像头 / 麦克风 / 虚拟摄像头）</div>
@@ -223,12 +223,12 @@ button{font-family:inherit}
         <div class="fi"><b>2</b>导入你的 PPT，翻一页自动切一次镜</div>
         <div class="fi"><b>3</b>点红色按钮开始录，讲错只说一句、只重录一页</div>
       </div>
-      <div class="seal"><div><i></i><em>安装完成</em><p id="sealVer">无忧录课 3.5.26</p></div></div>
+      <div class="seal"><div><i></i><em>安装完成</em><p id="sealVer">无忧录课</p></div></div>
     </section>
   </div>
 
   <div class="ft">
-    <div class="wm" id="wm">无忧录课 3.5.26</div>
+    <div class="wm" id="wm">无忧录课</div>
     <div class="steps" id="steps"><i class="now"></i><i></i><i></i><i></i></div>
     <div class="btn" id="btns"></div>
   </div>
@@ -236,7 +236,7 @@ button{font-family:inherit}
 
 <script>
 const $ = (s) => document.querySelector(s);
-let state = { page: 1, dir: 'C:\\Program Files\\WuyouBeike\\Recorder', agree: true, version: '3.5.26', installing: false };
+let state = { page: 1, dir: 'C:\\Program Files\\WuyouBeike\\Recorder', agree: true, version: '', installing: false };
 
 const STEPS = {
   1: [0, 0, 0, 0], 2: [1, 2, 0, 0], 3: [1, 1, 2, 0], 4: [1, 1, 1, 2],
@@ -353,11 +353,19 @@ function fakeProgress() {
   const b = await window.inst.bootstrap();
   state.dir = b.dir || state.dir;
   state.version = b.version || state.version;
+  // 版本、体积、占用全部来自载荷本身；一个数字都不写死，读不到就显示“未知”，
+  // 免得载荷换了版本、界面还印着旧号（那会让人以为装错包）。
+  const label = state.version ? '无忧录课 ' + state.version : '无忧录课';
+  const mb = b.payloadMb ? b.payloadMb + ' MB' : '未知';
+  const disk = b.payloadMb ? b.payloadMb + 400 + ' MB' : '未知';
   $('#pathval').textContent = state.dir;
-  $('#tver').textContent = state.version;
-  $('#mVer').textContent = state.version;
-  $('#wm').textContent = '无忧录课 ' + state.version;
-  $('#sealVer').textContent = '无忧录课 ' + state.version;
+  $('#tver').textContent = state.version || '未知';
+  $('#mVer').textContent = state.version || '未知';
+  $('#mMb').textContent = mb;
+  $('#mDisk').textContent = disk;
+  $('#plMb').textContent = mb;
+  $('#wm').textContent = label;
+  $('#sealVer').textContent = label;
   if (b.dev && !b.payload) $('#hint2').textContent = '（开发模式：没有放入安装载荷，可先看界面）';
   const q = new URLSearchParams(location.search);
   if (q.get('p')) show(+q.get('p'));
