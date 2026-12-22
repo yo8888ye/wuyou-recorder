@@ -1,6 +1,11 @@
 // 无忧录课 · 自绘安装器外壳的打包配置（独立于主程序）。
-// 产物是一个便携 exe（无安装界面）：双击即是我们自己的 720×520 无边框窗口，
-// 真正的安装由资源目录 payload/ 里的 NSIS 包以 /S /D= 静默执行。
+// 产物是一个一键安装 exe（1.0.1 起由 portable 改为 nsis）：外壳本体装进
+// %LOCALAPPDATA%\Programs\WuyouInstaller（perMachine=false，不需要管理员、不落 %TEMP%），
+// 双击后即是我们自己的 720×520 无边框窗口，真正的软件安装由 resources/payload 里的
+// NSIS 包以 /S /D= 静默执行。
+// 改 nsis 的直接原因：portable 会把外壳自解压到 %LOCALAPPDATA%\Temp\<随机>\，
+// 再在其中运行载荷 exe；"Temp 随机目录里的未知 exe 往 Program Files 写 DLL" 正是
+// 360 启发式「有程序试图修改关键程序DLL文件」的典型触发形状。
 {
   "appId": "com.wuyou.beike.installer",
   "productName": "WuyouInstaller",
@@ -12,10 +17,22 @@
   // 载荷由 CI 在主包构建完成后塞进 payload/（WuyouBeike.Setup.<ver>-x64.exe）。
   "extraResources": [{ "from": "payload", "to": "payload", "filter": ["*.exe"] }],
   "win": {
-    "target": [{ "target": "portable", "arch": ["x64"] }],
+    "target": [{ "target": "nsis", "arch": ["x64"] }],
     "icon": "build/icon.ico",
     "artifactName": "WuyouInstaller-${version}-x64.${ext}"
   },
   // 外壳自己不提权：只有「开始安装」那一步用 runas 跑 NSIS，UAC 只弹一次。
-  "portable": { "requestExecutionLevel": "user" }
+  "requestExecutionLevel": "user",
+  "nsis": {
+    // 一键式：不弹老式向导（那正是我们要摆脱的东西），装完自动启动我们的自绘窗口。
+    "oneClick": true,
+    // 装到当前用户目录，避免 Program Files 需要管理员，也让卸载记录可见可查。
+    "perMachine": false,
+    "allowElevation": true,
+    "runAfterFinish": true,
+    "artifactName": "WuyouInstaller-${version}-x64.${ext}",
+    "shortcutName": "无忧录课 安装器",
+    "uninstallDisplayName": "无忧录课 安装器 ${version}",
+    "deleteAppDataOnUninstall": false
+  }
 }
