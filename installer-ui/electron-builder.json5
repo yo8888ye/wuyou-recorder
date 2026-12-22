@@ -32,6 +32,8 @@
     "runAfterFinish": true,
     "artifactName": "WuyouInstaller-${version}-x64.${ext}",
     "shortcutName": "无忧录课 安装器",
+    // 覆盖安装时别再用 electron-builder 默认的“数进程再弹无法关闭”那套，见 build/nsis-hooks.nsh
+    "include": "build/nsis-hooks.nsh",
     "uninstallDisplayName": "无忧录课 安装器 ${version}",
     "deleteAppDataOnUninstall": false
   }
