@@ -23,10 +23,30 @@ function payloadPath() {
     path.join(__dirname, 'payload'),
   ];
   for (const d of dirs) {
+    let files = [];
     try {
-      const f = fs.readdirSync(d).find((n) => /^WuyouBeike\.Setup\..*x64\.exe$/i.test(n));
-      if (f) return path.join(d, f);
+      files = fs.readdirSync(d).filter((n) => /^WuyouBeike\.Setup\..*x64\.exe$/i.test(n));
     } catch {}
+    if (!files.length) continue;
+    // 覆盖安装不会去跑旧版卸载器（见 build/nsis-hooks.nsh 的说明），所以旧载荷会留在
+    // 目录里。这里按版本号取最新的那个，顺手把更旧的删掉，否则界面会一直报旧版本、
+    // 装出来的也是旧版本。
+    const rank = (n) => (n.match(/Setup\.([\d.]+)-/) || [, ''])[1].split('.').map(Number);
+    files.sort((a, b) => {
+      const va = rank(a);
+      const vb = rank(b);
+      for (let i = 0; i < Math.max(va.length, vb.length); i++) {
+        const diff = (vb[i] || 0) - (va[i] || 0);
+        if (diff) return diff;
+      }
+      return 0;
+    });
+    for (const n of files.slice(1)) {
+      try {
+        fs.unlinkSync(path.join(d, n));
+      } catch {}
+    }
+    return path.join(d, files[0]);
   }
   return null;
 }
