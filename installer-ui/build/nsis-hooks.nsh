@@ -18,3 +18,13 @@
   ; 给退出留一点时间，让文件句柄释放
   Sleep 800
 !macroend
+
+; 覆盖安装时，NSIS 默认会先跑一遍旧版卸载程序。实测在装了安全软件的机器上，旧卸载器
+; 会返回退出码 2、什么也删不掉，安装于是弹「Failed to uninstall old application files.
+; Please try running the installer again.: 2」并中断——这就是用户反复看到的那个框。
+; 安装节在跑旧卸载器之前只认「卸载登记」这一条线索，所以这里先把它摘掉：没有登记，
+; 就当作没装过旧版，直接覆盖写入。用户数据和主程序都不受影响。
+!macro customInit
+  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}"
+!macroend

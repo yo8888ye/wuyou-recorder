@@ -52,6 +52,14 @@ Var wybFrame
   ${Else}
     StrCpy $INSTDIR "$PROGRAMFILES\WuyouBeike\Recorder"
   ${EndIf}
+
+  ; 更新时 NSIS 会先去跑旧版卸载程序（uninstallOldVersion）。在部分机器上这个旧卸载器
+  ; 会返回退出码 2 且什么也不删（实测被安全软件拦着删 Program Files 里的文件），于是
+  ; 安装被中断并弹出「Failed to uninstall old application files. Please try running the
+  ; installer again.: 2」。这里先把旧版的卸载登记摘掉，卸载步骤就认为没有旧版、直接
+  ; 覆盖写入——效果等同于升级，且不会再有机会弹那个框。
+  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}"
 !macroend
 
 ; 快捷方式名改为「无忧录课」（3.5.18 及之前叫「无忧备课 · 录课」，更早叫「无忧备课」）。
