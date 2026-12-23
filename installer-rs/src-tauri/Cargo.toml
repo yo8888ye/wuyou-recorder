@@ -1,0 +1,22 @@
+[package]
+name = "wuyou-installer-rs"
+version = "1.0.13"
+edition = "2021"
+description = "无忧录课 · 原生安装器外壳（Rust + 系统 WebView2）"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rfd = "0.15"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

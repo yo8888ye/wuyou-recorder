@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "安装器外壳所需的最小权限",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

@@ -1,0 +1,6 @@
+# CI 注入：主程序载荷与版本号，不进仓库（168MB）
+payload/setup.exe
+payload/VERSION
+# CI 从 installer-ui/renderer 拷过来并注入 shim 引用
+renderer/index.html
+src-tauri/target/

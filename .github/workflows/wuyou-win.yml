@@ -122,3 +122,62 @@ jobs:
           path: installer-ui/release/*.exe
           if-no-files-found: error
           retention-days: 14
+
+  # Rust 原生安装器外壳（系统 WebView2）。和 installer-ui 做同一件事，但不内置
+  # Chromium：外壳本体只有几 MB，载荷在编译期嵌进 exe，分发出去就一个文件。
+  build-installer-rs:
+    needs: build-win-x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: installer-rs/src-tauri
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: wuyou-recorder-win64
+          path: dist-win
+
+      - name: Stage payload and renderer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p installer-rs/payload installer-rs/renderer
+          setup="$(find dist-win -type f -name 'WuyouBeike.Setup.*-x64.exe' | head -1)"
+          test -n "$setup"
+          echo "payload: $setup"
+          cp "$setup" installer-rs/payload/setup.exe
+          printf '%s' "$(basename "$setup" | sed -E 's/.*Setup\.([0-9.]+)-x64\.exe/\1/')" > installer-rs/payload/VERSION
+          cat installer-rs/payload/VERSION; echo
+          cp installer-ui/renderer/index.html installer-rs/renderer/index.html
+          python - <<'PY'
+          p = 'installer-rs/renderer/index.html'
+          s = open(p, encoding='utf-8').read()
+          assert '<body>' in s
+          if 'inst-shim.js' not in s:
+              s = s.replace('<body>', '<body>\n<script src="inst-shim.js"></script>', 1)
+              open(p, 'w', encoding='utf-8').write(s)
+          print('shim injected')
+          PY
+
+      - name: Build (cargo release)
+        working-directory: installer-rs/src-tauri
+        run: cargo build --release
+
+      - name: Report size
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -l installer-rs/src-tauri/target/release/wuyou-installer-rs.exe
+          du -h installer-rs/src-tauri/target/release/wuyou-installer-rs.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wuyou-installer-rs
+          path: installer-rs/src-tauri/target/release/wuyou-installer-rs.exe
+          if-no-files-found: error
+          retention-days: 14
