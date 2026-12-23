@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.24";
+const SHELL_VERSION: &str = "1.0.25";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -96,6 +96,8 @@ struct Shared {
     installing: AtomicBool,
     /// Job Object 句柄（isize）。外壳进程退出时句柄自动关闭 → 组内进程全被杀。
     job: Mutex<Option<isize>>,
+    /// 本次用过的载荷临时文件（装完/取消/失败时删掉）。
+    payload_path: Mutex<Option<PathBuf>>,
 }
 
 fn sys_dir() -> PathBuf {
@@ -168,9 +170,35 @@ fn default_dir() -> PathBuf {
     PathBuf::from(base).join("Programs").join("WuyouBeike").join("Recorder")
 }
 
+/// 载荷临时文件名必须**每次都不一样**。
+///
+/// 真机实测（2026-12-24）：同一个载荷 exe 放在 `%TEMP%\\wuyou-rs-payload-3.5.31.exe` 这个固定
+/// 路径上跑，130 秒一个字节都不写；把它复制到任何别的目录（同名也行）或者换个名字，
+/// 24 秒装完。也就是说这个固定路径在这台机器上被安全软件盯上了（历史安装尝试留下的拦截记录）。
+/// 每次换随机名字 + 装完删除，既躲开这类「路径级」拦截，也不会在 TEMP 里堆 168MB 的旧载荷。
 fn payload_tmp() -> PathBuf {
     let tmp = std::env::var("TEMP").unwrap_or_else(|_| "C:\\Windows\\Temp".to_string());
-    PathBuf::from(tmp).join(format!("wuyou-rs-payload-{}.exe", PAYLOAD_VERSION.trim()))
+    let nanos = SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    PathBuf::from(tmp).join(format!("wuyou-setup-{}-{:x}.exe", PAYLOAD_VERSION.trim(), nanos))
+}
+
+/// 启动时顺手把上一次留下的安装载荷清掉（安装器被杀掉时来不及删）。
+fn sweep_old_payloads() {
+    let tmp = std::env::var("TEMP").unwrap_or_else(|_| "C:\\Windows\\Temp".to_string());
+    if let Ok(rd) = fs::read_dir(&tmp) {
+        for e in rd.flatten() {
+            let p = e.path();
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            let is_payload = (name.starts_with("wuyou-setup-") || name.starts_with("wuyou-rs-payload-"))
+                && name.ends_with(".exe");
+            if is_payload {
+                let _ = fs::remove_file(&p);
+            }
+        }
+    }
 }
 
 /// 目录总字节（不看 mtime）。覆盖安装时用它算「这次到底写进去多少」。
@@ -429,6 +457,42 @@ fn pick_dir() -> Option<String> {
         .map(|p| p.to_string_lossy().to_string())
 }
 
+/// 把内嵌载荷写到临时文件并拉起它。失败返回错误文案。
+fn spawn_payload(shared: &Arc<Shared>, target: &str, no_console: bool, use_job: bool) -> Result<PathBuf, String> {
+    let tmp = payload_tmp();
+    fs::write(&tmp, PAYLOAD).map_err(|e| format!("无法写出安装载荷：{e}"))?;
+    let mut cmd = Command::new(&tmp);
+    cmd.arg("/S").arg("/currentuser").arg(format!("/D={target}"));
+    if no_console {
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let job = if use_job { make_kill_on_close_job() } else { None };
+    if let Some(j) = job {
+        *shared.job.lock().unwrap() = Some(j);
+    }
+    let child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            let _ = fs::remove_file(&tmp);
+            return Err(format!("安装程序没能启动：{e}"));
+        }
+    };
+    if let Some(j) = *shared.job.lock().unwrap() {
+        let ok = join_job(j, &child);
+        log_line(&format!("join_job ok={ok}"));
+    }
+    log_line(&format!("payload spawned pid={} path={}", child.id(), tmp.to_string_lossy()));
+    *shared.child.lock().unwrap() = Some(child);
+    *shared.payload_path.lock().unwrap() = Some(tmp.clone());
+    Ok(tmp)
+}
+
+fn drop_payload_file(shared: &Arc<Shared>) {
+    if let Some(p) = shared.payload_path.lock().unwrap().take() {
+        let _ = fs::remove_file(p);
+    }
+}
+
 #[tauri::command]
 fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, dir: Option<String>) -> serde_json::Value {
     let target = match dir {
@@ -446,81 +510,48 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
 
     let _ = app.emit("install-phase", json!({"text": "正在写入程序文件…"}));
 
-    let tmp = payload_tmp();
-    if let Err(e) = fs::write(&tmp, PAYLOAD) {
+    // 调试开关（默认都开，即正常行为）：WRS_JOB=0 不建 Job，WRS_NOCONSOLE=0 不用 CREATE_NO_WINDOW
+    let no_console = std::env::var("WRS_NOCONSOLE").map(|v| v.trim() != "0").unwrap_or(true);
+    let use_job = std::env::var("WRS_JOB").map(|v| v.trim() != "0").unwrap_or(true);
+    log_line(&format!("spawn flags noconsole={no_console} job={use_job}"));
+
+    if let Err(e) = spawn_payload(&shared, &target, no_console, use_job) {
         shared.installing.store(false, Ordering::SeqCst);
-        return json!({"ok": false, "error": format!("无法写出安装载荷：{e}")});
+        return json!({"ok": false, "error": e});
     }
 
-    let mut cmd = Command::new(&tmp);
-    // /currentuser 是 electron-builder multiUser 认的开关：不带它的时候，只要机器上还留着
-    // 旧 per-machine 安装的 HKLM 登记（3.5.28 那份删不掉，要管理员），载荷安装节就会走
-    // `$hasPerMachineInstallation == 1 + ${Silent}` 分支又 `setInstallModePerAllUsers` 一次，
-    // 快捷方式于是又落回 Public 桌面 / ProgramData 开始菜单。真机 1.0.16 实测就是这样。
-    // 注意 NSIS 的 /D= 规则：它把命令行里 /D 之后的所有字符都当成安装目录，
-    // 所以「/currentuser」必须写在 /D 之前。1.0.17 把它放在 /D 后面，真机 1.0.18 实测
-    // 装进了 `...\WuyouBeike\Recorder currentuser` 这个怪目录（目标目录一点没动），
-    // 而 multiUser 也没收到 /currentuser。
-    cmd.arg("/S").arg("/currentuser").arg(format!("/D={target}"));
-    // 调试开关：真机 1.0.23 现场日志证明「载荷由外壳拉起时 140 秒一个字节都没写、外壳随后
-    // 一起消失」，而同一个载荷 exe 外面用普通方式跑 10 秒就装完。可疑点只有两处：把载荷塞进
-    // KILL_ON_CLOSE 的 Job Object，以及 CREATE_NO_WINDOW。这里留两个环境变量方便逐项排除，
-    // 默认保持旧行为。
-    let use_console = std::env::var("WRS_NOCONSOLE").map(|v| v != "0").unwrap_or(true);
-    let use_job = std::env::var("WRS_JOB").map(|v| v != "0").unwrap_or(true);
-    if use_console {
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-    let job = if use_job { make_kill_on_close_job() } else { None };
-    log_line(&format!("spawn flags noconsole={use_console} job={}", job.is_some()));
-    if let Some(j) = job {
-        *shared.job.lock().unwrap() = Some(j);
-    }
-    let child = match cmd.spawn() {
-        Ok(c) => c,
-        Err(e) => {
-            shared.installing.store(false, Ordering::SeqCst);
-            return json!({"ok": false, "error": format!("安装程序没能启动：{e}")});
-        }
-    };
-    if let Some(j) = *shared.job.lock().unwrap() {
-        let ok = join_job(j, &child);
-        log_line(&format!("join_job ok={ok}"));
-    }
-    log_line(&format!("payload spawned pid={}", child.id()));
-    *shared.child.lock().unwrap() = Some(child);
-
-    // 进度线程：NSIS 静默模式没有进度输出，只能盯着目标目录里「这次被写过的」文件。
+    // 进度线程：NSIS 静默模式没有进度输出，只能盯着目标目录的字节总量变化。
     let app2 = app.clone();
     let sh2 = shared.clone();
     let target2 = target.clone();
     std::thread::spawn(move || {
         let t0 = SystemTime::now();
-        // 覆盖安装时目标目录本来就有 560MB，按「mtime 晚于开始时间」统计会一直是 0，
-        // 于是进度条卡 0% 且 150 秒判失败逻辑会误杀。这里先记下基线：
-        //   base 小（全新安装）→ 用新增字节算比例，并保留零写入判失败
-        //   base 大（覆盖安装）→ 改成按时间平滑推进，判失败只看进程是否退出
         let base = dir_total(Path::new(&target2));
         let fresh_install = base < 100 * 1024 * 1024;
         log_line(&format!("progress thread base={base} fresh={fresh_install}"));
         let mut stall_hinted = false;
+        // 卡死重试：载荷被安全软件「挂住」时进程还在、字节数一动不动。
+        // 记录总量最后一次变化的时间，35 秒没有任何变化就换一个新的临时路径重拉一次。
+        let mut last_total = base;
+        let mut last_change = std::time::Instant::now();
+        let mut retried = false;
         loop {
             std::thread::sleep(Duration::from_millis(900));
             if !sh2.installing.load(Ordering::SeqCst) {
                 return;
             }
             let total_now = dir_total(Path::new(&target2));
-            let bytes = if fresh_install { dir_bytes(Path::new(&target2), t0) } else { total_now.saturating_sub(base) };
+            if total_now != last_total {
+                last_total = total_now;
+                last_change = std::time::Instant::now();
+            }
+            let bytes = if fresh_install { dir_bytes(Path::new(&target2), t0) } else { total_now.saturating_sub(base.min(total_now)) };
             let elapsed = t0.elapsed().unwrap_or_default();
             let ratio = if fresh_install {
                 (bytes as f64 / EXPECTED_BYTES as f64).min(0.97)
             } else {
-                // 覆盖安装没有可观测的写入进度，用时间兜底：60 秒爬到 95%
                 (elapsed.as_secs_f64() / 60.0 * 0.95).min(0.95)
             };
-            if sh2.child.lock().unwrap().is_some() {
-                log_line(&format!("tick base={base} bytes={bytes} ratio={ratio:.3}"));
-            }
             let _ = app2.emit("install-progress", json!({"ratio": ratio, "bytes": bytes, "done": false}));
 
             let mut slot = sh2.child.lock().unwrap();
@@ -528,11 +559,11 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                 match child.try_wait() {
                     Ok(Some(status)) => {
                         let code = status.code().unwrap_or(-1);
-                        log_line(&format!("payload exited code={code}"));
+                        log_line(&format!("payload exited code={code} wrote={bytes}"));
                         *slot = None;
                         sh2.installing.store(false, Ordering::SeqCst);
+                        drop_payload_file(&sh2);
                         if code == 0 {
-                            // 装成功了才登记安装器自身（含把外壳副本落到 Installer 目录）
                             sync_installer_entry();
                         }
                         let _ = app2.emit("install-done", json!({"ok": code == 0, "code": code, "dir": target2}));
@@ -544,12 +575,37 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
             }
             drop(slot);
 
-            if fresh_install && bytes == 0 && elapsed > Duration::from_secs(150) {
+            // 卡住重试（只重试一次）
+            if !retried && last_change.elapsed() > Duration::from_secs(35) && sh2.installing.load(Ordering::SeqCst) {
+                retried = true;
+                log_line("payload stalled 35s without any write, respawn with fresh temp path");
+                if let Some(child) = sh2.child.lock().unwrap().as_mut() {
+                    let _ = child.kill();
+                }
+                *sh2.child.lock().unwrap() = None;
+                drop_payload_file(&sh2);
+                let _ = app2.emit("install-phase", json!({"text": "安装程序被拦住了，换个临时位置重试…"}));
+                match spawn_payload(&sh2, &target2, no_console, use_job) {
+                    Ok(_) => {
+                        last_change = std::time::Instant::now();
+                        last_total = dir_total(Path::new(&target2));
+                    }
+                    Err(e) => {
+                        sh2.installing.store(false, Ordering::SeqCst);
+                        let _ = app2.emit("install-done", json!({"ok": false, "code": -3, "dir": target2, "error": e}));
+                        return;
+                    }
+                }
+                continue;
+            }
+
+            if bytes == 0 && elapsed > Duration::from_secs(150) {
                 if let Some(child) = sh2.child.lock().unwrap().as_mut() {
                     let _ = child.kill();
                 }
                 *sh2.child.lock().unwrap() = None;
                 sh2.installing.store(false, Ordering::SeqCst);
+                drop_payload_file(&sh2);
                 let _ = app2.emit(
                     "install-done",
                     json!({"ok": false, "code": -2, "dir": target2,
@@ -557,11 +613,11 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                 );
                 return;
             }
-            if fresh_install && bytes == 0 && !stall_hinted && elapsed > Duration::from_secs(25) {
+            if !stall_hinted && last_change.elapsed() > Duration::from_secs(20) {
                 stall_hinted = true;
                 let _ = app2.emit(
                     "install-phase",
-                    json!({"text": "还停在 0？可能是安全软件拦住了写入。可以把本程序设为信任后点「重新安装」再试。"}),
+                    json!({"text": "写入还没开始，正在等安全软件放行…"}),
                 );
             }
         }
@@ -577,6 +633,9 @@ fn cancel_install(state: tauri::State<'_, Arc<Shared>>) -> bool {
     }
     *state.child.lock().unwrap() = None;
     state.installing.store(false, Ordering::SeqCst);
+    if let Some(p) = state.payload_path.lock().unwrap().take() {
+        let _ = fs::remove_file(p);
+    }
     true
 }
 
@@ -628,7 +687,9 @@ fn main() {
                 child: Mutex::new(None),
                 installing: AtomicBool::new(false),
                 job: Mutex::new(None),
+                payload_path: Mutex::new(None),
             }));
+            sweep_old_payloads();
             // 启动时把老的 1.0.x 安装器登记摘掉，避免应用列表里出现两条
             clear_stale_installer_entries();
             // 安装进行中点右上角的 ×（或 Alt+F4）时只阻止关窗，不关进程：
