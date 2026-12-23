@@ -1,6 +1,6 @@
 [package]
 name = "wuyou-installer-rs"
-version = "1.0.15"
+version = "1.0.16"
 edition = "2021"
 description = "无忧录课 · 原生安装器外壳（Rust + 系统 WebView2）"
 license = "MIT"

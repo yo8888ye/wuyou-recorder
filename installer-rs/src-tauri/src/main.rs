@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.15";
+const SHELL_VERSION: &str = "1.0.16";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -30,22 +30,7 @@ const INSTALLER_ENTRY_KEY: &str =
 // 不会留下还在写盘的 setup.exe 和一堆 msedgewebview2。
 // 不引 crate，直接声明三个 kernel32 函数，省依赖也避免 CI 拉包失败。
 // ---------------------------------------------------------------------------
-#[repr(C)]
-struct JobBasicLimit {
-    per_process_user_time: i64,
-    per_job_user_time: i64,
-    limit_flags: u32,
-    _pad1: u32,
-    min_working_set: usize,
-    max_working_set: usize,
-    active_process: u32,
-    _pad2: u32,
-    affinity: usize,
-    priority_class: u32,
-    scheduling_class: u32,
-}
-
-const JOB_OBJECT_BASIC_LIMIT_INFORMATION: u32 = 2;
+const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: u32 = 9;
 const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;
 
 #[link(name = "kernel32")]
@@ -56,30 +41,24 @@ extern "system" {
 }
 
 /// 建一个「句柄一关就杀光组内进程」的 job；句柄一直挂在 Shared 上，进程死即关闭。
+///
+/// 实测（本机 Win11 + 1.0.15）：传 JobObjectBasicLimitInformation(2) + 64 字节结构会返回
+/// ERROR_INVALID_PARAMETER(87)，传 ExtendedLimitInformation(9) 但长度 112 会返回
+/// ERROR_BAD_LENGTH(24)，只有 cls=9 + cb=144 才成功；LimitFlags 在偏移 16。
+/// 所以这里用一个 144 字节（18×u64，8 字节对齐）的零缓冲，只写 flags，别的字段全 0。
 fn make_kill_on_close_job() -> Option<isize> {
     unsafe {
         let job = CreateJobObjectW(std::ptr::null_mut(), std::ptr::null());
         if job.is_null() {
             return None;
         }
-        let limits = JobBasicLimit {
-            per_process_user_time: 0,
-            per_job_user_time: 0,
-            limit_flags: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-            _pad1: 0,
-            min_working_set: 0,
-            max_working_set: 0,
-            active_process: 0,
-            _pad2: 0,
-            affinity: 0,
-            priority_class: 0,
-            scheduling_class: 0,
-        };
+        let mut buf = [0u64; 18]; // 144 bytes
+        *(buf.as_mut_ptr() as *mut u32).add(4) = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         let _ = SetInformationJobObject(
             job,
-            JOB_OBJECT_BASIC_LIMIT_INFORMATION,
-            &limits as *const JobBasicLimit as *const core::ffi::c_void,
-            std::mem::size_of::<JobBasicLimit>() as u32,
+            JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
+            buf.as_ptr() as *const core::ffi::c_void,
+            144,
         );
         Some(job as isize)
     }
@@ -307,13 +286,15 @@ fn installer_copy_path() -> PathBuf {
 }
 
 fn clear_stale_installer_entries() {
-    let _ = ps_run(
-        "foreach($r in @('HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall')){ \
-           Get-ChildItem $r -ErrorAction SilentlyContinue | ForEach-Object { \
+    let filter = format!(
+        "foreach($r in @('HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall')){{ \
+           Get-ChildItem $r -ErrorAction SilentlyContinue | ForEach-Object {{ \
              $p=Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue; \
-             if($p.DisplayName -like '*无忧*安装器*' -and $p.DisplayVersion -ne '1.0.15'){ \
-               Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue } } }",
+             if($p.DisplayName -like '*无忧*安装器*' -and $p.DisplayVersion -ne '{0}'){{ \
+               Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue }} }} }}",
+        SHELL_VERSION
     );
+    let _ = ps_run(&filter);
 }
 
 fn sync_installer_entry() {
