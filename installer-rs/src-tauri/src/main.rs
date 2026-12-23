@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.20";
+const SHELL_VERSION: &str = "1.0.21";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -586,7 +586,7 @@ fn main() {
         self_uninstall();
         return;
     }
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .setup(|app| {
             app.manage(Arc::new(Shared {
                 child: Mutex::new(None),
@@ -609,6 +609,18 @@ fn main() {
             clean_old,
             get_stale
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("安装器启动失败");
+
+    // 安装进行中，窗口被关掉也不能退出：否则 Job Object 会连带杀掉正在写盘的载荷，
+    // 盘上留下半个安装（真机 1.0.20 实测：装到 95% 把窗口一关，安装器 exit=0 退出、
+    // 载荷被杀，Recorder 目录从 555MB 掉回 540MB）。
+    app.run(|handle, event| {
+        if let tauri::RunEvent::ExitRequested { api, .. } = event {
+            let shared = handle.state::<Arc<Shared>>();
+            if shared.installing.load(Ordering::SeqCst) {
+                api.prevent_exit();
+            }
+        }
+    });
 }
