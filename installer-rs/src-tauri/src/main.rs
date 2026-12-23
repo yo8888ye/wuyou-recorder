@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.21";
+const SHELL_VERSION: &str = "1.0.22";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -595,6 +595,18 @@ fn main() {
             }));
             // 启动时把老的 1.0.x 安装器登记摘掉，避免应用列表里出现两条
             clear_stale_installer_entries();
+            // 安装进行中点右上角的 ×（或 Alt+F4）时只阻止关窗，不关进程：
+            // 窗口一关用户就看不到进度了，还容易以为装坏了。
+            if let Some(w) = app.get_webview_window("main") {
+                let shared = app.state::<Arc<Shared>>().inner().clone();
+                w.on_window_event(move |e| {
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                        if shared.installing.load(Ordering::SeqCst) {
+                            api.prevent_close();
+                        }
+                    }
+                });
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
