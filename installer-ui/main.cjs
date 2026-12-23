@@ -207,7 +207,9 @@ function startInstall(dir) {
     `} catch { exit 1223 }`,
   ].join('\n');
 
-  sendPhase('等待系统授权（UAC）…');
+  sendPhase('正在请求管理员权限 —— 请在屏幕弹出的系统窗口里点「是」');
+  // 授权窗口在安全桌面上，可能被别的窗口挡住不回焦点，任务栏闪一下提示用户去看。
+  try { win && win.flashFrame(true); } catch {}
   installChild = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(outer, 'utf16le').toString('base64')], {
     windowsHide: true,
   });
@@ -217,12 +219,14 @@ function startInstall(dir) {
     finished = true;
     installing = false;
     installChild = null;
+    try { win && win.flashFrame(false); } catch {}
     win && win.webContents.send('install-done', { ok: code === 0, code, dir: target });
   });
 
   // 进度：NSIS 静默模式没有进度输出，只能看目录。覆盖安装时旧文件本来就在，
   // 直接数总字节会一路 100%，所以只累计「这次开始之后被写过的文件」的字节。
   const t0 = Date.now() - 1000;
+  let stallHinted = false;
   const timer = setInterval(() => {
     if (!installing) { clearInterval(timer); return; }
     let bytes = 0;
@@ -242,6 +246,10 @@ function startInstall(dir) {
       if (fs.existsSync(target)) walk(target);
     } catch {}
     const ratio = Math.min(0.97, bytes / EXPECTED_BYTES);
+    if (!finished && bytes === 0 && !stallHinted && Date.now() - t0 > 25000) {
+      stallHinted = true;
+      sendPhase('还停在 0？如果一直没看到系统授权窗口，点「重新安装」会再弹一次；也可以在 360 里把本程序设为信任。');
+    }
     win && win.webContents.send('install-progress', { ratio, bytes, done: finished });
   }, 900);
 
