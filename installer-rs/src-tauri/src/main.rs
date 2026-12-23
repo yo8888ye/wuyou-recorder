@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.17";
+const SHELL_VERSION: &str = "1.0.18";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -153,6 +153,31 @@ fn default_dir() -> PathBuf {
 fn payload_tmp() -> PathBuf {
     let tmp = std::env::var("TEMP").unwrap_or_else(|_| "C:\\Windows\\Temp".to_string());
     PathBuf::from(tmp).join(format!("wuyou-rs-payload-{}.exe", PAYLOAD_VERSION.trim()))
+}
+
+/// 目录总字节（不看 mtime）。覆盖安装时用它算「这次到底写进去多少」。
+fn dir_total(root: &Path) -> u64 {
+    let mut total = 0u64;
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let entries = match fs::read_dir(&d) {
+            Ok(e) => e,
+            Err(_) => continue,
+        };
+        for e in entries.flatten() {
+            let p = e.path();
+            match e.file_type() {
+                Ok(t) if t.is_dir() => stack.push(p),
+                Ok(t) if t.is_file() => {
+                    if let Ok(md) = e.metadata() {
+                        total += md.len();
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    total
 }
 
 fn dir_bytes(root: &Path, since: SystemTime) -> u64 {
@@ -424,17 +449,29 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
     let target2 = target.clone();
     std::thread::spawn(move || {
         let t0 = SystemTime::now();
+        // 覆盖安装时目标目录本来就有 560MB，按「mtime 晚于开始时间」统计会一直是 0，
+        // 于是进度条卡 0% 且 150 秒判失败逻辑会误杀。这里先记下基线：
+        //   base 小（全新安装）→ 用新增字节算比例，并保留零写入判失败
+        //   base 大（覆盖安装）→ 改成按时间平滑推进，判失败只看进程是否退出
+        let base = dir_total(Path::new(&target2));
+        let fresh_install = base < 100 * 1024 * 1024;
         let mut stall_hinted = false;
         loop {
             std::thread::sleep(Duration::from_millis(900));
             if !sh2.installing.load(Ordering::SeqCst) {
                 return;
             }
-            let bytes = dir_bytes(Path::new(&target2), t0);
-            let ratio = (bytes as f64 / EXPECTED_BYTES as f64).min(0.97);
+            let total_now = dir_total(Path::new(&target2));
+            let bytes = if fresh_install { dir_bytes(Path::new(&target2), t0) } else { total_now.saturating_sub(base) };
+            let elapsed = t0.elapsed().unwrap_or_default();
+            let ratio = if fresh_install {
+                (bytes as f64 / EXPECTED_BYTES as f64).min(0.97)
+            } else {
+                // 覆盖安装没有可观测的写入进度，用时间兜底：60 秒爬到 95%
+                (elapsed.as_secs_f64() / 60.0 * 0.95).min(0.95)
+            };
             let _ = app2.emit("install-progress", json!({"ratio": ratio, "bytes": bytes, "done": false}));
 
-            let elapsed = t0.elapsed().unwrap_or_default();
             let mut slot = sh2.child.lock().unwrap();
             if let Some(child) = slot.as_mut() {
                 match child.try_wait() {
@@ -455,7 +492,7 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
             }
             drop(slot);
 
-            if bytes == 0 && elapsed > Duration::from_secs(150) {
+            if fresh_install && bytes == 0 && elapsed > Duration::from_secs(150) {
                 if let Some(child) = sh2.child.lock().unwrap().as_mut() {
                     let _ = child.kill();
                 }
@@ -468,7 +505,7 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                 );
                 return;
             }
-            if bytes == 0 && !stall_hinted && elapsed > Duration::from_secs(25) {
+            if fresh_install && bytes == 0 && !stall_hinted && elapsed > Duration::from_secs(25) {
                 stall_hinted = true;
                 let _ = app2.emit(
                     "install-phase",
