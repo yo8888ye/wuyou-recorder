@@ -47,10 +47,14 @@ Var wybFrame
   ; 现在直接覆盖注册表还原出来的旧路径：安装节的 uninstallOldVersion 会先跑旧卸载程序
   ; 把旧目录清干净，再装进新目录，等于升级时顺手搬家；工程数据在 %APPDATA%\WuyouBeike，
   ; 卸载程序不碰它，录像和工程都还在。
-  ${If} ${RunningX64}
-    StrCpy $INSTDIR "$PROGRAMFILES64\WuyouBeike\Recorder"
-  ${Else}
-    StrCpy $INSTDIR "$PROGRAMFILES\WuyouBeike\Recorder"
+  ; 3.5.30：改成本用户目录（%LOCALAPPDATA%\Programs\WuyouBeike\Recorder），
+  ; 这样安装过程完全不需要管理员权限。之前装 Program Files 时，装了 360 的机器上
+  ; UAC/主动防御会把提权请求直接掐掉，安装卡死在第三步。
+  ; 调用方（安装器外壳）用 /D 指定目录时，$INSTDIR 已经有值，这里就不再覆盖它。
+  ${If} $INSTDIR == ""
+  ${OrIf} $INSTDIR == "$PROGRAMFILES64\WuyouBeike\Recorder"
+  ${OrIf} $INSTDIR == "$PROGRAMFILES\WuyouBeike\Recorder"
+    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\WuyouBeike\Recorder"
   ${EndIf}
 
   ; 更新时 NSIS 会先去跑旧版卸载程序（uninstallOldVersion）。在部分机器上这个旧卸载器

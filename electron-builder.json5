@@ -475,7 +475,7 @@
     // setInstallModePerAllUsers 会把 $INSTDIR 重置成 C:\Program Files\WuyouBeike，
     // customInit 里设的子目录被覆盖掉 —— 这就是上一版装完落在 WuyouBeike 根目录、
     // 而不是 Recorder 子目录的原因。perMachine 打开后这条不再触发。
-    "perMachine": true,
+    "perMachine": false,
     "allowToChangeInstallationDirectory": true,
     // 3.5.20：customHeader 里的 Name "无忧录课" 会和 common.nsh 的 Name "${PRODUCT_NAME}"
     // 撞成 warning 6029（Name 指定两次，浪费几个字节，本身无害）。makensis 默认带 -WX，

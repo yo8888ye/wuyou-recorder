@@ -9,7 +9,9 @@ const { spawn, spawnSync } = require('node:child_process');
 
 const DEV = process.argv.includes('--dev');
 const PRODUCT = '无忧录课';
-const DEFAULT_DIR = 'C:\\Program Files\\WuyouBeike\\Recorder';
+// 3.5.30：改成本用户目录，安装全程不需要管理员权限（Program Files 那条路在装了 360 的机器上
+// 会被安全软件/UAC 卡在「0 · 正在准备」，实测根本装不进去）。
+const DEFAULT_DIR = path.join(process.env.LOCALAPPDATA || 'C:\\Users\\Public', 'Programs', 'WuyouBeike', 'Recorder');
 const EXPECTED_BYTES = 560 * 1024 * 1024; // 与安装包实际占用一致（560 MB）
 
 let win = null;
@@ -161,7 +163,7 @@ function closeRunningApp() {
   return appProcessCount() === 0;
 }
 
-// 静默安装：以管理员身份跑 NSIS 包。UAC 只弹一次，之后由我们自己的窗口显示进度。
+// 静默安装：载荷按「当前用户」装进 %LOCALAPPDATA%，不碰管理员权限，进度由我们自己的窗口显示。
 function startInstall(dir) {
   const exe = payloadPath();
   if (!exe) return { ok: false, error: '安装载荷缺失（payload 目录里没有 Setup exe）' };
@@ -172,55 +174,42 @@ function startInstall(dir) {
 
   installing = true;
   const target = dir || DEFAULT_DIR;
-  // 提权只弹一次，里面按顺序做三件事：
-  // 1) 收掉还在跑的主程序（进程占着文件，卸载/覆盖都会失败）；
-  // 2) 先摘掉旧版主程序留在系统里的「卸载登记」（UninstallString 指向 WuyouBeike 的那些）。
-  //    原因：NSIS 包更新时会先去跑旧版卸载器，而这台机器上旧卸载器实际返回 2、
-  //    什么都删不掉，于是弹出「Failed to uninstall old application files…: 2」直接中断。
-  //    摘掉登记后安装包就跳过卸载器、直接覆盖写入，装完仍然是正常的一份程序。
-  // 3) 跑载荷并把 NSIS 的真实退出码带回来（-PassThru + exit $p.ExitCode）。
-  const q = (s) => s.replace(/'/g, "''");
-  const psScript = [
+  sendPhase('正在写入程序文件…');
+
+  // 3.5.30：不再请求管理员权限。载荷以「当前用户」方式安装进 %LOCALAPPDATA%，
+  // 之前那条 RunAs + 清 HKLM 卸载登记的路径，在装了 360 的机器上会被
+  // 主动防御/UAC 直接掐掉（表现就是停在第 3 步 0% 不动，或立刻报「安装没有完成」）。
+  // 现在只清 HKCU 里属于旧版本的卸载登记（per-user 模式下 NSIS 只看 HKCU，
+  // 旧卸载器返回 2 的问题也就不会出现），然后直接把载荷跑起来。
+  const cleanupScript = [
     `$ErrorActionPreference = 'SilentlyContinue'`,
     `Get-Process -Name WuyouBeike | Stop-Process -Force`,
-    `Start-Sleep -Milliseconds 1500`,
-    `foreach ($r in 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall') {`,
+    `foreach ($r in 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall') {`,
     `  Get-ChildItem -LiteralPath $r | ForEach-Object {`,
     `    $u = (Get-ItemProperty -LiteralPath $_.PSPath).UninstallString`,
     `    if ($u -like '*WuyouBeike*') { Remove-Item -LiteralPath $_.PSPath -Recurse -Force }`,
     `  }`,
     `}`,
-    `$p = Start-Process -FilePath '${q(exe)}' -ArgumentList @('/S', '/D=${q(target)}') -Wait -PassThru`,
-    `exit $p.ExitCode`,
   ].join('\n');
-  const ps = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(psScript, 'utf16le').toString('base64')];
-  // 上面这串要用管理员身份跑：Node 自己不能提权，所以外面再套一层（非提权）PowerShell 来 RunAs，
-  // 并把内层的退出码透传回来。
-  // 注意：用户在 UAC 上点「否」时 Start-Process 会抛错、$p 为空，原来那句「exit $p.ExitCode」
-  // 会变成 exit 空值 → 退出码 0，界面就误报「装好了」。这里必须显式捕获，返回 1223（用户取消）。
-  const outer = [
-    `$ErrorActionPreference = 'Stop'`,
-    `try {`,
-    `  $p = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','${ps[3]}') -Verb RunAs -Wait -PassThru`,
-    `  if ($null -eq $p) { exit 1223 }`,
-    `  exit $p.ExitCode`,
-    `} catch { exit 1223 }`,
-  ].join('\n');
+  try {
+    spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(cleanupScript, 'utf16le').toString('base64')], { windowsHide: true });
+  } catch {}
 
-  sendPhase('正在请求管理员权限 —— 请在屏幕弹出的系统窗口里点「是」');
-  // 授权窗口在安全桌面上，可能被别的窗口挡住不回焦点，任务栏闪一下提示用户去看。
-  try { win && win.flashFrame(true); } catch {}
-  installChild = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(outer, 'utf16le').toString('base64')], {
-    windowsHide: true,
-  });
+  const child = spawn(exe, ['/S', `/D=${target}`], { windowsHide: true });
+  installChild = child;
 
   let finished = false;
-  installChild.on('exit', (code) => {
+  child.on('exit', (code) => {
     finished = true;
     installing = false;
     installChild = null;
-    try { win && win.flashFrame(false); } catch {}
     win && win.webContents.send('install-done', { ok: code === 0, code, dir: target });
+  });
+  child.on('error', (e) => {
+    finished = true;
+    installing = false;
+    installChild = null;
+    win && win.webContents.send('install-done', { ok: false, code: -1, error: String(e && e.message), dir: target });
   });
 
   // 进度：NSIS 静默模式没有进度输出，只能看目录。覆盖安装时旧文件本来就在，
@@ -248,7 +237,7 @@ function startInstall(dir) {
     const ratio = Math.min(0.97, bytes / EXPECTED_BYTES);
     if (!finished && bytes === 0 && !stallHinted && Date.now() - t0 > 25000) {
       stallHinted = true;
-      sendPhase('还停在 0？如果一直没看到系统授权窗口，点「重新安装」会再弹一次；也可以在 360 里把本程序设为信任。');
+      sendPhase('还停在 0？可能是安全软件拦住了写入。可以把本程序设为信任后点「重新安装」再试。');
     }
     win && win.webContents.send('install-progress', { ratio, bytes, done: finished });
   }, 900);
