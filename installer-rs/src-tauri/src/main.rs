@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.18";
+const SHELL_VERSION: &str = "1.0.19";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -425,7 +425,11 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
     // 旧 per-machine 安装的 HKLM 登记（3.5.28 那份删不掉，要管理员），载荷安装节就会走
     // `$hasPerMachineInstallation == 1 + ${Silent}` 分支又 `setInstallModePerAllUsers` 一次，
     // 快捷方式于是又落回 Public 桌面 / ProgramData 开始菜单。真机 1.0.16 实测就是这样。
-    cmd.arg("/S").arg(format!("/D={target}")).arg("/currentuser");
+    // 注意 NSIS 的 /D= 规则：它把命令行里 /D 之后的所有字符都当成安装目录，
+    // 所以「/currentuser」必须写在 /D 之前。1.0.17 把它放在 /D 后面，真机 1.0.18 实测
+    // 装进了 `...\WuyouBeike\Recorder currentuser` 这个怪目录（目标目录一点没动），
+    // 而 multiUser 也没收到 /currentuser。
+    cmd.arg("/S").arg("/currentuser").arg(format!("/D={target}"));
     cmd.creation_flags(CREATE_NO_WINDOW);
     let job = make_kill_on_close_job();
     if let Some(j) = job {
