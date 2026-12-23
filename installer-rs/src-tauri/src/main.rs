@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.22";
+const SHELL_VERSION: &str = "1.0.23";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -30,6 +30,24 @@ const INSTALLER_ENTRY_KEY: &str =
 // 不会留下还在写盘的 setup.exe 和一堆 msedgewebview2。
 // 不引 crate，直接声明三个 kernel32 函数，省依赖也避免 CI 拉包失败。
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// 现场日志：安装到一半外壳会自己消失（真机 1.0.20 / 1.0.21 / 1.0.22 都是约 100~150 秒
+// 后 exit=0，窗口先没、进程跟着没），事件日志里什么都没有。所以这里把关键节点写进
+// %TEMP%\wuyou-inst-shell.log，出事之后能直接看出到底是关窗、退出事件还是进程被外部干掉。
+// ---------------------------------------------------------------------------
+static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+fn log_line(msg: &str) {
+    let t = *START.get_or_init(std::time::Instant::now);
+    let tmp = std::env::var("TEMP").unwrap_or_else(|_| "C:\\Windows\\Temp".to_string());
+    let path = PathBuf::from(tmp).join("wuyou-inst-shell.log");
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(path) {
+        use std::io::Write;
+        let _ = writeln!(f, "[{:7.2}s] {}", t.elapsed().as_secs_f64(), msg);
+    }
+}
+
 const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: u32 = 9;
 const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;
 
@@ -423,6 +441,7 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
 
     let shared = state.inner().clone();
     shared.installing.store(true, Ordering::SeqCst);
+    log_line(&format!("start_install target={target}"));
     clear_hkcu_uninstall();
 
     let _ = app.emit("install-phase", json!({"text": "正在写入程序文件…"}));
@@ -458,6 +477,7 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
     if let Some(j) = *shared.job.lock().unwrap() {
         join_job(j, &child);
     }
+    log_line(&format!("payload spawned pid={}", child.id()));
     *shared.child.lock().unwrap() = Some(child);
 
     // 进度线程：NSIS 静默模式没有进度输出，只能盯着目标目录里「这次被写过的」文件。
@@ -472,6 +492,7 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
         //   base 大（覆盖安装）→ 改成按时间平滑推进，判失败只看进程是否退出
         let base = dir_total(Path::new(&target2));
         let fresh_install = base < 100 * 1024 * 1024;
+        log_line(&format!("progress thread base={base} fresh={fresh_install}"));
         let mut stall_hinted = false;
         loop {
             std::thread::sleep(Duration::from_millis(900));
@@ -487,6 +508,9 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                 // 覆盖安装没有可观测的写入进度，用时间兜底：60 秒爬到 95%
                 (elapsed.as_secs_f64() / 60.0 * 0.95).min(0.95)
             };
+            if sh2.child.lock().unwrap().is_some() {
+                log_line(&format!("tick base={base} bytes={bytes} ratio={ratio:.3}"));
+            }
             let _ = app2.emit("install-progress", json!({"ratio": ratio, "bytes": bytes, "done": false}));
 
             let mut slot = sh2.child.lock().unwrap();
@@ -494,6 +518,7 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                 match child.try_wait() {
                     Ok(Some(status)) => {
                         let code = status.code().unwrap_or(-1);
+                        log_line(&format!("payload exited code={code}"));
                         *slot = None;
                         sh2.installing.store(false, Ordering::SeqCst);
                         if code == 0 {
@@ -581,6 +606,7 @@ fn start_drag(window: tauri::WebviewWindow) {
 }
 
 fn main() {
+    log_line(&format!("boot {SHELL_VERSION} pid={}", std::process::id()));
     // 被「应用列表 → 卸载」调用时只做自清理，不开窗口
     if std::env::args().any(|a| a == "--uninstall-self") {
         self_uninstall();
@@ -600,10 +626,15 @@ fn main() {
             if let Some(w) = app.get_webview_window("main") {
                 let shared = app.state::<Arc<Shared>>().inner().clone();
                 w.on_window_event(move |e| {
-                    if let tauri::WindowEvent::CloseRequested { api, .. } = e {
-                        if shared.installing.load(Ordering::SeqCst) {
-                            api.prevent_close();
+                    match e {
+                        tauri::WindowEvent::CloseRequested { api, .. } => {
+                            log_line(&format!("WindowEvent::CloseRequested installing={}", shared.installing.load(Ordering::SeqCst)));
+                            if shared.installing.load(Ordering::SeqCst) {
+                                api.prevent_close();
+                            }
                         }
+                        tauri::WindowEvent::Destroyed => log_line("WindowEvent::Destroyed"),
+                        _ => {}
                     }
                 });
             }
@@ -627,12 +658,32 @@ fn main() {
     // 安装进行中，窗口被关掉也不能退出：否则 Job Object 会连带杀掉正在写盘的载荷，
     // 盘上留下半个安装（真机 1.0.20 实测：装到 95% 把窗口一关，安装器 exit=0 退出、
     // 载荷被杀，Recorder 目录从 555MB 掉回 540MB）。
-    app.run(|handle, event| {
-        if let tauri::RunEvent::ExitRequested { api, .. } = event {
+    std::panic::set_hook(Box::new(|info| {
+        log_line(&format!("PANIC {info}"));
+    }));
+    app.run(|handle, event| match event {
+        tauri::RunEvent::ExitRequested { code, api, .. } => {
             let shared = handle.state::<Arc<Shared>>();
-            if shared.installing.load(Ordering::SeqCst) {
+            let inst = shared.installing.load(Ordering::SeqCst);
+            log_line(&format!("RunEvent::ExitRequested code={code:?} installing={inst}"));
+            if inst {
                 api.prevent_exit();
             }
         }
+        tauri::RunEvent::Exit => log_line("RunEvent::Exit"),
+        tauri::RunEvent::WindowEvent { ref label, ref event, .. } => {
+            let name = match event {
+                tauri::WindowEvent::CloseRequested { .. } => "CloseRequested",
+                tauri::WindowEvent::Destroyed => "Destroyed",
+                tauri::WindowEvent::Focused(_) => "Focused",
+                tauri::WindowEvent::Resized(_) => "Resized",
+                tauri::WindowEvent::Moved(_) => "Moved",
+                tauri::WindowEvent::ScaleFactorChanged { .. } => "ScaleFactorChanged",
+                tauri::WindowEvent::DragDrop(_) => "DragDrop",
+                _ => "other",
+            };
+            log_line(&format!("RunEvent::WindowEvent {label} {name}"));
+        }
+        _ => {}
     });
 }
