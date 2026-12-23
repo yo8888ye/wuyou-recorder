@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.23";
+const SHELL_VERSION: &str = "1.0.24";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -462,8 +462,17 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
     // 装进了 `...\WuyouBeike\Recorder currentuser` 这个怪目录（目标目录一点没动），
     // 而 multiUser 也没收到 /currentuser。
     cmd.arg("/S").arg("/currentuser").arg(format!("/D={target}"));
-    cmd.creation_flags(CREATE_NO_WINDOW);
-    let job = make_kill_on_close_job();
+    // 调试开关：真机 1.0.23 现场日志证明「载荷由外壳拉起时 140 秒一个字节都没写、外壳随后
+    // 一起消失」，而同一个载荷 exe 外面用普通方式跑 10 秒就装完。可疑点只有两处：把载荷塞进
+    // KILL_ON_CLOSE 的 Job Object，以及 CREATE_NO_WINDOW。这里留两个环境变量方便逐项排除，
+    // 默认保持旧行为。
+    let use_console = std::env::var("WRS_NOCONSOLE").map(|v| v != "0").unwrap_or(true);
+    let use_job = std::env::var("WRS_JOB").map(|v| v != "0").unwrap_or(true);
+    if use_console {
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let job = if use_job { make_kill_on_close_job() } else { None };
+    log_line(&format!("spawn flags noconsole={use_console} job={}", job.is_some()));
     if let Some(j) = job {
         *shared.job.lock().unwrap() = Some(j);
     }
@@ -475,7 +484,8 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
         }
     };
     if let Some(j) = *shared.job.lock().unwrap() {
-        join_job(j, &child);
+        let ok = join_job(j, &child);
+        log_line(&format!("join_job ok={ok}"));
     }
     log_line(&format!("payload spawned pid={}", child.id()));
     *shared.child.lock().unwrap() = Some(child);
