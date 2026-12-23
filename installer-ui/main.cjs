@@ -141,13 +141,39 @@ function sleepMs(ms) {
   }
 }
 
+// 注意：不能只写 tasklist.exe / taskkill.exe。实测有机器（PATH 缺 System32，
+// 或父进程环境被裁剪）解析不到这两个命令，spawnSync 直接 error，于是「没检测到
+// 旧版本在跑」→ 不杀 → 载荷的 NSIS 在静默模式下卡在等待旧进程退出，界面就永远
+// 停在第 3 步 0%，看起来跟「装不了」一模一样。这里一律用绝对路径，并留 PowerShell 兜底。
+const SYSTEM_ROOT = process.env.SystemRoot || 'C:\\Windows';
+const SYS32 = path.join(SYSTEM_ROOT, 'System32');
+const TASKLIST = path.join(SYS32, 'tasklist.exe');
+const TASKKILL = path.join(SYS32, 'taskkill.exe');
+const PWSH = path.join(SYS32, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+
+function psCount(psExpr) {
+  try {
+    const r = spawnSync(PWSH, ['-NoProfile', '-NonInteractive', '-Command', psExpr], { windowsHide: true, encoding: 'utf8' });
+    const n = parseInt(((r && r.stdout) || '').trim(), 10);
+    return Number.isFinite(n) ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
 function appProcessCount() {
-  const r = spawnSync('tasklist.exe', ['/FI', 'IMAGENAME eq WuyouBeike.exe', '/NH'], {
-    windowsHide: true,
-    encoding: 'utf8',
-  });
-  if (r.error || r.status !== 0) return 0;
-  return (r.stdout || '').split('\n').filter((l) => /WuyouBeike\.exe/i.test(l)).length;
+  try {
+    const r = spawnSync(TASKLIST, ['/FI', 'IMAGENAME eq WuyouBeike.exe', '/NH'], {
+      windowsHide: true,
+      encoding: 'utf8',
+    });
+    if (!r || r.error || r.status !== 0) {
+      return psCount('(Get-Process WuyouBeike -ErrorAction SilentlyContinue | Measure-Object).Count');
+    }
+    return (r.stdout || '').split('\n').filter((l) => /WuyouBeike\.exe/i.test(l)).length;
+  } catch {
+    return psCount('(Get-Process WuyouBeike -ErrorAction SilentlyContinue | Measure-Object).Count');
+  }
 }
 
 // 旧版还开着的时候，NSIS 卸不掉旧文件，会弹「Failed to uninstall old application files…
@@ -155,7 +181,12 @@ function appProcessCount() {
 function closeRunningApp() {
   if (appProcessCount() === 0) return true;
   sendPhase('正在关闭正在运行的旧版本…');
-  spawnSync('taskkill.exe', ['/IM', 'WuyouBeike.exe', '/T', '/F'], { windowsHide: true });
+  try {
+    spawnSync(TASKKILL, ['/IM', 'WuyouBeike.exe', '/T', '/F'], { windowsHide: true });
+  } catch {}
+  if (appProcessCount() > 0) {
+    psCount('Get-Process WuyouBeike -ErrorAction SilentlyContinue | Stop-Process -Force; 0');
+  }
   for (let i = 0; i < 40; i++) {
     if (appProcessCount() === 0) return true;
     sleepMs(250);
@@ -235,7 +266,23 @@ function startInstall(dir) {
       if (fs.existsSync(target)) walk(target);
     } catch {}
     const ratio = Math.min(0.97, bytes / EXPECTED_BYTES);
-    if (!finished && bytes === 0 && !stallHinted && Date.now() - t0 > 25000) {
+    const stalledFor = Date.now() - t0;
+    if (!finished && bytes === 0 && stalledFor > 150000 && installChild) {
+      // 载荷在静默模式下既没写文件也没退出，基本是旧进程没退干净或被安全软件拦住。
+      // 不能让界面无限停在 0%，杀掉它并把真实原因交回去。
+      try { installChild.kill(); } catch {}
+      installing = false;
+      installChild = null;
+      clearInterval(timer);
+      win && win.webContents.send('install-done', {
+        ok: false,
+        code: -2,
+        dir: target,
+        error: '安装程序启动后一直没有写入文件（可能旧版本没退干净，或被安全软件拦住）。',
+      });
+      return;
+    }
+    if (!finished && bytes === 0 && !stallHinted && stalledFor > 25000) {
       stallHinted = true;
       sendPhase('还停在 0？可能是安全软件拦住了写入。可以把本程序设为信任后点「重新安装」再试。');
     }
