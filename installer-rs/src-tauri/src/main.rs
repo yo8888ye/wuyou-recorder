@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.19";
+const SHELL_VERSION: &str = "1.0.20";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -270,6 +270,13 @@ fn clean_old() -> serde_json::Value {
          \x20 Get-ChildItem $r | ForEach-Object { $p=Get-ItemProperty $_.PSPath; \
          if($p.DisplayName -like '*无忧*' -and $p.UninstallString -notlike '*AppData\\Local\\Programs\\WuyouBeike*'){ Remove-Item $_.PSPath -Recurse -Force } } }\r\n",
     );
+    // WuyouBeike 目录下只该有 Recorder（录课本体）和 Installer（外壳副本）。
+    // 之前 1.0.18 把 /currentuser 塞进 /D 后面，装出过一个 "Recorder currentuser" 的野目录，
+    // 这里顺手清掉。
+    body.push_str(
+        "$wb=Join-Path $env:LOCALAPPDATA 'Programs\\WuyouBeike'\r\n\
+         if(Test-Path $wb){ Get-ChildItem $wb -Directory | Where-Object { $_.Name -notmatch '^(Recorder|Installer)$' } | ForEach-Object { Remove-Item $_.FullName -Recurse -Force } }\r\n",
+    );
     body.push_str("Remove-Item 'HKLM:\\SOFTWARE\\com.wuyou.beike.recorder' -Recurse -Force\r\n");
     body.push_str("Remove-Item 'HKCU:\\SOFTWARE\\com.wuyou.beike.recorder' -Recurse -Force\r\n");
 
@@ -305,6 +312,13 @@ fn get_stale() -> serde_json::Value {
 // 做法：把外壳自身复制到 %LOCALAPPDATA%\Programs\WuyouBeike\Installer\，
 // 卸载命令指到那份副本 + --uninstall-self，运行时自删登记和目录。
 // ---------------------------------------------------------------------------
+fn same_file(a: &Path, b: &Path) -> bool {
+    match (fs::canonicalize(a), fs::canonicalize(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => false,
+    }
+}
+
 fn installer_copy_path() -> PathBuf {
     let base = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| "C:\\Users\\Public".to_string());
     PathBuf::from(base).join("Programs").join("WuyouBeike").join("Installer").join("WuyouInstaller.exe")
@@ -326,11 +340,10 @@ fn sync_installer_entry() {
     clear_stale_installer_entries();
     let dst = installer_copy_path();
     if let Ok(cur) = std::env::current_exe() {
-        let copy_needed = match (fs::metadata(&dst), fs::metadata(&cur)) {
-            (Ok(d), Ok(c)) => d.len() != c.len(),
-            _ => true,
-        };
-        if copy_needed {
+        // 别用「比大小」判断要不要覆盖：外壳两次发版的 exe 大小常常一模一样（1.0.18/1.0.19
+        // 都是 172,184,064 字节），旧逻辑会跳过复制，结果应用列表里登记的是 1.0.19、
+        // Installer 目录里躺的还是 1.0.18。只有「自己就在这个位置上」时才不复制。
+        if !same_file(&cur, &dst) {
             if let Some(parent) = dst.parent() {
                 let _ = fs::create_dir_all(parent);
             }
