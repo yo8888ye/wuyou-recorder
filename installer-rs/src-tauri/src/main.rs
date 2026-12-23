@@ -15,10 +15,79 @@ use std::time::{Duration, SystemTime};
 use serde_json::json;
 use tauri::{Emitter, Manager};
 
+use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
+
+const SHELL_VERSION: &str = "1.0.15";
+const INSTALLER_ENTRY_KEY: &str =
+    "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
+
+// ---------------------------------------------------------------------------
+// Windows Job Object：外壳一旦退出（包括被强杀），整个 job 里的进程会被系统连带杀掉，
+// 不会留下还在写盘的 setup.exe 和一堆 msedgewebview2。
+// 不引 crate，直接声明三个 kernel32 函数，省依赖也避免 CI 拉包失败。
+// ---------------------------------------------------------------------------
+#[repr(C)]
+struct JobBasicLimit {
+    per_process_user_time: i64,
+    per_job_user_time: i64,
+    limit_flags: u32,
+    _pad1: u32,
+    min_working_set: usize,
+    max_working_set: usize,
+    active_process: u32,
+    _pad2: u32,
+    affinity: usize,
+    priority_class: u32,
+    scheduling_class: u32,
+}
+
+const JOB_OBJECT_BASIC_LIMIT_INFORMATION: u32 = 2;
+const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn CreateJobObjectW(attrs: *mut core::ffi::c_void, name: *const u16) -> *mut core::ffi::c_void;
+    fn SetInformationJobObject(job: *mut core::ffi::c_void, class: u32, info: *const core::ffi::c_void, len: u32) -> i32;
+    fn AssignProcessToJobObject(job: *mut core::ffi::c_void, process: *mut core::ffi::c_void) -> i32;
+}
+
+/// 建一个「句柄一关就杀光组内进程」的 job；句柄一直挂在 Shared 上，进程死即关闭。
+fn make_kill_on_close_job() -> Option<isize> {
+    unsafe {
+        let job = CreateJobObjectW(std::ptr::null_mut(), std::ptr::null());
+        if job.is_null() {
+            return None;
+        }
+        let limits = JobBasicLimit {
+            per_process_user_time: 0,
+            per_job_user_time: 0,
+            limit_flags: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+            _pad1: 0,
+            min_working_set: 0,
+            max_working_set: 0,
+            active_process: 0,
+            _pad2: 0,
+            affinity: 0,
+            priority_class: 0,
+            scheduling_class: 0,
+        };
+        let _ = SetInformationJobObject(
+            job,
+            JOB_OBJECT_BASIC_LIMIT_INFORMATION,
+            &limits as *const JobBasicLimit as *const core::ffi::c_void,
+            std::mem::size_of::<JobBasicLimit>() as u32,
+        );
+        Some(job as isize)
+    }
+}
+
+fn join_job(job: isize, child: &Child) -> bool {
+    unsafe { AssignProcessToJobObject(job as *mut core::ffi::c_void, child.as_raw_handle() as *mut core::ffi::c_void) != 0 }
+}
 
 // 载荷在编译期就嵌进 exe（CI 会先把 3.5.x 的 setup 放到 ../payload/setup.exe）。
 // 这样分发出去只有一个文件，用户不会看到 resources/payload 这层目录。
@@ -28,6 +97,8 @@ const PAYLOAD_VERSION: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "
 struct Shared {
     child: Mutex<Option<Child>>,
     installing: AtomicBool,
+    /// Job Object 句柄（isize）。外壳进程退出时句柄自动关闭 → 组内进程全被杀。
+    job: Mutex<Option<isize>>,
 }
 
 fn sys_dir() -> PathBuf {
@@ -131,6 +202,174 @@ fn dir_bytes(root: &Path, since: SystemTime) -> u64 {
     total
 }
 
+
+// ---------------------------------------------------------------------------
+// 残留检测：旧版 3.5.28 装在 Program Files（per-machine），以及上一代安装器留下的
+// Public 桌面 / ProgramData 开始菜单快捷方式。删这两类都要管理员，所以只做检测，
+// 第 4 页给一个「清理旧版本（需管理员一次）」按钮，用户点了才提权。
+// ---------------------------------------------------------------------------
+fn program_files_dir() -> PathBuf {
+    let pf = std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".to_string());
+    PathBuf::from(pf).join("WuyouBeike").join("Recorder")
+}
+
+fn public_shortcuts() -> Vec<PathBuf> {
+    let public = std::env::var("PUBLIC").unwrap_or_else(|_| "C:\\Users\\Public".to_string());
+    let pd = std::env::var("ProgramData").unwrap_or_else(|_| "C:\\ProgramData".to_string());
+    vec![
+        PathBuf::from(public).join("Desktop").join("无忧录课.lnk"),
+        PathBuf::from(pd).join("Microsoft").join("Windows").join("Start Menu").join("Programs").join("无忧录课.lnk"),
+    ]
+}
+
+fn stale_state() -> serde_json::Value {
+    let pm = program_files_dir();
+    let pm_dir = pm.exists();
+    let pm_exe = pm.join("WuyouBeike.exe").exists();
+    let public_lnk = public_shortcuts().iter().filter(|p| p.exists()).count();
+    json!({
+        "pmDir": pm_dir,
+        "pmExe": pm_exe,
+        "pmPath": pm.to_string_lossy(),
+        "publicLnk": public_lnk,
+        "any": pm_dir || public_lnk > 0,
+    })
+}
+
+fn ps1_path(name: &str) -> PathBuf {
+    let tmp = std::env::var("TEMP").unwrap_or_else(|_| "C:\\Windows\\Temp".to_string());
+    PathBuf::from(tmp).join(name)
+}
+
+/// 写一个 UTF-8(BOM) 的 ps1 —— 中文路径在 PS 里必须有 BOM 才不会乱码。
+fn write_ps1(path: &Path, body: &str) -> std::io::Result<()> {
+    let mut bytes = vec![0xEFu8, 0xBB, 0xBF];
+    bytes.extend_from_slice(body.as_bytes());
+    fs::write(path, bytes)
+}
+
+/// 提权清理旧 per-machine 安装 + 公共快捷方式。
+/// 这里只「弹一次 UAC」，由用户自己点「是」；不做任何静默提权尝试。
+#[tauri::command]
+fn clean_old() -> serde_json::Value {
+    let pm = program_files_dir();
+    let lnks = public_shortcuts();
+    let mut body = String::from("$ErrorActionPreference='SilentlyContinue'\r\n");
+    body.push_str(&format!("$d='{}'\r\n", pm.to_string_lossy()));
+    body.push_str("if(Test-Path $d){Remove-Item $d -Recurse -Force}\r\n");
+    for l in &lnks {
+        body.push_str(&format!("Remove-Item '{}' -Force\r\n", l.to_string_lossy()));
+    }
+    // 只清「装在 Program Files 里」的那条卸载登记，别动当前用户目录里的新版本
+    body.push_str(
+        "foreach($r in @('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall')){\r\n\
+         \x20 Get-ChildItem $r | ForEach-Object { $p=Get-ItemProperty $_.PSPath; \
+         if($p.DisplayName -like '*无忧*' -and $p.UninstallString -like '*Program Files*'){ Remove-Item $_.PSPath -Recurse -Force } } }\r\n",
+    );
+    body.push_str("Remove-Item 'HKLM:\\SOFTWARE\\com.wuyou.beike.recorder' -Recurse -Force\r\n");
+    body.push_str("Remove-Item 'HKCU:\\SOFTWARE\\com.wuyou.beike.recorder' -Recurse -Force\r\n");
+
+    let script = ps1_path("wuyou-clean-old.ps1");
+    if write_ps1(&script, &body).is_err() {
+        return json!({"ok": false, "error": "无法写出清理脚本", "stale": stale_state()});
+    }
+    let ps = powershell();
+    let cmd = format!(
+        "Start-Process -FilePath '{}' -Verb RunAs -Wait -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','{}')",
+        ps.to_string_lossy(),
+        script.to_string_lossy()
+    );
+    let out = ps_run(&cmd);
+    let ok = out.is_some();
+    let st = stale_state();
+    let gone = !st["any"].as_bool().unwrap_or(true);
+    json!({
+        "ok": gone,
+        "error": if gone { "" } else { "清理没有完成（可能取消了 UAC 授权，或者文件仍被占用）。可以再点一次。" },
+        "stale": st,
+        "note": if ok { "" } else { "清理进程没有正常返回" },
+    })
+}
+
+#[tauri::command]
+fn get_stale() -> serde_json::Value {
+    stale_state()
+}
+
+// ---------------------------------------------------------------------------
+// 安装器自己也要有条卸载登记，否则「应用列表」里一直挂着老的 1.0.11。
+// 做法：把外壳自身复制到 %LOCALAPPDATA%\Programs\WuyouBeike\Installer\，
+// 卸载命令指到那份副本 + --uninstall-self，运行时自删登记和目录。
+// ---------------------------------------------------------------------------
+fn installer_copy_path() -> PathBuf {
+    let base = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| "C:\\Users\\Public".to_string());
+    PathBuf::from(base).join("Programs").join("WuyouBeike").join("Installer").join("WuyouInstaller.exe")
+}
+
+fn clear_stale_installer_entries() {
+    let _ = ps_run(
+        "foreach($r in @('HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall')){ \
+           Get-ChildItem $r -ErrorAction SilentlyContinue | ForEach-Object { \
+             $p=Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue; \
+             if($p.DisplayName -like '*无忧*安装器*' -and $p.DisplayVersion -ne '1.0.15'){ \
+               Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue } } }",
+    );
+}
+
+fn sync_installer_entry() {
+    clear_stale_installer_entries();
+    let dst = installer_copy_path();
+    if let Ok(cur) = std::env::current_exe() {
+        let copy_needed = match (fs::metadata(&dst), fs::metadata(&cur)) {
+            (Ok(d), Ok(c)) => d.len() != c.len(),
+            _ => true,
+        };
+        if copy_needed {
+            if let Some(parent) = dst.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            let _ = fs::copy(&cur, &dst);
+        }
+    }
+    let exe = if dst.exists() { dst } else { std::env::current_exe().unwrap_or(dst) };
+    let reg = sys_dir().join("reg.exe");
+    let key = format!("HKCU\\{}", INSTALLER_ENTRY_KEY);
+    let uninstall = format!("\"{}\" --uninstall-self", exe.to_string_lossy());
+    let icon = format!("{},0", exe.to_string_lossy());
+    let vals = [
+        ("DisplayName", "无忧录课 安装器"),
+        ("DisplayVersion", SHELL_VERSION),
+        ("Publisher", "无忧备课通"),
+        ("DisplayIcon", icon.as_str()),
+        ("UninstallString", uninstall.as_str()),
+        ("NoModify", "1"),
+        ("NoRepair", "1"),
+    ];
+    for (k, v) in vals {
+        let _ = run_quiet(
+            reg.clone(),
+            &["add", key.as_str(), "/v", k, "/t", "REG_SZ", "/d", v, "/f"],
+        );
+    }
+}
+
+fn self_uninstall() {
+    let reg = sys_dir().join("reg.exe");
+    let key = format!("HKCU\\{}", INSTALLER_ENTRY_KEY);
+    let _ = run_quiet(reg, &["delete", key.as_str(), "/f"]);
+    if let Ok(cur) = std::env::current_exe() {
+        if let Some(dir) = cur.parent() {
+            let dir_s = dir.to_string_lossy().to_string();
+            let script = format!("ping -n 4 127.0.0.1 >nul & rd /s /q \"{}\"", dir_s);
+            let mut c = Command::new("cmd");
+            // 等本进程退出后再删目录，否则文件被占用删不掉
+            c.args(["/c", script.as_str()]);
+            c.creation_flags(CREATE_NO_WINDOW);
+            let _ = c.spawn();
+        }
+    }
+}
+
 #[tauri::command]
 fn bootstrap() -> serde_json::Value {
     json!({
@@ -139,6 +378,8 @@ fn bootstrap() -> serde_json::Value {
         "payloadMb": PAYLOAD.len() as u64 / (1024 * 1024),
         "payload": payload_tmp().to_string_lossy(),
         "dev": false,
+        "shell": SHELL_VERSION,
+        "stale": stale_state(),
     })
 }
 
@@ -176,6 +417,10 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
     let mut cmd = Command::new(&tmp);
     cmd.arg("/S").arg(format!("/D={target}"));
     cmd.creation_flags(CREATE_NO_WINDOW);
+    let job = make_kill_on_close_job();
+    if let Some(j) = job {
+        *shared.job.lock().unwrap() = Some(j);
+    }
     let child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
@@ -183,6 +428,9 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
             return json!({"ok": false, "error": format!("安装程序没能启动：{e}")});
         }
     };
+    if let Some(j) = *shared.job.lock().unwrap() {
+        join_job(j, &child);
+    }
     *shared.child.lock().unwrap() = Some(child);
 
     // 进度线程：NSIS 静默模式没有进度输出，只能盯着目标目录里「这次被写过的」文件。
@@ -209,6 +457,10 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                         let code = status.code().unwrap_or(-1);
                         *slot = None;
                         sh2.installing.store(false, Ordering::SeqCst);
+                        if code == 0 {
+                            // 装成功了才登记安装器自身（含把外壳副本落到 Installer 目录）
+                            sync_installer_entry();
+                        }
                         let _ = app2.emit("install-done", json!({"ok": code == 0, "code": code, "dir": target2}));
                         return;
                     }
@@ -290,12 +542,20 @@ fn start_drag(window: tauri::WebviewWindow) {
 }
 
 fn main() {
+    // 被「应用列表 → 卸载」调用时只做自清理，不开窗口
+    if std::env::args().any(|a| a == "--uninstall-self") {
+        self_uninstall();
+        return;
+    }
     tauri::Builder::default()
         .setup(|app| {
             app.manage(Arc::new(Shared {
                 child: Mutex::new(None),
                 installing: AtomicBool::new(false),
+                job: Mutex::new(None),
             }));
+            // 启动时把老的 1.0.x 安装器登记摘掉，避免应用列表里出现两条
+            clear_stale_installer_entries();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -306,7 +566,9 @@ fn main() {
             open_target,
             open_app,
             win_action,
-            start_drag
+            start_drag,
+            clean_old,
+            get_stale
         ])
         .run(tauri::generate_context!())
         .expect("安装器启动失败");

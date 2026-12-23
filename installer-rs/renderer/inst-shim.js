@@ -36,6 +36,8 @@
     openTarget: (p) => invoke('open_target', { path: p }),
     openApp: (p) => invoke('open_app', { path: p }),
     winAction: (a) => invoke('win_action', { action: a }),
+    cleanOld: () => invoke('clean_old'),
+    getStale: () => invoke('get_stale'),
     onProgress: (cb) => subs.progress.push(cb),
     onPhase: (cb) => subs.phase.push(cb),
     onDone: (cb) => subs.done.push(cb),

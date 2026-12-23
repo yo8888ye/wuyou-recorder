@@ -42,6 +42,14 @@ Var wybBmpOld
 Var wybFrame
 
 !macro customInit
+  ; 3.5.31：上一版 3.5.28 是 per-machine 装的，机器上留着 HKLM 的安装登记，multiUser
+  ; 看到它就把本次安装判成「所有用户」，快捷方式于是落到 C:\Users\Public\Desktop 和
+  ; C:\ProgramData\...\Start Menu，跟「装到当前用户目录」自相矛盾。删 HKLM 要管理员，
+  ; 所以这里直接强制按当前用户模式重来一次：$DESKTOP/$SMPROGRAMS 回到用户自己的位置。
+  ${If} $installMode == "all"
+    !insertmacro setInstallModePerUser
+  ${EndIf}
+
   ; 默认目录无条件指向新路径。2.6.7 时这里带了一个「$INSTDIR\WuyouBeike.exe 存在就沿用
   ; 旧目录」的判断，结果老机器升级永远回到 C:\Program Files\WuyouBeike，用户看不到新路径。
   ; 现在直接覆盖注册表还原出来的旧路径：安装节的 uninstallOldVersion 会先跑旧卸载程序

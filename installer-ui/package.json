@@ -1,6 +1,6 @@
 {
   "name": "wuyou-installer-ui",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "private": true,
   "description": "无忧录课 · 自绘安装器外壳（方向 A 深蓝玻璃）",
   "main": "main.cjs",

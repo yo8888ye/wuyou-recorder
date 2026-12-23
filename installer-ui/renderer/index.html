@@ -225,6 +225,7 @@ button{font-family:inherit}
         <div class="fi"><b>2</b>导入你的 PPT，翻一页自动切一次镜</div>
         <div class="fi"><b>3</b>点红色按钮开始录，讲错只说一句、只重录一页</div>
       </div>
+      <p id="hint4" style="position:absolute;left:52px;top:318px;width:300px;font-size:12px;line-height:1.55;color:#B4643A"></p>
       <div class="seal"><div><i></i><em>安装完成</em><p id="sealVer">无忧录课</p></div></div>
     </section>
   </div>
@@ -256,7 +257,12 @@ function renderButtons() {
   if (state.page === 1) b.innerHTML = `<button class="b2" data-act="close">取消</button><button class="b1" data-act="next">下一步</button>`;
   if (state.page === 2) b.innerHTML = `<button class="b2" data-act="back">上一步</button><button class="b1" data-act="install">开始安装</button>`;
   if (state.page === 3) b.innerHTML = `<button class="b2" data-act="abort">取消</button><button class="b1" data-act="retry">重新安装</button>`;
-  if (state.page === 4) b.innerHTML = `<button class="b2" data-act="close">关闭</button><button class="b1" data-act="open">打开无忧录课</button>`;
+  if (state.page === 4) {
+    const clean = state.stale && state.stale.any && !state.cleaned
+      ? '<button class="b2" data-act="clean" style="margin-right:8px">清理旧版本（需管理员）</button>'
+      : '';
+    b.innerHTML = `${clean}<button class="b2" data-act="close">关闭</button><button class="b1" data-act="open">打开无忧录课</button>`;
+  }
   b.querySelectorAll('button').forEach((x) => (x.onclick = () => act(x.dataset.act)));
 }
 
@@ -274,6 +280,21 @@ async function act(a) {
   }
   if (a === 'back') return show(1);
   if (a === 'dir') return window.inst.openTarget(state.dir);
+  if (a === 'clean') {
+    const btn = document.querySelector('#btns [data-act="clean"]');
+    if (btn) { btn.disabled = true; btn.textContent = '正在请求管理员权限…'; }
+    $('#hint4').textContent = '会弹出一次系统授权框，点「是」即可清理旧版本与多余桌面图标。';
+    try {
+      const r = window.inst && window.inst.cleanOld ? await window.inst.cleanOld() : { ok: false, error: '当前外壳不支持该操作' };
+      state.stale = r.stale || state.stale;
+      state.cleaned = !!r.ok;
+      $('#hint4').textContent = r.ok ? '旧版本已清理，桌面只剩一个图标。' : (r.error || '清理没有完成。');
+    } catch (e) {
+      $('#hint4').textContent = '清理失败：' + e;
+    }
+    renderButtons();
+    return;
+  }
   if (a === 'open') {
     // 先启动主程序，确认它起来了再关掉安装界面（留 1.5s 让进程完成自举）
     window.inst.openApp(state.dir);
@@ -373,6 +394,7 @@ function fakeProgress() {
   const b = await window.inst.bootstrap();
   state.dir = b.dir || state.dir;
   state.version = b.version || state.version;
+  state.stale = b.stale || null;
   // 版本、体积、占用全部来自载荷本身；一个数字都不写死，读不到就显示“未知”，
   // 免得载荷换了版本、界面还印着旧号（那会让人以为装错包）。
   const label = state.version ? '无忧录课 ' + state.version : '无忧录课';
