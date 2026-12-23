@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.16";
+const SHELL_VERSION: &str = "1.0.17";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -243,7 +243,7 @@ fn clean_old() -> serde_json::Value {
     body.push_str(
         "foreach($r in @('HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall')){\r\n\
          \x20 Get-ChildItem $r | ForEach-Object { $p=Get-ItemProperty $_.PSPath; \
-         if($p.DisplayName -like '*无忧*' -and $p.UninstallString -like '*Program Files*'){ Remove-Item $_.PSPath -Recurse -Force } } }\r\n",
+         if($p.DisplayName -like '*无忧*' -and $p.UninstallString -notlike '*AppData\\Local\\Programs\\WuyouBeike*'){ Remove-Item $_.PSPath -Recurse -Force } } }\r\n",
     );
     body.push_str("Remove-Item 'HKLM:\\SOFTWARE\\com.wuyou.beike.recorder' -Recurse -Force\r\n");
     body.push_str("Remove-Item 'HKCU:\\SOFTWARE\\com.wuyou.beike.recorder' -Recurse -Force\r\n");
@@ -396,7 +396,11 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
     }
 
     let mut cmd = Command::new(&tmp);
-    cmd.arg("/S").arg(format!("/D={target}"));
+    // /currentuser 是 electron-builder multiUser 认的开关：不带它的时候，只要机器上还留着
+    // 旧 per-machine 安装的 HKLM 登记（3.5.28 那份删不掉，要管理员），载荷安装节就会走
+    // `$hasPerMachineInstallation == 1 + ${Silent}` 分支又 `setInstallModePerAllUsers` 一次，
+    // 快捷方式于是又落回 Public 桌面 / ProgramData 开始菜单。真机 1.0.16 实测就是这样。
+    cmd.arg("/S").arg(format!("/D={target}")).arg("/currentuser");
     cmd.creation_flags(CREATE_NO_WINDOW);
     let job = make_kill_on_close_job();
     if let Some(j) = job {
