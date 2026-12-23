@@ -256,7 +256,7 @@ function renderButtons() {
   if (state.page === 1) b.innerHTML = `<button class="b2" data-act="close">取消</button><button class="b1" data-act="next">下一步</button>`;
   if (state.page === 2) b.innerHTML = `<button class="b2" data-act="back">上一步</button><button class="b1" data-act="install">开始安装</button>`;
   if (state.page === 3) b.innerHTML = `<button class="b2" data-act="abort">取消</button><button class="b1" data-act="retry">重新安装</button>`;
-  if (state.page === 4) b.innerHTML = `<button class="b2" data-act="dir">查看安装目录</button><button class="b1" data-act="open">打开无忧录课</button>`;
+  if (state.page === 4) b.innerHTML = `<button class="b2" data-act="close">关闭</button><button class="b1" data-act="open">打开无忧录课</button>`;
   b.querySelectorAll('button').forEach((x) => (x.onclick = () => act(x.dataset.act)));
 }
 
@@ -274,7 +274,12 @@ async function act(a) {
   }
   if (a === 'back') return show(1);
   if (a === 'dir') return window.inst.openTarget(state.dir);
-  if (a === 'open') { window.inst.openApp(state.dir); return; }
+  if (a === 'open') {
+    // 先启动主程序，确认它起来了再关掉安装界面（留 1.5s 让进程完成自举）
+    window.inst.openApp(state.dir);
+    setTimeout(() => window.inst.winAction('close'), 1500);
+    return;
+  }
   if (a === 'abort') { await window.inst.cancelInstall(); $('#hint3').textContent = '已取消，安装可能留下半成品，请重新运行安装程序。'; return; }
   if (a === 'install' || a === 'retry') {
     if (state.busy) return;
