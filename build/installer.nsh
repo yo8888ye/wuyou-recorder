@@ -40,6 +40,8 @@
 Var wybBmp
 Var wybBmpOld
 Var wybFrame
+; 记录「旧版装错位置的残留目录」，customInit 里探测、customInstall 里清掉
+Var wybStaleDir
 
 !macro customInit
   ; 3.5.31：上一版 3.5.28 是 per-machine 装的，机器上留着 HKLM 的安装登记，multiUser
@@ -85,6 +87,35 @@ Var wybFrame
   ; 覆盖写入——效果等同于升级，且不会再有机会弹那个框。
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}"
+
+  ; 3.5.33：上面这刀让 uninstallOldVersion 认为「没有旧版」，搬家这一步就没人做了，
+  ; 于是旧目录原样留着（3.5.32 装进 %LOCALAPPDATA%\Programs\WuyouBeike 根目录那次，
+  ; 卸载登记里 InstallLocation 还是空的，连旧卸载器都定位不到自己）。
+  ; 这里自己探测：几个历史落点里只要有 WuyouBeike.exe、且不是本次要装的新目录，
+  ; 就记下来，装完再把它的程序文件清掉（见下面 customInstall）。
+  StrCpy $wybStaleDir ""
+  ${If} $INSTDIR == "$LOCALAPPDATA\Programs\WuyouBeike\Recorder"
+    ${If} $wybStaleDir == ""
+    ${AndIf} ${FileExists} "$LOCALAPPDATA\Programs\WuyouBeike\WuyouBeike.exe"
+      StrCpy $wybStaleDir "$LOCALAPPDATA\Programs\WuyouBeike"
+    ${EndIf}
+    ${If} $wybStaleDir == ""
+    ${AndIf} ${FileExists} "$PROGRAMFILES64\WuyouBeike\Recorder\WuyouBeike.exe"
+      StrCpy $wybStaleDir "$PROGRAMFILES64\WuyouBeike\Recorder"
+    ${EndIf}
+    ${If} $wybStaleDir == ""
+    ${AndIf} ${FileExists} "$PROGRAMFILES\WuyouBeike\Recorder\WuyouBeike.exe"
+      StrCpy $wybStaleDir "$PROGRAMFILES\WuyouBeike\Recorder"
+    ${EndIf}
+    ${If} $wybStaleDir == ""
+    ${AndIf} ${FileExists} "$PROGRAMFILES64\WuyouBeike\WuyouBeike.exe"
+      StrCpy $wybStaleDir "$PROGRAMFILES64\WuyouBeike"
+    ${EndIf}
+    ${If} $wybStaleDir == ""
+    ${AndIf} ${FileExists} "$PROGRAMFILES\WuyouBeike\WuyouBeike.exe"
+      StrCpy $wybStaleDir "$PROGRAMFILES\WuyouBeike"
+    ${EndIf}
+  ${EndIf}
 !macroend
 
 ; 快捷方式名改为「无忧录课」（3.5.18 及之前叫「无忧备课 · 录课」，更早叫「无忧备课」）。
@@ -99,6 +130,27 @@ Var wybFrame
   Delete "$SMPROGRAMS\无忧备课 · 录课.lnk"
   Delete "$SMPROGRAMS\无忧备课 · 录课\无忧备课 · 录课.lnk"
   RMDir "$SMPROGRAMS\无忧备课 · 录课"
+
+  ; 清掉旧版装错位置的残留程序文件（customInit 探测到的 $wybStaleDir）。
+  ; 只按扩展名删本层文件、只删 electron 的两个子目录，再 RMDir 一次收尾：
+  ; 这样装在根目录时，同级可能存在的 Recorder / Installer / 未来的 Beike 子目录
+  ; 都不会被误删（RMDir 遇到非空目录会自己失败）。Program Files 下的残留没管理员
+  ; 权限时删不动，RMDir 同样静默失败，不影响本次安装。
+  ${If} $wybStaleDir != ""
+    DetailPrint "清理旧版残留：$wybStaleDir"
+    Delete "$wybStaleDir\*.exe"
+    Delete "$wybStaleDir\*.dll"
+    Delete "$wybStaleDir\*.pak"
+    Delete "$wybStaleDir\*.bin"
+    Delete "$wybStaleDir\*.dat"
+    Delete "$wybStaleDir\*.json"
+    Delete "$wybStaleDir\*.ico"
+    Delete "$wybStaleDir\*.txt"
+    Delete "$wybStaleDir\*.html"
+    RMDir /r "$wybStaleDir\locales"
+    RMDir /r "$wybStaleDir\resources"
+    RMDir "$wybStaleDir"
+  ${EndIf}
 !macroend
 
 
