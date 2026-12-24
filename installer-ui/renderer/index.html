@@ -351,7 +351,7 @@ window.inst.onPhase(({ text }) => {
   if (text) $('#hint3').textContent = text;
 });
 
-window.inst.onDone(({ ok, dir, code }) => {
+window.inst.onDone(({ ok, dir, code, error }) => {
   state.busy = false;
   if (ok) {
     state.dir = dir;
@@ -362,10 +362,9 @@ window.inst.onDone(({ ok, dir, code }) => {
     ['ok1', 'ok2', 'ok3', 'ok4'].forEach((k) => ($('#' + k).className = 'ok done'));
     setTimeout(() => show(4), 700);
   } else {
-    $('#hint3').textContent =
-      code === 2
+    $('#hint3').textContent = error || (code === 2
         ? '旧版本的文件没能卸掉（通常是它还在运行或被安全软件占用）。已尝试自动关闭，请退出「无忧录课」后点「开始安装」重试。'
-        : '安装没有完成（可能是取消了系统授权，或被安全软件拦截）。重新运行安装程序即可，不会留下半个软件。';
+        : '安装没有完成（可能是取消了系统授权，或被安全软件拦截）。安装包已回滚，不会留下半个软件，重试即可。');
   }
   renderButtons();
 });

@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.27";
+const SHELL_VERSION: &str = "1.0.28";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -229,6 +229,32 @@ fn dir_total(root: &Path) -> u64 {
         }
     }
     total
+}
+
+fn dir_count(root: &Path) -> usize {
+    let mut n = 0usize;
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        if let Ok(entries) = fs::read_dir(&d) {
+            for e in entries.flatten() {
+                match e.file_type() {
+                    Ok(t) if t.is_dir() => stack.push(e.path()),
+                    Ok(t) if t.is_file() => n += 1,
+                    _ => {}
+                }
+            }
+        }
+    }
+    n
+}
+
+/// 判断「装完了」。载荷被安全软件拦掉时会**提前返回 exit=0**（写了一半就退出，
+/// 真机实测：147 文件 / 326.7MB 也算成功），所以 exit code 不能信，必须核对落地结果。
+fn looks_complete(root: &Path) -> bool {
+    let files = dir_count(root);
+    let bytes = dir_total(root);
+    log_line(&format!("verify install files={files} bytes={bytes}"));
+    files >= 150 && bytes >= 540 * 1024 * 1024
 }
 
 fn dir_bytes(root: &Path, since: SystemTime) -> u64 {
@@ -571,7 +597,9 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                 last_total = total_now;
                 last_change = std::time::Instant::now();
             }
-            let bytes = if fresh_install { dir_bytes(Path::new(&target2), t0) } else { total_now.saturating_sub(base.min(total_now)) };
+            // 注意：载荷里的文件带着压缩包内的原始 mtime，按「修改时间晚于开始时间」统计恒为 0
+            // （1.0.27 之前进度条一直卡 0% 就是这个原因），所以干净安装直接用目录总字节数。
+            let bytes = if fresh_install { total_now } else { total_now.saturating_sub(base.min(total_now)) };
             let elapsed = t0.elapsed().unwrap_or_default();
             let ratio = if fresh_install {
                 (bytes as f64 / EXPECTED_BYTES as f64).min(0.97)
@@ -589,7 +617,8 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                         *slot = None;
                         sh2.installing.store(false, Ordering::SeqCst);
                         drop_payload_file(&sh2);
-                        if code == 0 {
+                        let complete = code == 0 && looks_complete(Path::new(&target2));
+                        if complete {
                             sync_installer_entry();
                             // 装成功了，后台把挪走的旧目录删掉（560MB，别拖住 UI）。
                             if let Some(old_dir) = sh2.staged_old.lock().unwrap().take() {
@@ -597,13 +626,18 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                                     let _ = fs::remove_dir_all(&old_dir);
                                 });
                             }
-                        } else if let Some(old_dir) = sh2.staged_old.lock().unwrap().take() {
+                        }
+                        if !complete {
+                            if let Some(old_dir) = sh2.staged_old.lock().unwrap().take() {
                             // 装失败：把半成品清掉，旧版本挪回去，保证还能用。
                             let _ = fs::remove_dir_all(&target2);
                             let _ = fs::rename(&old_dir, &target2);
                             log_line("install failed, restored old dir");
                         }
-                        let _ = app2.emit("install-done", json!({"ok": code == 0, "code": code, "dir": target2}));
+                        let err = if !complete {
+                            Some("安装没有写完：安全软件（360 文件防护 / 电脑管家）拦截了写入。安装包已经回滚，你原来的版本还能正常用。请在弹出的拦截框里点「允许本次操作」并勾上「不再提醒」，再点「重新安装」。")
+                        } else { None };
+                        let _ = app2.emit("install-done", json!({"ok": complete, "code": code, "dir": target2, "error": err}));
                         return;
                     }
                     Ok(None) => {}
@@ -643,10 +677,15 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                 *sh2.child.lock().unwrap() = None;
                 sh2.installing.store(false, Ordering::SeqCst);
                 drop_payload_file(&sh2);
+                if let Some(old_dir) = sh2.staged_old.lock().unwrap().take() {
+                    let _ = fs::remove_dir_all(&target2);
+                    let _ = fs::rename(&old_dir, &target2);
+                    log_line("timeout, restored old dir");
+                }
                 let _ = app2.emit(
                     "install-done",
                     json!({"ok": false, "code": -2, "dir": target2,
-                           "error": "安装程序启动后一直没有写入文件（可能旧版本没退干净，或被安全软件拦住）。"}),
+                           "error": "安装程序一直没有写入文件，已被安全软件拦住或旧版本没退干净。安装包已回滚，原来的版本还能用；请在拦截框里点「允许本次操作」后重试。"}),
                 );
                 return;
             }
