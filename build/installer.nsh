@@ -69,78 +69,65 @@ Var wybStaleDir
 !macroend
 
 !macro customInit
-  ; 3.5.31：上一版 3.5.28 是 per-machine 装的，机器上留着 HKLM 的安装登记，multiUser
-  ; 看到它就把本次安装判成「所有用户」，快捷方式于是落到 C:\Users\Public\Desktop 和
-  ; C:\ProgramData\...\Start Menu，跟「装到当前用户目录」自相矛盾。删 HKLM 要管理员，
-  ; 所以这里直接强制按当前用户模式重来一次：$DESKTOP/$SMPROGRAMS 回到用户自己的位置。
   ${If} $installMode == "all"
     !insertmacro setInstallModePerUser
   ${EndIf}
 
-  ; 默认目录无条件指向新路径。2.6.7 时这里带了一个「$INSTDIR\WuyouBeike.exe 存在就沿用
-  ; 旧目录」的判断，结果老机器升级永远回到 C:\Program Files\WuyouBeike，用户看不到新路径。
-  ; 现在直接覆盖注册表还原出来的旧路径：安装节的 uninstallOldVersion 会先跑旧卸载程序
-  ; 把旧目录清干净，再装进新目录，等于升级时顺手搬家；工程数据在 %APPDATA%\WuyouBeike，
-  ; 卸载程序不碰它，录像和工程都还在。
-  ; 3.5.30：改成本用户目录（%LOCALAPPDATA%\Programs\WuyouBeike\Recorder），
-  ; 这样安装过程完全不需要管理员权限。之前装 Program Files 时，装了 360 的机器上
-  ; UAC/主动防御会把提权请求直接掐掉，安装卡死在第三步。
-  ; 调用方（安装器外壳）用 /D 指定目录时，$INSTDIR 已经有值，这里就不再覆盖它。
-  ; 3.5.33：上一版 3.5.32 静默安装落到了根目录 %LOCALAPPDATA%\Programs\WuyouBeike，
-  ; 少了 Recorder 这一层。原因是 electron-builder 的 initMultiUser（在我们 customInit
-  ; 之前跑）已经把 $INSTDIR 写成 "$LocalAppData\Programs\${APP_FILENAME}"，这个值不等于
-  ; 下面那几个「Program Files 老路径」，条件不成立，覆盖逻辑就被跳过了。
-  ; 现在把这两个根目录值也当默认值处理，改写成子目录——WuyouBeike 这个目录要留给
-  ; 无忧备课桌面版，录课只是它底下的一个工具：
-  ;   %LOCALAPPDATA%\Programs\WuyouBeike            ← 备课通根目录（留给桌面版）
-  ;   %LOCALAPPDATA%\Programs\WuyouBeike\Recorder   ← 录课（本包）
-  ;   %LOCALAPPDATA%\Programs\WuyouBeike\Beike      ← 备课通桌面版（将来）
-  ${If} $INSTDIR == ""
-  ${OrIf} $INSTDIR == "$LOCALAPPDATA\Programs\WuyouBeike"
-  ${OrIf} $INSTDIR == "$LOCALAPPDATA\Programs\${APP_FILENAME}"
-  ${OrIf} $INSTDIR == "$PROGRAMFILES64\WuyouBeike"
-  ${OrIf} $INSTDIR == "$PROGRAMFILES\WuyouBeike"
-  ${OrIf} $INSTDIR == "$PROGRAMFILES64\WuyouBeike\Recorder"
-  ${OrIf} $INSTDIR == "$PROGRAMFILES\WuyouBeike\Recorder"
-    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\WuyouBeike\Recorder"
-  ${EndIf}
-
-  ; 更新时 NSIS 会先去跑旧版卸载程序（uninstallOldVersion）。在部分机器上这个旧卸载器
-  ; 会返回退出码 2 且什么也不删（实测被安全软件拦着删 Program Files 里的文件），于是
-  ; 安装被中断并弹出「Failed to uninstall old application files. Please try running the
-  ; installer again.: 2」。这里先把旧版的卸载登记摘掉，卸载步骤就认为没有旧版、直接
-  ; 覆盖写入——效果等同于升级，且不会再有机会弹那个框。
-  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}"
-
-  ; 3.5.33：上面这刀让 uninstallOldVersion 认为「没有旧版」，搬家这一步就没人做了，
-  ; 于是旧目录原样留着（3.5.32 装进 %LOCALAPPDATA%\Programs\WuyouBeike 根目录那次，
-  ; 卸载登记里 InstallLocation 还是空的，连旧卸载器都定位不到自己）。
-  ; 这里自己探测：几个历史落点里只要有 WuyouBeike.exe、且不是本次要装的新目录，
-  ; 就记下来，装完再把它的程序文件清掉（见下面 customInstall）。
   StrCpy $wybStaleDir ""
-  ${If} $INSTDIR == "$LOCALAPPDATA\Programs\WuyouBeike\Recorder"
-    ${If} $wybStaleDir == ""
-    ${AndIf} ${FileExists} "$LOCALAPPDATA\Programs\WuyouBeike\WuyouBeike.exe"
-      StrCpy $wybStaleDir "$LOCALAPPDATA\Programs\WuyouBeike"
+
+  ; 有没有被 /D 明确指定目录？（安装器外壳会传 /D，用户自己装一般不带）
+  ${GetParameters} $0
+  ${GetOptions} $0 "/D=" $1
+  ${If} ${Errors}
+    ; 没有 /D。initMultiUser 比这个宏先跑，它会把 HKCU\${INSTALL_REGISTRY_KEY}
+    ; 里的 InstallLocation 直接当成本次安装目录 —— 机器上残留着旧路径
+    ; （Program Files、AppData 根目录、以前测试装的D盘目录……）时，安装就被拽到
+    ; 那个地方：桌面不生成指向它的图标、装的东西不在该在的位置、卸载也定位不到。
+    ; 这里改成：旧路径只当「搬家线索」，安装目录一律回到
+    ; %LOCALAPPDATA%\Programs\WuyouBeike\Recorder（WuyouBeike 根目录留给无忧备课
+    ; 桌面版，录课是它底下的一个工具）。
+    ReadRegStr $2 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+    ${If} $2 == ""
+      ReadRegStr $2 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
     ${EndIf}
+    ${If} $2 != ""
+      ${If} $2 != "$LOCALAPPDATA\Programs\WuyouBeike\Recorder"
+        ${If} ${FileExists} "$2\${APP_EXECUTABLE_FILENAME}"
+          StrCpy $wybStaleDir "$2"
+        ${EndIf}
+      ${EndIf}
+      ; 这条记录会把本次安装拽走，先摘掉；装完由安装程序写回新路径
+      DeleteRegKey HKCU "${INSTALL_REGISTRY_KEY}"
+      DeleteRegKey HKLM "${INSTALL_REGISTRY_KEY}"
+    ${EndIf}
+
+    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\WuyouBeike\Recorder"
+
+    ; Program Files 下的历史落点也顺带探测（有管理员权限装过 3.5.28 及更早的机器）
     ${If} $wybStaleDir == ""
-    ${AndIf} ${FileExists} "$PROGRAMFILES64\WuyouBeike\Recorder\WuyouBeike.exe"
+    ${AndIf} ${FileExists} "$PROGRAMFILES64\WuyouBeike\Recorder\${APP_EXECUTABLE_FILENAME}"
       StrCpy $wybStaleDir "$PROGRAMFILES64\WuyouBeike\Recorder"
     ${EndIf}
     ${If} $wybStaleDir == ""
-    ${AndIf} ${FileExists} "$PROGRAMFILES\WuyouBeike\Recorder\WuyouBeike.exe"
+    ${AndIf} ${FileExists} "$PROGRAMFILES\WuyouBeike\Recorder\${APP_EXECUTABLE_FILENAME}"
       StrCpy $wybStaleDir "$PROGRAMFILES\WuyouBeike\Recorder"
     ${EndIf}
     ${If} $wybStaleDir == ""
-    ${AndIf} ${FileExists} "$PROGRAMFILES64\WuyouBeike\WuyouBeike.exe"
+    ${AndIf} ${FileExists} "$PROGRAMFILES64\WuyouBeike\${APP_EXECUTABLE_FILENAME}"
       StrCpy $wybStaleDir "$PROGRAMFILES64\WuyouBeike"
     ${EndIf}
     ${If} $wybStaleDir == ""
-    ${AndIf} ${FileExists} "$PROGRAMFILES\WuyouBeike\WuyouBeike.exe"
+    ${AndIf} ${FileExists} "$PROGRAMFILES\WuyouBeike\${APP_EXECUTABLE_FILENAME}"
       StrCpy $wybStaleDir "$PROGRAMFILES\WuyouBeike"
     ${EndIf}
   ${EndIf}
+
+  ; 更新时 NSIS 会先去跑旧版卸载程序（uninstallOldVersion）。在部分机器上这个旧卸载器
+  ; 会返回退出码 2 且什么也不删，于是安装被中断并弹「Failed to uninstall old application
+  ; files」。这里先把旧版的卸载登记摘掉，卸载步骤就认为没有旧版、直接覆盖写入——效果
+  ; 等同于升级；旧目录的程序文件由下面的 customInstall 按 $wybStaleDir 清掉。
+  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_APP_KEY}"
 !macroend
 
 ; 快捷方式名改为「无忧录课」（3.5.18 及之前叫「无忧备课 · 录课」，更早叫「无忧备课」）。
