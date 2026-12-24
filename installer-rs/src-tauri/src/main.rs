@@ -257,31 +257,6 @@ fn looks_complete(root: &Path) -> bool {
     files >= 150 && bytes >= 540 * 1024 * 1024
 }
 
-fn dir_bytes(root: &Path, since: SystemTime) -> u64 {
-    let mut total = 0u64;
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(d) = stack.pop() {
-        let entries = match fs::read_dir(&d) {
-            Ok(e) => e,
-            Err(_) => continue,
-        };
-        for e in entries.flatten() {
-            let p = e.path();
-            match e.file_type() {
-                Ok(t) if t.is_dir() => stack.push(p),
-                Ok(t) if t.is_file() => {
-                    if let Ok(md) = e.metadata() {
-                        if md.modified().map(|m| m >= since).unwrap_or(false) {
-                            total += md.len();
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-    total
-}
 
 
 // ---------------------------------------------------------------------------
@@ -586,7 +561,6 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
         // 记录总量最后一次变化的时间，35 秒没有任何变化就换一个新的临时路径重拉一次。
         let mut last_total = base;
         let mut last_change = std::time::Instant::now();
-        let mut retried = false;
         loop {
             std::thread::sleep(Duration::from_millis(900));
             if !sh2.installing.load(Ordering::SeqCst) {
@@ -628,15 +602,18 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                             }
                         }
                         if !complete {
+                            // 装失败：把半成品清掉，旧版本挪回去，保证用户手里还有能用的版本。
                             if let Some(old_dir) = sh2.staged_old.lock().unwrap().take() {
-                            // 装失败：把半成品清掉，旧版本挪回去，保证还能用。
-                            let _ = fs::remove_dir_all(&target2);
-                            let _ = fs::rename(&old_dir, &target2);
-                            log_line("install failed, restored old dir");
+                                let _ = fs::remove_dir_all(&target2);
+                                let _ = fs::rename(&old_dir, &target2);
+                                log_line("install failed, restored old dir");
+                            }
                         }
-                        let err = if !complete {
-                            Some("安装没有写完：安全软件（360 文件防护 / 电脑管家）拦截了写入。安装包已经回滚，你原来的版本还能正常用。请在弹出的拦截框里点「允许本次操作」并勾上「不再提醒」，再点「重新安装」。")
-                        } else { None };
+                        let err = if complete {
+                            None
+                        } else {
+                            Some("安装没有写完：安全软件（360 文件防护 / 电脑管家）拦截了对安装目录的写入。安装包已经回滚，你原来的版本还能正常用。请在弹出的拦截框里点「允许本次操作」并勾上「不再提醒」，再点「重新安装」。")
+                        };
                         let _ = app2.emit("install-done", json!({"ok": complete, "code": code, "dir": target2, "error": err}));
                         return;
                     }
@@ -645,30 +622,6 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                 }
             }
             drop(slot);
-
-            // 不再自动换路径重试（换文件名只会让 360 再弹一次拦截框），这里只做提示
-            if false && !retried && last_change.elapsed() > Duration::from_secs(35) && sh2.installing.load(Ordering::SeqCst) {
-                retried = true;
-                log_line("payload stalled 35s without any write, respawn with fresh temp path");
-                if let Some(child) = sh2.child.lock().unwrap().as_mut() {
-                    let _ = child.kill();
-                }
-                *sh2.child.lock().unwrap() = None;
-                drop_payload_file(&sh2);
-                let _ = app2.emit("install-phase", json!({"text": "安装程序被拦住了，换个临时位置重试…"}));
-                match spawn_payload(&sh2, &target2, no_console, use_job) {
-                    Ok(_) => {
-                        last_change = std::time::Instant::now();
-                        last_total = dir_total(Path::new(&target2));
-                    }
-                    Err(e) => {
-                        sh2.installing.store(false, Ordering::SeqCst);
-                        let _ = app2.emit("install-done", json!({"ok": false, "code": -3, "dir": target2, "error": e}));
-                        return;
-                    }
-                }
-                continue;
-            }
 
             if bytes == 0 && elapsed > Duration::from_secs(150) {
                 if let Some(child) = sh2.child.lock().unwrap().as_mut() {
