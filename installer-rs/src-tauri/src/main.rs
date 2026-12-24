@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.28";
+const SHELL_VERSION: &str = "1.0.29";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -612,7 +612,7 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                         let err = if complete {
                             None
                         } else {
-                            Some("安装没有写完：安全软件（360 文件防护 / 电脑管家）拦截了对安装目录的写入。安装包已经回滚，你原来的版本还能正常用。请在弹出的拦截框里点「允许本次操作」并勾上「不再提醒」，再点「重新安装」。")
+                            Some("写入被安全软件（360 文件防护 / 电脑管家）拦住了，安装已回滚，你原来的版本照常可用。请在拦截框点「允许本次操作」并勾「不再提醒」，再点「重新安装」。")
                         };
                         let _ = app2.emit("install-done", json!({"ok": complete, "code": code, "dir": target2, "error": err}));
                         return;
@@ -638,7 +638,7 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                 let _ = app2.emit(
                     "install-done",
                     json!({"ok": false, "code": -2, "dir": target2,
-                           "error": "安装程序一直没有写入文件，已被安全软件拦住或旧版本没退干净。安装包已回滚，原来的版本还能用；请在拦截框里点「允许本次操作」后重试。"}),
+                           "error": "安装程序一直没写入文件：多半被安全软件拦住，或旧版本没退干净。安装已回滚，原版本照常可用。"}),
                 );
                 return;
             }
@@ -647,7 +647,7 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                 log_line("no write for 12s, hint user about security prompt");
                 let _ = app2.emit(
                     "install-phase",
-                    json!({"text": "如果 360 安全卫士/电脑管家弹出了拦截提示：请点「允许本次操作」，勾上「不再提醒」以后就不会再问了，安装会自动继续。"}),
+                    json!({"text": "如果 360 安全卫士 / 电脑管家弹出拦截提示：点「允许本次操作」，勾上「不再提醒」，安装会自己继续。"}),
                 );
             }
         }

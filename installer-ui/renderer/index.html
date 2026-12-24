@@ -78,21 +78,22 @@ body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;-webkit-font-smoothi
 .chip{font-size:11.5px;color:#51618A;background:#F4F7FD;border-radius:8px;padding:8px 12px}
 .chip b{color:#12306B}
 /* P3 */
-.pwrap{position:absolute;left:52px;top:84px;width:400px}
+.pwrap{position:absolute;left:52px;top:78px;width:430px}
 .pnum{font-size:44px;font-weight:700;color:#0C1E52;letter-spacing:1px}
 .pnum small{font-size:15px;color:#8492AE;font-weight:400;margin-left:8px}
 .pbar{margin-top:16px;height:8px;border-radius:5px;background:#E7EDF9;overflow:hidden}
 .pfill{width:0%;height:100%;border-radius:5px;background:linear-gradient(90deg,#1E4BB5,#FF8A2F);transition:width .35s linear}
 .plist{margin-top:24px;display:flex;flex-direction:column;gap:13px}
-.pl{display:flex;align-items:center;gap:11px;font-size:13.5px;color:#51618A;transition:color .2s}
+.pl{display:flex;align-items:center;gap:11px;font-size:13.5px;color:#51618A;transition:color .2s;min-width:0}
+#pl2dir{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;min-width:0}
 .ok{width:18px;height:18px;border-radius:50%;background:#F1F5FC;position:relative;flex:0 0 auto}
 .ok:after{content:"";position:absolute;left:5px;top:3px;width:7px;height:10px;border-right:2px solid #1E4BB5;border-bottom:2px solid #1E4BB5;transform:rotate(38deg);opacity:0}
 .ok.done{background:#EAF0FC}.ok.done:after{opacity:1}
 .ok.run{background:#FF7A2F}
 .ok.run:after{opacity:1;border:0;left:6px;top:6px;width:6px;height:6px;border-radius:50%;background:#fff}
 .pl.off{color:#A8B4CB}
-.part{position:absolute;right:34px;top:110px;width:250px;height:250px}
-.part-disc{position:absolute;right:10px;top:0;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff,#DCE6FA 52%,#BCD0F0)}
+.part{position:absolute;right:22px;top:140px;width:160px;height:160px;pointer-events:none;opacity:.9}
+.part-disc{position:absolute;right:0;top:0;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff,#DCE6FA 52%,#BCD0F0)}
 .part-card{position:absolute;left:0;top:96px;width:250px;height:150px;border-radius:14px;background:rgba(255,255,255,.92);border:1px solid rgba(23,58,147,.10);box-shadow:0 16px 34px rgba(23,58,147,.14);padding:14px}
 .part-line{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#12306B}
 .bars{margin-top:12px;display:flex;gap:3px;align-items:flex-end;height:44px}
@@ -125,7 +126,7 @@ button{font-family:inherit}
 .b2:hover{border-color:#C3CFE6;color:#12306B}
 .hint{position:absolute;left:52px;bottom:84px;z-index:5;max-width:560px;font-size:13px;font-weight:600;line-height:1.5;color:#B4621F;background:#FFF6EC;border:1px solid #F3D3B2;border-radius:10px;padding:8px 12px}
 .hint:empty{display:none;padding:0;border:0;background:none}
-#hint3{position:static;left:auto;bottom:auto;margin-top:14px;width:400px;max-width:400px;box-sizing:border-box}
+#hint3{position:static;left:auto;bottom:auto;margin-top:16px;width:430px;max-width:430px;box-sizing:border-box;font-size:12.5px;line-height:1.45}
 </style></head>
 <body>
 <div class="win">
@@ -202,14 +203,6 @@ button{font-family:inherit}
       </div>
       <div class="part">
         <div class="part-disc"></div>
-        <div class="part-card">
-          <div class="part-line"><span class="rdot" style="background:#B9C7E4;box-shadow:none"></span>准备录制组件…</div>
-          <div class="bars">
-            <i style="height:38%;background:#DCE6FA"></i><i style="height:62%;background:#CBD8EE"></i><i style="height:80%;background:#1E4BB5"></i>
-            <i style="height:54%;background:#CBD8EE"></i><i style="height:70%;background:#FF8A2F"></i><i style="height:44%;background:#DCE6FA"></i>
-            <i style="height:66%;background:#CBD8EE"></i><i style="height:30%;background:#DCE6FA"></i>
-          </div>
-        </div>
       </div>
     </section>
 
