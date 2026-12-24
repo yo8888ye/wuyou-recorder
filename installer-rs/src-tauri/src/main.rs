@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.26";
+const SHELL_VERSION: &str = "1.0.27";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -172,19 +172,22 @@ fn default_dir() -> PathBuf {
     PathBuf::from(base).join("Programs").join("WuyouBeike").join("Recorder")
 }
 
-/// 载荷临时文件名必须**每次都不一样**。
+/// 载荷落地路径：**固定**放在 `%LOCALAPPDATA%\Programs\WuyouBeike\Installer\` 下。
 ///
-/// 真机实测（2026-12-24）：同一个载荷 exe 放在 `%TEMP%\\wuyou-rs-payload-3.5.31.exe` 这个固定
-/// 路径上跑，130 秒一个字节都不写；把它复制到任何别的目录（同名也行）或者换个名字，
-/// 24 秒装完。也就是说这个固定路径在这台机器上被安全软件盯上了（历史安装尝试留下的拦截记录）。
-/// 每次换随机名字 + 装完删除，既躲开这类「路径级」拦截，也不会在 TEMP 里堆 168MB 的旧载荷。
+/// 真机（2026-12-24 08:52）抓到的真凶：360 安全卫士「文件防护」弹窗拦截
+/// 「有程序试图修改关键程序 DLL 文件」，风险程序就是我们的载荷、目标是 Recorder 安装目录。
+/// 拦截期间载荷进程活着但一个字节都不写（CPU 空转），弹窗倒计时走完就判「阻止」，安装永远停在原地
+/// —— 1.0.20 之后所有「装到 95% 就消失 / 第三步卡死」都是它干的。
+/// 360 的放行是**按文件路径**记的，所以载荷路径必须稳定：用户第一次点「允许本次操作 / 不再提醒」
+/// 之后，以后每次安装都不会再弹（改成每次随机的临时文件名，等于每次都重新弹一遍，越改越糟）。
+/// 同时它放在 Installer 目录、不在 Recorder 安装目录里，覆盖安装「挪走旧目录」时不会被搬走。
 fn payload_tmp() -> PathBuf {
-    let tmp = std::env::var("TEMP").unwrap_or_else(|_| "C:\\Windows\\Temp".to_string());
-    let nanos = SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    PathBuf::from(tmp).join(format!("wuyou-setup-{}-{:x}.exe", PAYLOAD_VERSION.trim(), nanos))
+    let base = std::env::var("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("C:\\Users\\Public"));
+    let dir = base.join("Programs").join("WuyouBeike").join("Installer");
+    let _ = fs::create_dir_all(&dir);
+    dir.join("wuyou-installer-payload.exe")
 }
 
 /// 启动时顺手把上一次留下的安装载荷清掉（安装器被杀掉时来不及删）。
@@ -609,8 +612,8 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
             }
             drop(slot);
 
-            // 卡住重试（只重试一次）
-            if !retried && last_change.elapsed() > Duration::from_secs(35) && sh2.installing.load(Ordering::SeqCst) {
+            // 不再自动换路径重试（换文件名只会让 360 再弹一次拦截框），这里只做提示
+            if false && !retried && last_change.elapsed() > Duration::from_secs(35) && sh2.installing.load(Ordering::SeqCst) {
                 retried = true;
                 log_line("payload stalled 35s without any write, respawn with fresh temp path");
                 if let Some(child) = sh2.child.lock().unwrap().as_mut() {
@@ -647,11 +650,12 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                 );
                 return;
             }
-            if !stall_hinted && last_change.elapsed() > Duration::from_secs(20) {
+            if !stall_hinted && last_change.elapsed() > Duration::from_secs(12) {
                 stall_hinted = true;
+                log_line("no write for 12s, hint user about security prompt");
                 let _ = app2.emit(
                     "install-phase",
-                    json!({"text": "写入还没开始，正在等安全软件放行…"}),
+                    json!({"text": "如果 360 安全卫士/电脑管家弹出了拦截提示：请点「允许本次操作」，勾上「不再提醒」以后就不会再问了，安装会自动继续。"}),
                 );
             }
         }
