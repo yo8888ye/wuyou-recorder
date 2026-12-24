@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.25";
+const SHELL_VERSION: &str = "1.0.26";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -98,6 +98,8 @@ struct Shared {
     job: Mutex<Option<isize>>,
     /// 本次用过的载荷临时文件（装完/取消/失败时删掉）。
     payload_path: Mutex<Option<PathBuf>>,
+    /// 覆盖安装时被整体挪开的旧目录（装成功后后台删掉，失败则挪回去）。
+    staged_old: Mutex<Option<PathBuf>>,
 }
 
 fn sys_dir() -> PathBuf {
@@ -508,6 +510,27 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
     log_line(&format!("start_install target={target}"));
     clear_hkcu_uninstall();
 
+    // 覆盖安装的坑（真机 2026-12-24 实测）：目标目录里已有旧版本文件时，NSIS 静默安装会
+    // 卡在「删除/覆盖旧文件」阶段空转，150 秒都写不进一个字节（同样的载荷装进空目录只要 20 秒）。
+    // 所以先把旧目录整体改名挪开，装进干净目录；装成功再后台删掉旧目录，装失败就把它挪回来，
+    // 用户不会落到「半新半旧」的坏安装里。
+    if let Ok(md) = fs::metadata(&target) {
+        if md.is_dir() {
+            let nanos = SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            let old_dir = PathBuf::from(format!("{target}.old-{nanos:x}"));
+            match fs::rename(&target, &old_dir) {
+                Ok(_) => {
+                    log_line(&format!("staged old dir away -> {}", old_dir.to_string_lossy()));
+                    *shared.staged_old.lock().unwrap() = Some(old_dir);
+                }
+                Err(e) => log_line(&format!("stage old dir failed: {e}")),
+            }
+        }
+    }
+
     let _ = app.emit("install-phase", json!({"text": "正在写入程序文件…"}));
 
     // 调试开关（默认都开，即正常行为）：WRS_JOB=0 不建 Job，WRS_NOCONSOLE=0 不用 CREATE_NO_WINDOW
@@ -565,6 +588,17 @@ fn start_install(app: tauri::AppHandle, state: tauri::State<'_, Arc<Shared>>, di
                         drop_payload_file(&sh2);
                         if code == 0 {
                             sync_installer_entry();
+                            // 装成功了，后台把挪走的旧目录删掉（560MB，别拖住 UI）。
+                            if let Some(old_dir) = sh2.staged_old.lock().unwrap().take() {
+                                std::thread::spawn(move || {
+                                    let _ = fs::remove_dir_all(&old_dir);
+                                });
+                            }
+                        } else if let Some(old_dir) = sh2.staged_old.lock().unwrap().take() {
+                            // 装失败：把半成品清掉，旧版本挪回去，保证还能用。
+                            let _ = fs::remove_dir_all(&target2);
+                            let _ = fs::rename(&old_dir, &target2);
+                            log_line("install failed, restored old dir");
                         }
                         let _ = app2.emit("install-done", json!({"ok": code == 0, "code": code, "dir": target2}));
                         return;
@@ -688,6 +722,7 @@ fn main() {
                 installing: AtomicBool::new(false),
                 job: Mutex::new(None),
                 payload_path: Mutex::new(None),
+                staged_old: Mutex::new(None),
             }));
             sweep_old_payloads();
             // 启动时把老的 1.0.x 安装器登记摘掉，避免应用列表里出现两条
