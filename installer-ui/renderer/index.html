@@ -78,14 +78,15 @@ body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;-webkit-font-smoothi
 .chip{font-size:11.5px;color:#51618A;background:#F4F7FD;border-radius:8px;padding:8px 12px}
 .chip b{color:#12306B}
 /* P3 */
-.pwrap{position:absolute;left:52px;top:78px;width:430px}
+.pwrap{position:absolute;left:52px;top:72px;width:430px}
 .pnum{font-size:44px;font-weight:700;color:#0C1E52;letter-spacing:1px}
 .pnum small{font-size:15px;color:#8492AE;font-weight:400;margin-left:8px}
 .pbar{margin-top:16px;height:8px;border-radius:5px;background:#E7EDF9;overflow:hidden}
 .pfill{width:0%;height:100%;border-radius:5px;background:linear-gradient(90deg,#1E4BB5,#FF8A2F);transition:width .35s linear}
-.plist{margin-top:24px;display:flex;flex-direction:column;gap:13px}
+.plist{margin-top:18px;display:flex;flex-direction:column;gap:10px}
 .pl{display:flex;align-items:center;gap:11px;font-size:13.5px;color:#51618A;transition:color .2s;min-width:0}
 #pl2dir{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;min-width:0}
+.pl2lbl{white-space:nowrap;flex:0 0 auto}
 .ok{width:18px;height:18px;border-radius:50%;background:#F1F5FC;position:relative;flex:0 0 auto}
 .ok:after{content:"";position:absolute;left:5px;top:3px;width:7px;height:10px;border-right:2px solid #1E4BB5;border-bottom:2px solid #1E4BB5;transform:rotate(38deg);opacity:0}
 .ok.done{background:#EAF0FC}.ok.done:after{opacity:1}
@@ -126,7 +127,7 @@ button{font-family:inherit}
 .b2:hover{border-color:#C3CFE6;color:#12306B}
 .hint{position:absolute;left:52px;bottom:84px;z-index:5;max-width:560px;font-size:13px;font-weight:600;line-height:1.5;color:#B4621F;background:#FFF6EC;border:1px solid #F3D3B2;border-radius:10px;padding:8px 12px}
 .hint:empty{display:none;padding:0;border:0;background:none}
-#hint3{position:static;left:auto;bottom:auto;margin-top:16px;width:430px;max-width:430px;box-sizing:border-box;font-size:12.5px;line-height:1.45}
+#hint3{position:static;left:auto;bottom:auto;margin-top:12px;width:430px;max-width:430px;box-sizing:border-box;font-size:12px;line-height:1.4;padding:7px 11px}
 </style></head>
 <body>
 <div class="win">
@@ -195,7 +196,7 @@ button{font-family:inherit}
         <div class="pbar"><div class="pfill" id="pfill"></div></div>
         <div class="plist">
           <div class="pl" id="pl1"><span class="ok" id="ok1"></span>解压程序文件 · <span id="plMb">--</span></div>
-          <div class="pl" id="pl2"><span class="ok" id="ok2"></span>写入 <span id="pl2dir">--</span></div>
+          <div class="pl" id="pl2"><span class="ok" id="ok2"></span><span class="pl2lbl">写入</span><span id="pl2dir">--</span></div>
           <div class="pl" id="pl3"><span class="ok" id="ok3"></span>创建桌面图标与开始菜单项</div>
           <div class="pl off" id="pl4"><span class="ok" id="ok4"></span>注册录课组件（摄像头 / 麦克风 / 虚拟摄像头）</div>
         </div>
@@ -387,6 +388,7 @@ function fakeProgress() {
   state.dir = b.dir || state.dir;
   state.version = b.version || state.version;
   state.stale = b.stale || null;
+  window.inst.getStale().then((v) => { state.stale = v || null; if (typeof renderButtons === 'function') renderButtons(); }).catch(() => {});
   // 版本、体积、占用全部来自载荷本身；一个数字都不写死，读不到就显示“未知”，
   // 免得载荷换了版本、界面还印着旧号（那会让人以为装错包）。
   const label = state.version ? '无忧录课 ' + state.version : '无忧录课';

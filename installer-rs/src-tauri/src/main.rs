@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const EXPECTED_BYTES: u64 = 560 * 1024 * 1024;
 
-const SHELL_VERSION: &str = "1.0.29";
+const SHELL_VERSION: &str = "1.0.30";
 const INSTALLER_ENTRY_KEY: &str =
     "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WuyouBeikeInstaller";
 
@@ -450,7 +450,7 @@ fn bootstrap() -> serde_json::Value {
         "payload": payload_tmp().to_string_lossy(),
         "dev": false,
         "shell": SHELL_VERSION,
-        "stale": stale_state(),
+        "stale": serde_json::Value::Null,
     })
 }
 
