@@ -59,7 +59,20 @@ Var wybFrame
   ; 这样安装过程完全不需要管理员权限。之前装 Program Files 时，装了 360 的机器上
   ; UAC/主动防御会把提权请求直接掐掉，安装卡死在第三步。
   ; 调用方（安装器外壳）用 /D 指定目录时，$INSTDIR 已经有值，这里就不再覆盖它。
+  ; 3.5.33：上一版 3.5.32 静默安装落到了根目录 %LOCALAPPDATA%\Programs\WuyouBeike，
+  ; 少了 Recorder 这一层。原因是 electron-builder 的 initMultiUser（在我们 customInit
+  ; 之前跑）已经把 $INSTDIR 写成 "$LocalAppData\Programs\${APP_FILENAME}"，这个值不等于
+  ; 下面那几个「Program Files 老路径」，条件不成立，覆盖逻辑就被跳过了。
+  ; 现在把这两个根目录值也当默认值处理，改写成子目录——WuyouBeike 这个目录要留给
+  ; 无忧备课桌面版，录课只是它底下的一个工具：
+  ;   %LOCALAPPDATA%\Programs\WuyouBeike            ← 备课通根目录（留给桌面版）
+  ;   %LOCALAPPDATA%\Programs\WuyouBeike\Recorder   ← 录课（本包）
+  ;   %LOCALAPPDATA%\Programs\WuyouBeike\Beike      ← 备课通桌面版（将来）
   ${If} $INSTDIR == ""
+  ${OrIf} $INSTDIR == "$LOCALAPPDATA\Programs\WuyouBeike"
+  ${OrIf} $INSTDIR == "$LOCALAPPDATA\Programs\${APP_FILENAME}"
+  ${OrIf} $INSTDIR == "$PROGRAMFILES64\WuyouBeike"
+  ${OrIf} $INSTDIR == "$PROGRAMFILES\WuyouBeike"
   ${OrIf} $INSTDIR == "$PROGRAMFILES64\WuyouBeike\Recorder"
   ${OrIf} $INSTDIR == "$PROGRAMFILES\WuyouBeike\Recorder"
     StrCpy $INSTDIR "$LOCALAPPDATA\Programs\WuyouBeike\Recorder"
