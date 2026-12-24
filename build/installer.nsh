@@ -47,14 +47,14 @@ Var wybStaleDir
 ; 原模板逻辑是拿 PowerShell 扫 Win32_Process 的 Path 前缀，$INSTDIR 那一刻要是空的、
 ; 或者 PowerShell 被策略/安全软件挡住，就会误判成「WyouBeike 无法关闭」：交互安装时
 ; 弹框卡死，静默安装时按 /SD 直接 Quit —— 表现出来就是「装到一半没了、没有卸载器、
-; 卸载登记也没写」。现在改成不查进程表：试着以读写方式打开主程序，打开成功就说明没人
+; 卸载登记也没写」。现在改成不查进程表：试着以追加方式打开主程序，打开成功就说明没人
 ; 占用；打不开才去 taskkill 一次，无论成功与否都继续装，绝不中断安装。
 !macro customCheckAppRunning
   Push $0
   Push $1
   IfFileExists "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0 wybCheckDone
   ClearErrors
-  FileOpen $0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "r+"
+  FileOpen $0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "a"
   ${IfNot} ${Errors}
     FileClose $0
     Goto wybCheckDone
