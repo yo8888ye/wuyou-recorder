@@ -541,6 +541,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		pageIndex: number;
 		startSec: number;
 		endSec: number;
+		kind?: "page" | "sentence";
+		label?: string;
 	}) => {
 		return ipcRenderer.invoke("page-retake-arm", input);
 	},

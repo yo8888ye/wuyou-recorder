@@ -506,10 +506,19 @@ interface Window {
 			pageIndex: number;
 			startSec: number;
 			endSec: number;
+			kind?: "page" | "sentence";
+			label?: string;
 		}) => Promise<{ success: boolean; error?: string }>;
 		getPageRetake: () => Promise<{
 			success: boolean;
-			retake?: { projectId: string; pageIndex: number; startSec: number; endSec: number };
+			retake?: {
+				projectId: string;
+				pageIndex: number;
+				startSec: number;
+				endSec: number;
+				kind?: "page" | "sentence";
+				label?: string;
+			};
 		}>;
 		clearPageRetake: () => Promise<{ success: boolean }>;
 		/** 断电/崩溃后还没进工程的录像（原生录制路径留下的碎片化 MP4）。 */

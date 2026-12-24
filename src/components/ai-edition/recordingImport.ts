@@ -16,9 +16,14 @@
 
 import type { CursorTelemetryPoint } from "@/components/video-editor/types";
 import { createId } from "@/lib/ai-edition/document/ids";
-import { defaultProjectTitle } from "@/lib/ai-edition/projectTitle";
+import {
+	carrySentenceWords,
+	sourceRangeOnTimeline,
+	spliceSentenceWithTake,
+} from "@/lib/ai-edition/document/sentenceRetake";
 import { replacePageWithTake } from "@/lib/ai-edition/document/slideRetake";
 import { clipAwaitsProbedDuration } from "@/lib/ai-edition/document/timeline";
+import { defaultProjectTitle } from "@/lib/ai-edition/projectTitle";
 import type { AxcutDocument } from "@/lib/ai-edition/schema";
 import {
 	DOCUMENT_SAVES_WAIT_TIMEOUT_MS,
@@ -385,9 +390,7 @@ export async function importPendingRecording(
 		const warning = result.success ? result.warning : undefined;
 
 		const label = screenPath.split(/[\\/]/).pop() || "Recording";
-		const created = await useProjectStore
-			.getState()
-			.createProject(defaultProjectTitle());
+		const created = await useProjectStore.getState().createProject(defaultProjectTitle());
 		if (pending) pending.projectId = created.project.id;
 		await useProjectStore.getState().addAsset(screenPath, label);
 		// Mark before the video element can fire `loadedmetadata`. The asset path is
@@ -467,6 +470,8 @@ export async function applyPendingPageRetake(
 		pageIndex: number;
 		startSec: number;
 		endSec: number;
+		kind?: "page" | "sentence";
+		label?: string;
 		takePath?: string;
 	} | null = null;
 	try {
@@ -538,6 +543,41 @@ export async function applyPendingPageRetake(
 		if (!document) {
 			return abort("重录这一页：原来的工程没能打开，原片没动");
 		}
+		if (retake.kind === "sentence") {
+			// 句级重录：同一套挂号、同一个录制条，只是换的是这一句的秒数区间。
+			// 先记下原句在**资产源秒**里的位置——等剪辑被切过之后就算不出来了。
+			const sourceRange = sourceRangeOnTimeline(document, retake.startSec, retake.endSec);
+			const spliced = spliceSentenceWithTake(document, {
+				startSec: retake.startSec,
+				endSec: retake.endSec,
+				takeAssetId: asset.id,
+				takeDurationSec: asset.durationSec,
+			});
+			if (spliced.status === "no-clip") {
+				return abort("重录这一句：这句话的时间点找不到对应片段，原片没动");
+			}
+			if (spliced.status === "too-long" || spliced.status === "too-short") {
+				const sentenceSec = Math.max(0.1, spliced.sentenceSec);
+				return abort(
+					`重录这一句：这句原话约 ${sentenceSec.toFixed(1)} 秒，补录 ${spliced.takeSec.toFixed(1)} 秒，差得太多，硬压会听出怪味。请照原来的语速再说一遍（长的就分两句说），原片没动`,
+				);
+			}
+			const carried = sourceRange
+				? carrySentenceWords(spliced.document, {
+						sourceAssetId: sourceRange.assetId,
+						sourceStartSec: sourceRange.sourceStartSec,
+						sourceEndSec: sourceRange.sourceEndSec,
+						takeAssetId: asset.id,
+						takeDurationSec: asset.durationSec,
+					})
+				: spliced.document;
+			await store.saveDocument(carried, { history: true });
+			await api.clearPageRetake?.().catch(() => undefined);
+			await api.setCurrentRecordingSession?.(null).catch(() => undefined);
+			const label = retake.label ? `「${retake.label}」` : "这一句";
+			onDone?.(`${label}已经换成刚才的补录（变速 ${spliced.speed.toFixed(2)}×，后面全部原地不动）`);
+			return true;
+		}
 		const result = replacePageWithTake(document, {
 			startSec: retake.startSec,
 			endSec: retake.endSec,
@@ -545,9 +585,7 @@ export async function applyPendingPageRetake(
 			takeDurationSec: asset.durationSec,
 		});
 		if (result.usedSec <= 0) {
-			return abort(
-				"重录这一页：这一页的时间点找不到对应片段（是不是这页刚被删过？），原片没动",
-			);
+			return abort("重录这一页：这一页的时间点找不到对应片段（是不是这页刚被删过？），原片没动");
 		}
 		await store.saveDocument(result.document, { history: true });
 		await api.clearPageRetake?.().catch(() => undefined);

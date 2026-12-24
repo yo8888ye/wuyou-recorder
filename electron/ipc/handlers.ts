@@ -5,7 +5,6 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { notifyPhone } from "../phone-link";
 import type { DesktopCapturerSource, Rectangle, WebContents } from "electron";
 import {
 	app,
@@ -25,15 +24,6 @@ import {
 	isAxcutDocumentFile,
 	parseDocumentFile,
 } from "../../src/lib/ai-edition/schema";
-import {
-	COURSEWARE_FILE_EXTENSION,
-	clearSlideMarksMirror,
-	isCoursewarePackage,
-	mirrorSlideMarksFromPackage,
-	sidecarPathsForVideo,
-	slideMarksFromMirror,
-	writeCoursewarePackage,
-} from "../ai-edition/coursewarePackage";
 import type { ShaderEffectImageStore } from "../../src/lib/ai-edition/shaderEffects";
 import type { CliSourcesResult } from "../../src/lib/cliContracts";
 import { pickRecordingSource } from "../../src/lib/cliSourcePick";
@@ -78,6 +68,15 @@ import {
 	runChat,
 	selectSession,
 } from "../ai-edition/chat-service";
+import {
+	COURSEWARE_FILE_EXTENSION,
+	clearSlideMarksMirror,
+	isCoursewarePackage,
+	mirrorSlideMarksFromPackage,
+	sidecarPathsForVideo,
+	slideMarksFromMirror,
+	writeCoursewarePackage,
+} from "../ai-edition/coursewarePackage";
 import type { CursorTelemetryReader } from "../ai-edition/deep-agent/service";
 import { DocumentService } from "../ai-edition/document-service";
 import { LlmConfigStore } from "../ai-edition/llm-config-store";
@@ -158,6 +157,7 @@ import {
 import { readMacScreenCaptureAccess } from "../native-bridge/screen/macScreenAccess";
 import { CompositorViewService } from "../native-bridge/services/compositorViewService";
 import { getMacPermissions, showPermissionsWindow } from "../permissions";
+import { notifyPhone } from "../phone-link";
 import { scoreDeviceNameMatch } from "../recording/deviceNameMatching";
 import { recordingStorageProblem } from "../recording/diskSpaceCheck";
 import {
@@ -768,10 +768,14 @@ const selectSourceGeneration = { value: 0 };
 let currentProjectPath: string | null = null;
 let currentRecordingSession: RecordingSession | null = null;
 
-/** 挂号中的「重录这一页」，见下面 page-retake-arm 的注释。 */
+/** 挂号中的「重录这一页」/「重录这一句」，见下面 page-retake-arm 的注释。 */
 let pageRetake: {
 	projectId: string;
 	pageIndex: number;
+	/** `sentence` 是句级重录：同一个挂号处，换的是那一句的秒数区间，不是一页。 */
+	kind?: "page" | "sentence";
+	/** 界面上和回程 toast 里认这句话用的一小段原文（句级重录才有）。 */
+	label?: string;
 	startSec: number;
 	endSec: number;
 	/** 录制结束时把这一条的屏幕视频路径钉在这里：编辑器重开时 session 槽可能已被
@@ -4616,8 +4620,7 @@ export function registerIpcHandlers(
 						mtime: await fs.stat(path.join(RECORDINGS_DIR, file)).then((s) => s.mtimeMs),
 					})),
 				)
-			)
-				.sort((a, b) => b.mtime - a.mtime)[0].file;
+			).sort((a, b) => b.mtime - a.mtime)[0].file;
 			const videoPath = path.join(RECORDINGS_DIR, latestVideo);
 
 			return { success: true, path: videoPath };
@@ -5212,8 +5215,16 @@ export function registerIpcHandlers(
 			for (const [kind, target] of Object.entries(targets) as [keyof typeof targets, string][]) {
 				const payload = entry[kind];
 				if (payload === undefined) continue;
-				if (await fs.stat(target).then(() => true, () => false)) continue;
-				await fs.writeFile(target, JSON.stringify(payload, null, 2), "utf-8").catch(() => undefined);
+				if (
+					await fs.stat(target).then(
+						() => true,
+						() => false,
+					)
+				)
+					continue;
+				await fs
+					.writeFile(target, JSON.stringify(payload, null, 2), "utf-8")
+					.catch(() => undefined);
 			}
 		}
 	}
@@ -5236,29 +5247,23 @@ export function registerIpcHandlers(
 				}
 				let targetPath = currentCoursewarePath;
 				const exists = targetPath
-					? await fs.stat(targetPath).then((s) => s.isFile(), () => false)
+					? await fs.stat(targetPath).then(
+							(s) => s.isFile(),
+							() => false,
+						)
 					: false;
 				if (!targetPath || !exists) {
-					const safeName = (suggestedName || "录课")
-						.replace(/[\\/:*?"<>|]/g, "_")
-						.trim();
+					const safeName = (suggestedName || "录课").replace(/[\\/:*?"<>|]/g, "_").trim();
 					const defaultName = `${safeName || "录课"}.${COURSEWARE_FILE_EXTENSION}`;
-					const result = await showSaveDialogOver(
-						BrowserWindow.fromWebContents(_event.sender),
-						{
-							title: "保存工程文件",
-							defaultPath: path.join(
-								app.getPath("documents"),
-								PRODUCT_NAME,
-								defaultName,
-							),
-							filters: [
-								{ name: "无忧课工程", extensions: [COURSEWARE_FILE_EXTENSION] },
-								{ name: "JSON", extensions: ["json"] },
-							],
-							properties: ["createDirectory", "showOverwriteConfirmation"],
-						},
-					);
+					const result = await showSaveDialogOver(BrowserWindow.fromWebContents(_event.sender), {
+						title: "保存工程文件",
+						defaultPath: path.join(app.getPath("documents"), PRODUCT_NAME, defaultName),
+						filters: [
+							{ name: "无忧课工程", extensions: [COURSEWARE_FILE_EXTENSION] },
+							{ name: "JSON", extensions: ["json"] },
+						],
+						properties: ["createDirectory", "showOverwriteConfirmation"],
+					});
 					if (result.canceled || !result.filePath) {
 						return { success: false as const, canceled: true };
 					}
@@ -5322,7 +5327,7 @@ export function registerIpcHandlers(
 			}
 
 			// 中文工程名要留着：只清掉路径分隔符和 Windows 不允许的字符。
-			const safeName = (suggestedName || `project-${Date.now()}` ).replace(/[\\/:*?"<>|]/g, "_");
+			const safeName = (suggestedName || `project-${Date.now()}`).replace(/[\\/:*?"<>|]/g, "_");
 			const defaultName = safeName.endsWith(`.${PROJECT_FILE_EXTENSION}`)
 				? safeName
 				: `${safeName}.${PROJECT_FILE_EXTENSION}`;
@@ -5376,9 +5381,7 @@ export function registerIpcHandlers(
 					/[/\\:*?"<>|]/g,
 					"_",
 				);
-				const defaultName = rawName.endsWith(`.${extension}`)
-					? rawName
-					: `${rawName}.${extension}`;
+				const defaultName = rawName.endsWith(`.${extension}`) ? rawName : `${rawName}.${extension}`;
 				const result = await showSaveDialogOver(parent, {
 					title: mainT("dialogs", "fileDialogs.saveProject"),
 					defaultPath: path.join(RECORDINGS_DIR, defaultName),
@@ -5803,7 +5806,14 @@ export function registerIpcHandlers(
 		"page-retake-arm",
 		async (
 			_event,
-			input: { projectId: string; pageIndex: number; startSec: number; endSec: number },
+			input: {
+				projectId: string;
+				pageIndex: number;
+				startSec: number;
+				endSec: number;
+				kind?: "page" | "sentence";
+				label?: string;
+			},
 		) => {
 			const projectId = typeof input?.projectId === "string" ? input.projectId.trim() : "";
 			const startSec = Number(input?.startSec);
@@ -5816,9 +5826,15 @@ export function registerIpcHandlers(
 			) {
 				return { success: false as const, error: "Invalid page" };
 			}
+			const kind = input?.kind === "sentence" ? "sentence" : "page";
 			pageRetake = {
 				projectId,
 				pageIndex: Number.isFinite(Number(input?.pageIndex)) ? Number(input.pageIndex) : 1,
+				kind,
+				label:
+					kind === "sentence" && typeof input?.label === "string"
+						? input.label.slice(0, 40)
+						: undefined,
 				startSec,
 				endSec,
 				armedAt: Date.now(),

@@ -74,6 +74,7 @@ import {
 	pickOutputDims,
 	resolveAspectRatioValue,
 } from "@/lib/ai-edition/document/outputFormat";
+import { sentenceAt } from "@/lib/ai-edition/document/sentenceRetake";
 import type { InsertSide } from "@/lib/ai-edition/document/transcript";
 import {
 	type AxcutAsset,
@@ -163,14 +164,14 @@ import { ASPECT_RATIO_PRESETS, type AspectRatio } from "@/utils/aspectRatioUtils
 import { useClickSound } from "../../hooks/useClickSound";
 import { useCanSegmentCamera } from "../../native/hooks/useSegmentationSupport";
 import { CameraVisibilityStrip } from "./CameraVisibilityStrip";
-import { SlidePageStrip } from "./SlidePageStrip";
 import { CaptionsPane } from "./CaptionsPane";
 import { ColorField } from "./ColorField";
 import { insertionsEnabled } from "./insertionsEnabled";
 import styles from "./NewEditorShell.module.css";
-import tp from "./TranscriptPane.module.css";
 import { useRecordedCursorTypes } from "./recordedCursorTypes";
+import { SlidePageStrip } from "./SlidePageStrip";
 import { useTranscriptionLabel } from "./TranscriptionStatus";
+import tp from "./TranscriptPane.module.css";
 import { transcriptionBusyLabel } from "./transcriptionBusyLabel";
 import { LayoutPicker } from "./v4/LayoutPicker";
 
@@ -973,6 +974,61 @@ export function TranscriptPane({
 		[sections, currentTimeSec],
 	);
 
+	// 「重说这句」：播放头停在哪句就重录哪句。转录词的时间戳是**资产源秒**，
+	// 而挂号要的是时间线秒——剪辑可能被剪裁、被变速，两者不能混着用。
+	// 句界只按「还在片子里的词」算：被剪掉的词不该把这一句撑到画外。
+	const sentenceTarget = useMemo(() => {
+		if (!cueWordId) return null;
+		const section = sections.find((item) => item.words.some((word) => word.id === cueWordId));
+		const cue = section?.words.find((word) => word.id === cueWordId);
+		if (!section || !cue) return null;
+		const kept = section.words.filter((word) => word.kept).map((word) => word.word);
+		const range = sentenceAt(kept, cue.word.startSec);
+		if (!range || range.endSec - range.startSec <= 0.05) return null;
+		const placement = section.clip;
+		const toTimeline = (sec: number) =>
+			placement.timelineStartSec + (sec - placement.sourceStartSec);
+		const startSec = Math.max(placement.timelineStartSec, toTimeline(range.startSec));
+		// 录音片段可能开区间（一直用到素材末尾）：那就只夹在素材起点，不夹终点。
+		const endLimit =
+			placement.sourceEndSec === undefined
+				? Number.POSITIVE_INFINITY
+				: toTimeline(placement.sourceEndSec);
+		const endSec = Math.min(endLimit, toTimeline(range.endSec));
+		if (endSec - startSec <= 0.05) return null;
+		return {
+			startSec,
+			endSec,
+			text: range.words
+				.map((word) => word.text)
+				.join("")
+				.trim()
+				.slice(0, 16),
+		};
+	}, [cueWordId, sections]);
+
+	const armSentenceRetake = useCallback(async () => {
+		const api = globalThis.window?.electronAPI;
+		const projectId = document?.project.id;
+		if (!api?.armPageRetake || !projectId || !sentenceTarget) return;
+		const answer = await api.armPageRetake({
+			projectId,
+			pageIndex: 0,
+			startSec: sentenceTarget.startSec,
+			endSec: sentenceTarget.endSec,
+			kind: "sentence",
+			label: sentenceTarget.text,
+		});
+		if (!answer.success) {
+			toast.error(answer.error ?? "这一句没能挂号");
+			return;
+		}
+		toast.info("这一句已经挂号", {
+			description: `去录制条把「${sentenceTarget.text}」重说一遍，录完回到编辑器自动换上，后面全部原地不动。`,
+			duration: 8000,
+		});
+	}, [document?.project.id, sentenceTarget]);
+
 	const laneSwitch =
 		voiceover.length > 0 ? <TranscriptLaneSwitch lane={activeLane} onChange={setLane} /> : null;
 	// Asked of the LANE, not the document: a project with a recording transcript and a
@@ -1059,7 +1115,25 @@ export function TranscriptPane({
 			title={ts("transcript.title")}
 			icon={<FileText size={16} />}
 			helpText={helpText}
-			actions={<CaptionSettingsButton onOpen={() => setCaptionsOpen(true)} />}
+			actions={
+				<>
+					{/* 录制条负责录，这里只负责「哪一句」：一句说错了，不该重讲一整页。 */}
+					<button
+						type="button"
+						className={styles.btn}
+						disabled={!sentenceTarget || !document}
+						title={
+							sentenceTarget ? `重说「${sentenceTarget.text}」` : "把播放头停在要重说的那一句上"
+						}
+						onClick={() => {
+							void armSentenceRetake();
+						}}
+					>
+						重说这句
+					</button>
+					<CaptionSettingsButton onOpen={() => setCaptionsOpen(true)} />
+				</>
+			}
 		>
 			{laneSwitch}
 			<CameraVisibilityStrip />
@@ -2593,8 +2667,7 @@ export function VideoEffectsPane() {
 	// Picking a format no longer switches the cursor-following fill ON by itself: on a lesson
 	// recording that moved the slide under the cursor. A project that never stated a choice
 	// reads as "off"; the 录制内容 row and the 填满 button below are how it is asked for.
-	const fillDefault =
-		settings.formatFollowCursor === null ? { formatFollowCursor: false } : {};
+	const fillDefault = settings.formatFollowCursor === null ? { formatFollowCursor: false } : {};
 
 	// 「填满画面（裁边）」: crop every visible clip to the chosen format's own shape, so a 16:10
 	// window capture lands edge to edge in a 16:9 lesson instead of sitting letterboxed inside
@@ -2662,8 +2735,7 @@ export function VideoEffectsPane() {
 		if (!document) return;
 		for (const entry of plan) {
 			const asset = document.assets.find((candidate) => candidate.id === entry.clip.assetId);
-			const end =
-				entry.clip.sourceEndSec ?? asset?.durationSec ?? entry.clip.sourceStartSec;
+			const end = entry.clip.sourceEndSec ?? asset?.durationSec ?? entry.clip.sourceStartSec;
 			await tl.applyClipEdit(entry.clip.id, entry.clip.sourceStartSec, end, entry.region);
 		}
 		const percent = Math.round(plan[0].cutFraction * 100);
