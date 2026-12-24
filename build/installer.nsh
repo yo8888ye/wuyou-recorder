@@ -43,6 +43,31 @@ Var wybFrame
 ; 记录「旧版装错位置的残留目录」，customInit 里探测、customInstall 里清掉
 Var wybStaleDir
 
+; 3.5.34：自己接管「安装前先确认旧版没在跑」这一步。
+; 原模板逻辑是拿 PowerShell 扫 Win32_Process 的 Path 前缀，$INSTDIR 那一刻要是空的、
+; 或者 PowerShell 被策略/安全软件挡住，就会误判成「WyouBeike 无法关闭」：交互安装时
+; 弹框卡死，静默安装时按 /SD 直接 Quit —— 表现出来就是「装到一半没了、没有卸载器、
+; 卸载登记也没写」。现在改成不查进程表：试着以读写方式打开主程序，打开成功就说明没人
+; 占用；打不开才去 taskkill 一次，无论成功与否都继续装，绝不中断安装。
+!macro customCheckAppRunning
+  Push $0
+  Push $1
+  IfFileExists "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0 wybCheckDone
+  ClearErrors
+  FileOpen $0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "r+"
+  ${IfNot} ${Errors}
+    FileClose $0
+    Goto wybCheckDone
+  ${EndIf}
+  DetailPrint "主程序被占用，先关掉它"
+  nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /F /IM "${APP_EXECUTABLE_FILENAME}" /T'
+  Pop $1
+  Sleep 800
+  wybCheckDone:
+  Pop $1
+  Pop $0
+!macroend
+
 !macro customInit
   ; 3.5.31：上一版 3.5.28 是 per-machine 装的，机器上留着 HKLM 的安装登记，multiUser
   ; 看到它就把本次安装判成「所有用户」，快捷方式于是落到 C:\Users\Public\Desktop 和
