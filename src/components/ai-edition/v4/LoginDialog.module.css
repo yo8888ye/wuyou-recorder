@@ -1,0 +1,321 @@
+/* 登录卡：盖在编辑器主界面之上，左边一小块深蓝舞台（品牌 + 几何），右边表单。
+   颜色与旧登录窗一致（--brand 深蓝系），但不再是一个独立窗口。 */
+
+.mask {
+	position: fixed;
+	inset: 0;
+	z-index: 4000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(8, 18, 38, 0.55);
+	backdrop-filter: blur(6px);
+	animation: fade 0.18s ease;
+}
+
+@keyframes fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+.card {
+	position: relative;
+	display: flex;
+	width: 700px;
+	height: 460px;
+	border-radius: 18px;
+	overflow: hidden;
+	background: #f6f8fe;
+	border: 1px solid rgba(16, 40, 92, 0.12);
+	box-shadow:
+		0 40px 80px -28px rgba(6, 16, 40, 0.6),
+		0 0 0 1px rgba(255, 255, 255, 0.06);
+	animation: rise 0.2s ease;
+}
+
+@keyframes rise {
+	from {
+		transform: translateY(8px) scale(0.99);
+		opacity: 0.6;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}
+
+/* ---------- 左侧舞台 ---------- */
+.stage {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	flex: none;
+	width: 234px;
+	padding: 24px 22px 20px;
+	overflow: hidden;
+	color: #fff;
+	background: radial-gradient(120% 80% at 100% 0%, #2a56c8 0%, #15327a 55%, #0a1737 100%);
+}
+
+.grid {
+	position: absolute;
+	inset: 0;
+	opacity: 0.16;
+	background-image:
+		linear-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+		linear-gradient(90deg, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+	background-size: 22px 22px;
+	-webkit-mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent);
+	mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent);
+}
+
+.brand {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+}
+
+.mark {
+	width: 28px;
+	height: 28px;
+	flex: none;
+}
+
+.brand b {
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: 0.4px;
+}
+
+.brand small {
+	display: block;
+	font-size: 10px;
+	letter-spacing: 1.6px;
+	color: #a9bfea;
+}
+
+.diagram {
+	position: relative;
+	margin: 26px auto 0;
+	width: 150px;
+	height: 150px;
+}
+
+.kicker {
+	position: relative;
+	margin-top: 22px;
+	font-size: 12.5px;
+	line-height: 1.75;
+	color: #c9d8f6;
+}
+
+.kicker em {
+	font-style: normal;
+	font-weight: 600;
+	color: #fff;
+}
+
+.caps {
+	position: relative;
+	margin-top: auto;
+	padding-top: 12px;
+	border-top: 1px solid rgba(255, 255, 255, 0.1);
+	font-size: 10.5px;
+	letter-spacing: 0.8px;
+	color: #9fb6e4;
+}
+
+/* ---------- 右侧表单 ---------- */
+.pane {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	padding: 40px 44px 22px;
+	color: #12213f;
+	background: linear-gradient(180deg, #fff 0%, #f6f8fe 100%);
+}
+
+.close {
+	position: absolute;
+	top: 14px;
+	right: 14px;
+	width: 26px;
+	height: 26px;
+	border: 0;
+	border-radius: 8px;
+	background: #eef2fa;
+	color: #7b8aa4;
+	font-size: 13px;
+	line-height: 1;
+	cursor: pointer;
+	transition:
+		background 0.16s,
+		color 0.16s;
+}
+
+.close:hover {
+	background: #e5484d;
+	color: #fff;
+}
+
+.title {
+	font-size: 26px;
+	font-weight: 700;
+	line-height: 1.3;
+	color: #0e1e3e;
+}
+
+.sub {
+	margin-top: 6px;
+	font-size: 12.5px;
+	color: #78889f;
+}
+
+.form {
+	margin-top: 22px;
+}
+
+.field {
+	margin-bottom: 14px;
+}
+
+.labelRow {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+}
+
+.label {
+	display: block;
+	margin-bottom: 6px;
+	font-size: 11.5px;
+	letter-spacing: 0.4px;
+	color: #5d6c86;
+}
+
+.eye {
+	border: 0;
+	background: none;
+	padding: 2px 4px;
+	border-radius: 6px;
+	font-size: 11.5px;
+	color: #8595ad;
+	cursor: pointer;
+}
+
+.eye:hover {
+	color: var(--brand, #2456e6);
+}
+
+.input {
+	width: 100%;
+	height: 44px;
+	padding: 0 13px;
+	border: 1px solid #dce4f3;
+	border-radius: 10px;
+	background: #fbfcfe;
+	font-size: 14px;
+	color: #12213f;
+	outline: none;
+	transition:
+		border-color 0.18s,
+		box-shadow 0.18s,
+		background 0.18s;
+}
+
+.input::placeholder {
+	color: #a7b3c7;
+}
+
+.input:hover {
+	border-color: #c3d0e8;
+}
+
+.input:focus {
+	border-color: var(--brand, #2456e6);
+	background: #fff;
+	box-shadow: 0 0 0 3px rgba(36, 86, 230, 0.13);
+}
+
+.err {
+	min-height: 18px;
+	margin: 2px 0 0;
+	font-size: 12.5px;
+	color: #d93b3b;
+}
+
+.go {
+	width: 100%;
+	height: 46px;
+	margin-top: 4px;
+	border: 0;
+	border-radius: 10px;
+	background: linear-gradient(180deg, #3c74f0, #2456e6);
+	box-shadow: 0 12px 24px -10px rgba(36, 86, 230, 0.55);
+	font-size: 15px;
+	font-weight: 700;
+	color: #fff;
+	cursor: pointer;
+	transition:
+		transform 0.16s,
+		box-shadow 0.16s;
+}
+
+.go:hover:not(:disabled) {
+	transform: translateY(-1px);
+	box-shadow: 0 16px 30px -12px rgba(36, 86, 230, 0.6);
+}
+
+.go:disabled {
+	opacity: 0.65;
+	cursor: default;
+	transform: none;
+}
+
+.alt {
+	margin-top: 14px;
+	font-size: 12.5px;
+	text-align: center;
+	color: #78889f;
+}
+
+.trust {
+	margin-top: 10px;
+	font-size: 11.5px;
+	line-height: 1.7;
+	text-align: center;
+	color: #8e9cb2;
+}
+
+.foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: auto;
+	padding-top: 12px;
+	border-top: 1px solid #edf1f9;
+	font-size: 11px;
+	color: #9aa8be;
+}
+
+.online {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: #5c7ba8;
+}
+
+.dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #2fa36b;
+	box-shadow: 0 0 0 3px rgba(47, 163, 107, 0.14);
+}

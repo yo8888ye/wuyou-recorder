@@ -109,10 +109,7 @@ interface Window {
 			total?: number;
 		}) => Promise<{ marks: import("../src/lib/slides/slideShow").SlideMark[] }>;
 		/** 「重来这一页」：从当前页开头到此刻记成作废段（录制中不可回退，只记时间）。 */
-		exportProjectPackage?: (payload?: {
-			document?: unknown;
-			suggestedName?: string;
-		}) => Promise<{
+		exportProjectPackage?: (payload?: { document?: unknown; suggestedName?: string }) => Promise<{
 			success: boolean;
 			path?: string;
 			bytes?: number;
@@ -413,6 +410,12 @@ interface Window {
 			daysLeft?: number | null;
 			expiresAt?: string;
 		}>;
+		wuyouLogin: (payload: { email: string; password: string }) => Promise<{
+			ok: boolean;
+			email?: string;
+			nickname?: string;
+			error?: string;
+		}>;
 		wuyouLogout: () => Promise<{ ok: boolean }>;
 		wuyouShowLogin: () => Promise<{ ok: boolean }>;
 		wuyouOpenMember: () => Promise<{ ok: boolean }>;
@@ -533,9 +536,7 @@ interface Window {
 			error?: string;
 		}>;
 		discardPendingRecording: (recordingId: number) => Promise<{ success: boolean }>;
-		readRecordingSlideMarks: (
-			videoPath: string,
-		) => Promise<{
+		readRecordingSlideMarks: (videoPath: string) => Promise<{
 			success: boolean;
 			file?: import("../src/lib/slides/slideShow").SlideMarksFile | null;
 			error?: string;

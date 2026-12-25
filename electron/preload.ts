@@ -629,7 +629,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	saveCoursewarePackage: (document: unknown, suggestedName?: string) =>
 		ipcRenderer.invoke("save-courseware-package", document, suggestedName),
 	/** 取一次主进程记下的「双击打开的那个文件」，取到即清空（挂载时兜底用）。 */
-	takeExternalProjectPath: () => ipcRenderer.invoke("take-external-project-path") as Promise<string | null>,
+	takeExternalProjectPath: () =>
+		ipcRenderer.invoke("take-external-project-path") as Promise<string | null>,
 	/** 双击 `.wybk` 打开程序时，主进程把文件路径送进来（首次启动与「已开着程序」都走这条）。 */
 	onOpenProjectPath: (callback: (filePath: string) => void) => {
 		const listener = (_event: unknown, filePath: string) => callback(filePath);
@@ -707,6 +708,15 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			level?: string;
 			daysLeft?: number | null;
 			expiresAt?: string;
+		}>,
+	/** 登录：主界面里那张登录卡提交时调这里。成功后主进程已写好会话并同步 AI 接口配置，
+	 *  渲染层只要关卡片、刷新账号信息即可 —— 不再有「关掉这个窗口再看另一个窗口」的过渡。 */
+	wuyouLogin: (payload: { email: string; password: string }) =>
+		ipcRenderer.invoke("wuyou:login", payload) as Promise<{
+			ok: boolean;
+			email?: string;
+			nickname?: string;
+			error?: string;
 		}>,
 	/** 退出登录：清本地会话并重启到登录页 */
 	wuyouLogout: () => ipcRenderer.invoke("wuyou:logout") as Promise<{ ok: boolean }>,

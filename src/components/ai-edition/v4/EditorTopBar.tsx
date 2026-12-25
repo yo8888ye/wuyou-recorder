@@ -20,18 +20,19 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import logoMark from "@/assets/openscreen-mark.png";
-import { getBrandLogo, loadBrandLogo, subscribeBrandLogo } from "@/lib/brandLogo";
-import { cachedLogoInvert, measureLogoInvert } from "@/lib/logoContrast";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useI18n, useScopedT } from "@/contexts/I18nContext";
 import { useShortcuts } from "@/contexts/ShortcutsContext";
 import { useTheme } from "@/hooks/useTheme";
 import { useUpdateBadge } from "@/hooks/useUpdateBadge";
 import { getAvailableLocales, getLocaleName } from "@/i18n/loader";
+import { getBrandLogo, loadBrandLogo, subscribeBrandLogo } from "@/lib/brandLogo";
+import { cachedLogoInvert, measureLogoInvert } from "@/lib/logoContrast";
 import { moveMenuFocus } from "@/lib/menuKeyboard";
 import { formatFirstFixedBinding } from "@/lib/shortcuts";
 import { StylePresetsMenu } from "../StylePresetsMenu";
 import styles from "./EditorShellV4.module.css";
+import { ACCOUNT_CHANGED_EVENT, LOGIN_REQUEST_EVENT } from "./LoginDialog";
 
 export type EditorMode = "media" | "edit" | "rec";
 
@@ -209,7 +210,13 @@ export function EditorTopBar({
 					<span className={styles.phoneDot} aria-hidden />
 					<Smartphone size={13} />
 					<span className={styles.phoneCapsuleLabel}>
-						{phoneRecording ? "手机录制中" : phoneState === "connecting" ? "连接中" : phoneState === "offline" ? "已断开" : "手机"}
+						{phoneRecording
+							? "手机录制中"
+							: phoneState === "connecting"
+								? "连接中"
+								: phoneState === "offline"
+									? "已断开"
+									: "手机"}
 					</span>
 				</button>
 			</Tooltip>
@@ -641,6 +648,12 @@ function AccountMenu() {
 			.catch(() => {});
 	};
 	useEffect(load, []);
+	// 登录卡登录成功后刷新头像与会员信息（退出登录仍走主进程重启，不需要这里处理）
+	useEffect(() => {
+		const onChange = () => load();
+		window.addEventListener(ACCOUNT_CHANGED_EVENT, onChange);
+		return () => window.removeEventListener(ACCOUNT_CHANGED_EVENT, onChange);
+	}, []);
 
 	useEffect(() => {
 		if (!open) return;
@@ -658,8 +671,9 @@ function AccountMenu() {
 		};
 	}, [open]);
 
-	const name = account?.nickname || account?.email || "已登录";
-	const letter = (name.trim()[0] ?? "无").toUpperCase();
+	const loggedIn = account?.loggedIn !== false;
+	const name = loggedIn ? account?.nickname || account?.email || "已登录" : "未登录";
+	const letter = loggedIn ? (name.trim()[0] ?? "无").toUpperCase() : "?";
 	const isMember = (account?.level ?? "").length > 0;
 
 	return (
@@ -672,8 +686,12 @@ function AccountMenu() {
 					aria-expanded={open}
 					aria-label={"账号：" + name}
 					onClick={() => {
+						load();
+						if (!loggedIn) {
+							window.dispatchEvent(new Event(LOGIN_REQUEST_EVENT));
+							return;
+						}
 						setOpen((v) => !v);
-						if (!open) load();
 					}}
 				>
 					<span className={styles.accountAvatar}>{letter}</span>
@@ -687,9 +705,7 @@ function AccountMenu() {
 							<div className={styles.accountName}>{name}</div>
 							<div className={styles.accountSub}>{account?.email ?? ""}</div>
 						</div>
-						<span className={styles.accountBadge}>
-							{isMember ? account?.level : "未开通"}
-						</span>
+						<span className={styles.accountBadge}>{isMember ? account?.level : "未开通"}</span>
 					</div>
 					<div className={styles.accountRows}>
 						<div className={styles.accountCell}>
@@ -708,26 +724,52 @@ function AccountMenu() {
 						</div>
 					</div>
 					<div className={styles.accountActions}>
-						<button
-							type="button"
-							className={styles.accountPrimary}
-							onClick={() => {
-								setOpen(false);
-								void window.electronAPI?.wuyouOpenMember?.();
-							}}
-						>
-							充值 / 续费
-						</button>
-						<button
-							type="button"
-							className={styles.accountGhost}
-							onClick={() => {
-								setOpen(false);
-								void window.electronAPI?.wuyouLogout?.();
-							}}
-						>
-							退出登录
-						</button>
+						{loggedIn ? (
+							<button
+								type="button"
+								className={styles.accountPrimary}
+								onClick={() => {
+									setOpen(false);
+									void window.electronAPI?.wuyouOpenMember?.();
+								}}
+							>
+								充值 / 续费
+							</button>
+						) : (
+							<button
+								type="button"
+								className={styles.accountPrimary}
+								onClick={() => {
+									setOpen(false);
+									window.dispatchEvent(new Event(LOGIN_REQUEST_EVENT));
+								}}
+							>
+								登录
+							</button>
+						)}
+						{loggedIn ? (
+							<button
+								type="button"
+								className={styles.accountGhost}
+								onClick={() => {
+									setOpen(false);
+									void window.electronAPI?.wuyouLogout?.();
+								}}
+							>
+								退出登录
+							</button>
+						) : (
+							<button
+								type="button"
+								className={styles.accountGhost}
+								onClick={() => {
+									setOpen(false);
+									void window.electronAPI?.wuyouOpenMember?.();
+								}}
+							>
+								去网页端注册
+							</button>
+						)}
 					</div>
 				</div>
 			) : null}

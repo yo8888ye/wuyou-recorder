@@ -93,6 +93,7 @@ import { EditorLeftRail } from "./v4/EditorLeftRail";
 import v4 from "./v4/EditorShellV4.module.css";
 import { type EditorMode, EditorTopBar } from "./v4/EditorTopBar";
 import { type Facet, FloatingInspector } from "./v4/FloatingInspector";
+import { LoginDialog } from "./v4/LoginDialog";
 import { MediaStage } from "./v4/MediaStage";
 import { RecStage } from "./v4/RecStage";
 import { V4Timeline } from "./v4/V4Timeline";
@@ -2268,6 +2269,8 @@ export function NewEditorShell() {
 				onRecordingPause={handleVoiceoverRecordingPause}
 				onRecordingResume={handleVoiceoverRecordingResume}
 			/>
+			{/* 登录卡盖在整个界面上：打开软件先把界面给到用户，没登录时再提示 */}
+			<LoginDialog />
 		</div>
 	);
 }

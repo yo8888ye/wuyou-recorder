@@ -13,14 +13,6 @@ import {
 	Tray,
 } from "electron";
 import { ShortcutBinding } from "../src/lib/shortcuts";
-import { closeWuyouLogin, ensureWuyouAuth, registerWuyouAccountIpc } from "./wuyou/auth";
-import { syncWuyouCloudLlm } from "./wuyou/cloudLlm";
-import { installWuyouTrustedFetch } from "./wuyou/trustedFetch";
-import {
-	closeUpdateProgressWindow,
-	createUpdateProgressWindow,
-	sendUpdateProgress,
-} from "./wuyou/updateProgress";
 import {
 	type AboutFacts,
 	COPYRIGHT,
@@ -36,8 +28,8 @@ import {
 	checkForSelfUpdate,
 	downloadSelfUpdate,
 	installSelfUpdate,
-	watchDownloadProgress,
 	type UpdateOutcome,
+	watchDownloadProgress,
 } from "./auto-updater";
 import {
 	BACKGROUND_UPDATE_FIRST_CHECK_MS,
@@ -70,8 +62,6 @@ import {
 	getSelectedDesktopSource,
 	registerIpcHandlers,
 } from "./ipc/handlers";
-import { registerPhoneLinkIpc } from "./phone-link";
-import { registerSlidesIpc } from "./slides";
 import { isOnlyLingeringOverlay } from "./lingeringOverlay";
 import { installMainProcessErrorGuards } from "./main-process-errors";
 import { serveAppChannel } from "./mcp/app-channel";
@@ -81,9 +71,11 @@ import {
 	showPermissionsWindow,
 	showPermissionsWindowIfNeeded,
 } from "./permissions";
+import { registerPhoneLinkIpc } from "./phone-link";
 import { describeChildProcessGone, describeRenderProcessGone } from "./processGoneLog";
 import { setDisplaySleepBlocked } from "./recording/displaySleepBlocker";
 import { RecordingsDirManager } from "./recording/recordingsDirManager";
+import { registerSlidesIpc } from "./slides";
 import { offersStarPrompt, REPO_URL, storeReviewUrl } from "./star-prompt";
 import { registerSttIpc, shutdownStt } from "./stt";
 import {
@@ -104,6 +96,14 @@ import {
 	getCameraPreviewWindow,
 } from "./windows";
 import { isWindowsUpdatePending } from "./windows-update";
+import { hasValidWuyouSession, registerWuyouAccountIpc, registerWuyouLoginIpc } from "./wuyou/auth";
+import { syncWuyouCloudLlm } from "./wuyou/cloudLlm";
+import { installWuyouTrustedFetch } from "./wuyou/trustedFetch";
+import {
+	closeUpdateProgressWindow,
+	createUpdateProgressWindow,
+	sendUpdateProgress,
+} from "./wuyou/updateProgress";
 
 // 在任何 AI 请求之前把本站证书装进主进程 fetch 的信任链（见 wuyou/trustedFetch.ts）。
 installWuyouTrustedFetch();
@@ -150,7 +150,6 @@ function migrateWuyouUserData(legacyDir: string, targetDir: string): void {
 		/* 保持默认目录也能启动 */
 	}
 })();
-
 
 // CLI mode: `openscreen export|record|info|help ...` runs headless without
 // HUD/tray/menu. Parsed before any GUI side effects; see electron/cli/.
@@ -798,23 +797,18 @@ let backgroundUpdateTimer: ReturnType<typeof setInterval> | null = null;
 const WUYOU_DOWNLOAD_PAGE = "https://117.72.113.2/tools/wuyou-beike/";
 /** 登录 / 退出时的窗口交接：期间允许「零窗口」存在，window-all-closed 不当成用户退出。 */
 let authTransition = false;
-/** 原地重走登录流程（退出登录 / 换账号）：不杀进程，窗口不会凭空消失。 */
+/** 原地重走登录流程（退出登录 / 换账号）：不杀进程，窗口不会凭空消失。
+ *  3.5.36 起不再单独弹登录窗：把编辑器重建出来，未登录时渲染层自己会在主界面上
+ *  弹那张登录卡（LoginDialog）。 */
 async function restartSessionFlow(): Promise<void> {
 	if (authTransition) return;
 	authTransition = true;
 	try {
-		closeWuyouLogin();
 		for (const w of BrowserWindow.getAllWindows()) {
 			if (!w.isDestroyed()) w.destroy();
 		}
-		const ok = await ensureWuyouAuth();
-		if (!ok) {
-			app.quit();
-			return;
-		}
-		await syncWuyouCloudLlm(app.getPath("userData"));
+		if (await hasValidWuyouSession()) await syncWuyouCloudLlm(app.getPath("userData"));
 		createEditorWindowWrapper();
-		closeWuyouLogin();
 	} catch (error) {
 		console.error("[wuyou] restart after session change failed", error);
 	} finally {
@@ -923,27 +917,27 @@ async function downloadAndInstall(latestVersion: string) {
 	).catch(() => () => {});
 	let result: Awaited<ReturnType<typeof runUnblockedDownloadAndInstall>> | undefined;
 	try {
-	result = await runUnblockedDownloadAndInstall({
-		download: downloadSelfUpdate,
-		blocked: installBlock,
-		confirmRestart: async () => {
-			// 进度窗是置顶的，先收起来再弹「重启安装」，否则系统弹窗被它整块盖住。
-			closeUpdateProgressWindow();
-			const restart = await showMessageBox({
-				type: "info",
-				title: PRODUCT_NAME,
-				message: mainT("common", "updates.readyToInstall", { latestVersion }),
-				buttons: [
-					mainT("common", "actions.restartNow") || "Restart Now",
-					mainT("common", "actions.cancel") || "Cancel",
-				],
-				defaultId: 0,
-				cancelId: 1,
-			});
-			return restart.response;
-		},
-		install: installWhenReady,
-	});
+		result = await runUnblockedDownloadAndInstall({
+			download: downloadSelfUpdate,
+			blocked: installBlock,
+			confirmRestart: async () => {
+				// 进度窗是置顶的，先收起来再弹「重启安装」，否则系统弹窗被它整块盖住。
+				closeUpdateProgressWindow();
+				const restart = await showMessageBox({
+					type: "info",
+					title: PRODUCT_NAME,
+					message: mainT("common", "updates.readyToInstall", { latestVersion }),
+					buttons: [
+						mainT("common", "actions.restartNow") || "Restart Now",
+						mainT("common", "actions.cancel") || "Cancel",
+					],
+					defaultId: 0,
+					cancelId: 1,
+				});
+				return restart.response;
+			},
+			install: installWhenReady,
+		});
 	} finally {
 		unwatch();
 		if (result && result.status !== "failed") {
@@ -1815,17 +1809,16 @@ appReady?.then(async () => {
 		return;
 	}
 
-	const authed = await ensureWuyouAuth();
-	if (!authed) {
-		app.quit();
-		return;
-	}
+	// 3.5.36：先建界面、再提示登录。没登录不再 app.quit()，也不开第二个登录窗口 ——
+	// 主窗口照旧建出来，未登录时渲染层在主界面之上弹登录卡（LoginDialog.tsx），
+	// 用户点「稍后再说」也能先进界面看看。
 	registerWuyouAccountIpc({ restart: () => void restartSessionFlow() });
-	// 登录后把编辑器的大模型指向本站代理（后台「AI 接口池」统一配置密钥）
-	await syncWuyouCloudLlm(app.getPath("userData"));
-	// 先建主窗口、再销毁登录窗：反过来会有一帧「零窗口」，被 window-all-closed 直接判成退出
+	registerWuyouLoginIpc({ onLoggedIn: () => syncWuyouCloudLlm(app.getPath("userData")) });
+	if (await hasValidWuyouSession()) {
+		// 已登录：把编辑器的大模型指向本站代理（后台「AI 接口池」统一配置密钥）
+		await syncWuyouCloudLlm(app.getPath("userData"));
+	}
 	createEditorWindowWrapper();
-	closeWuyouLogin();
 	// Off unless the user turned it on in Settings → AI. Started here rather than
 	// in registerIpcHandlers so neither the headless CLI nor a bench run binds it.
 	void mcpController.startIfEnabled();
