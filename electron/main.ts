@@ -100,6 +100,7 @@ import { hasValidWuyouSession, registerWuyouAccountIpc, registerWuyouLoginIpc } 
 import { syncWuyouCloudLlm } from "./wuyou/cloudLlm";
 import { installWuyouTrustedFetch } from "./wuyou/trustedFetch";
 import {
+	bindUpdateProgressIpc,
 	closeUpdateProgressWindow,
 	createUpdateProgressWindow,
 	sendUpdateProgress,
@@ -905,8 +906,9 @@ function runUsagePing() {
 
 async function downloadAndInstall(latestVersion: string) {
 	// 下载期间给一个能看到进度的独立小窗：170MB 的包，只有一个「下载中」的模态框
-	// 会让人以为程序卡住了。
+	// 会让人以为程序卡住了。窗口可折叠成右下角胶囊（upd-minimize / upd-restore）。
 	createUpdateProgressWindow(latestVersion);
+	bindUpdateProgressIpc();
 	const unwatch = await watchDownloadProgress((info) =>
 		sendUpdateProgress({
 			percent: info.percent,
