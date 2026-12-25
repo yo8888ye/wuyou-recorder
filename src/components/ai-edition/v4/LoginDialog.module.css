@@ -127,10 +127,44 @@
 }
 
 /* 取景图元：16:9 屏幕 + 右下人像窗 + 逐页分段的时间轴 */
+/* 六套主题叠在同一格里轮播：每套自带插图、配文、大字与三格功能 */
+.scenes {
+	position: relative;
+	flex: 1;
+	margin-top: 34px;
+}
+
+.scene {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	opacity: 0;
+	pointer-events: none;
+}
+
+/* 只让新上场的那套淡入，旧的立刻让位，避免两套字叠在一起 */
+.scene.on {
+	animation: sceneIn 0.5s ease both;
+}
+
+@keyframes sceneIn {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
 .shot {
 	position: relative;
+	flex: none;
 	width: 226px;
-	margin: 46px auto 0;
+	margin: 12px auto 0;
 }
 
 .shot svg {

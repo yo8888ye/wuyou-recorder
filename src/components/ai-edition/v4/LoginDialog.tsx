@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import styles from "./LoginDialog.module.css";
+import { LOGIN_SCENES } from "./LoginScenes";
 
 /* 主界面之上的登录卡。
  *
@@ -48,43 +49,6 @@ function IconInfo() {
 }
 
 /* 左栏图元：一帧要录出来的画面 —— 16:9 屏幕、右下人像窗、按 PPT 页分段的时间轴 */
-function ShotDiagram() {
-	return (
-		<svg viewBox="0 0 226 148" fill="none" aria-hidden="true">
-			<rect
-				x="1"
-				y="1"
-				width="224"
-				height="112"
-				rx="9"
-				stroke="rgba(36,86,230,.26)"
-				strokeWidth="1"
-			/>
-			<rect x="24" y="26" width="86" height="7" rx="3.5" fill="rgba(36,86,230,.40)" />
-			<rect x="24" y="44" width="118" height="4" rx="2" fill="rgba(36,86,230,.16)" />
-			<rect x="24" y="56" width="104" height="4" rx="2" fill="rgba(36,86,230,.16)" />
-			<rect x="24" y="68" width="112" height="4" rx="2" fill="rgba(36,86,230,.16)" />
-			<rect
-				x="164"
-				y="26"
-				width="45"
-				height="80"
-				rx="7"
-				fill="rgba(36,86,230,.08)"
-				stroke="rgba(36,86,230,.28)"
-				strokeWidth="1"
-			/>
-			<circle cx="186.5" cy="57" r="8" fill="rgba(36,86,230,.38)" />
-			<path d="M173 92c0-9 6-15 13.5-15s13.5 6 13.5 15z" fill="rgba(36,86,230,.22)" />
-			<rect x="1" y="128" width="34" height="9" rx="4.5" fill="rgba(36,86,230,.34)" />
-			<rect x="39" y="128" width="34" height="9" rx="4.5" fill="rgba(36,86,230,.18)" />
-			<rect x="77" y="128" width="34" height="9" rx="4.5" fill="rgba(36,86,230,.34)" />
-			<rect x="115" y="128" width="34" height="9" rx="4.5" fill="rgba(36,86,230,.18)" />
-			<rect x="153" y="128" width="34" height="9" rx="4.5" fill="rgba(36,86,230,.34)" />
-			<rect x="191" y="128" width="34" height="9" rx="4.5" fill="rgba(36,86,230,.18)" />
-		</svg>
-	);
-}
 
 export function LoginDialog() {
 	const [open, setOpen] = useState(false);
@@ -94,6 +58,13 @@ export function LoginDialog() {
 	const [remember, setRemember] = useState(true);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
+	// 3.5.40 左栏六套主题轮播：5 秒一换，淡入淡出；系统要求减少动效时不转
+	const [scene, setScene] = useState(0);
+	useEffect(() => {
+		if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+		const timer = setInterval(() => setScene((v) => (v + 1) % LOGIN_SCENES.length), 5000);
+		return () => clearInterval(timer);
+	}, []);
 	const emailRef = useRef<HTMLInputElement | null>(null);
 
 	useEffect(() => {
@@ -226,20 +197,29 @@ export function LoginDialog() {
 						</div>
 					</div>
 
-					<div className={styles.shot}>
-						<ShotDiagram />
-						<span className={styles.cap}>PPT 自动分页录制</span>
+					<div className={styles.scenes}>
+						{LOGIN_SCENES.map((item, i) => (
+							<div
+								key={item.id}
+								className={i === scene ? `${styles.scene} ${styles.on}` : styles.scene}
+								aria-hidden={i !== scene}
+							>
+								<div className={styles.shot}>
+									<item.art />
+									<span className={styles.cap}>{item.cap}</span>
+								</div>
+								<p className={styles.kicker}>
+									{item.main}
+									<em>{item.sub}</em>
+								</p>
+								<p className={styles.caps}>
+									{item.caps.map((c) => (
+										<span key={c}>{c}</span>
+									))}
+								</p>
+							</div>
+						))}
 					</div>
-
-					<p className={styles.kicker}>
-						PPT 自动分页
-						<em>讲错哪页就补录哪页</em>
-					</p>
-					<p className={styles.caps}>
-						<span>16:9 · 1080P</span>
-						<span>双机位同录</span>
-						<span>人像抠绿</span>
-					</p>
 				</aside>
 
 				<main className={styles.pane}>

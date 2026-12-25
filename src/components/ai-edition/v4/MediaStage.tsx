@@ -12,8 +12,8 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Tooltip } from "@/components/ui/tooltip";
-import { useI18n, useScopedT } from "@/contexts/I18nContext";
 import { toFileUrl } from "@/components/video-editor/projectPersistence";
+import { useI18n, useScopedT } from "@/contexts/I18nContext";
 import { VOCABULARY_MAX_CHARS, withVocabulary } from "@/lib/ai-edition/document/transcript";
 import type { AxcutAsset, AxcutTranscript, TranscriptLanguageCode } from "@/lib/ai-edition/schema";
 import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
@@ -99,13 +99,7 @@ export async function addSelectedAssetToTimeline(
 /** A frame of the clip itself. The media fragment asks Chromium for the first
  *  decodable moment, so a card shows the classroom, not a gradient standing in
  *  for one. Stills go through <img> — a <video> would never paint a frame. */
-function AssetThumb({
-	asset,
-	className,
-}: {
-	asset: AxcutAsset;
-	className: string;
-}) {
+function AssetThumb({ asset, className }: { asset: AxcutAsset; className: string }) {
 	if (isStillAsset(asset)) {
 		return <img className={className} src={toFileUrl(asset.originalPath)} alt="" loading="lazy" />;
 	}
@@ -181,14 +175,16 @@ export function MediaStage({
 	);
 	const filtered = useMemo(
 		() =>
-			(assets.filter((a) => {
-				if (filter === "video" && (isStillAsset(a) || assetSource(a) === "phone")) return false;
-				if (filter === "still" && !isStillAsset(a)) return false;
-				if (filter === "phone" && assetSource(a) !== "phone") return false;
-				if (filter === "untranscribed" && !untranscribed(a)) return false;
-				if (!query) return true;
-				return `${a.label} ${a.originalPath}`.toLowerCase().includes(query.toLowerCase());
-			}) as AxcutAsset[]).sort((a, b) => {
+			(
+				assets.filter((a) => {
+					if (filter === "video" && (isStillAsset(a) || assetSource(a) === "phone")) return false;
+					if (filter === "still" && !isStillAsset(a)) return false;
+					if (filter === "phone" && assetSource(a) !== "phone") return false;
+					if (filter === "untranscribed" && !untranscribed(a)) return false;
+					if (!query) return true;
+					return `${a.label} ${a.originalPath}`.toLowerCase().includes(query.toLowerCase());
+				}) as AxcutAsset[]
+			).sort((a, b) => {
 				if (!recentFirst) return 0;
 				// Newest first; the list is the only ordering the document records.
 				const ia = assets.indexOf(a);
@@ -265,8 +261,7 @@ export function MediaStage({
 		const view = statusOf(asset);
 		if (isSilentFailure(view)) return t("mediaStage.noSpeechShort");
 		if (view.status === "ready") return t("mediaStage.transcriptReady");
-		if (view.status === "running" || view.status === "queued")
-			return transcriptionLabel(view);
+		if (view.status === "running" || view.status === "queued") return transcriptionLabel(view);
 		if (view.status === "failed") return t("mediaStage.failedShort");
 		return t("mediaStage.notRecognized");
 	};
@@ -384,20 +379,14 @@ export function MediaStage({
 						{filtered.length === 0 ? (
 							<div className={styles.msEmpty}>
 								<div className={styles.msEmptyTitle}>
-									{assets.length === 0
-										? t("mediaStage.emptyTitle")
-										: t("mediaStage.noResultTitle")}
+									{assets.length === 0 ? t("mediaStage.emptyTitle") : t("mediaStage.noResultTitle")}
 								</div>
 								<p className={styles.msEmptyHint}>
-									{assets.length === 0
-										? t("mediaStage.emptyHint")
-										: t("mediaStage.noResultHint")}
+									{assets.length === 0 ? t("mediaStage.emptyHint") : t("mediaStage.noResultHint")}
 								</p>
 							</div>
 						) : view === "grid" ? (
-							<div
-								className={styles.mediaGrid}
-							>
+							<div className={styles.mediaGrid}>
 								{filtered.map((asset) => (
 									<button
 										type="button"
@@ -414,12 +403,8 @@ export function MediaStage({
 									>
 										<div className={styles.msThumb}>
 											<AssetThumb asset={asset} className={styles.msThumbMedia} />
-											<span className={styles.msBadge}>
-												{t(sourceKey(assetSource(asset)))}
-											</span>
-											<span className={styles.msDur}>
-												{formatSeconds(asset.durationSec ?? 0)}
-											</span>
+											<span className={styles.msBadge}>{t(sourceKey(assetSource(asset)))}</span>
+											<span className={styles.msDur}>{formatSeconds(asset.durationSec ?? 0)}</span>
 											<span
 												role="button"
 												tabIndex={-1}
@@ -444,10 +429,7 @@ export function MediaStage({
 													</span>
 												) : null}
 												<span>{formatBytes(asset.sizeBytes)}</span>
-												<span
-													className={styles.msDot}
-													style={{ background: statusColor(asset) }}
-												/>
+												<span className={styles.msDot} style={{ background: statusColor(asset) }} />
 												<span>{statusText(asset)}</span>
 											</div>
 										</div>
@@ -673,9 +655,7 @@ export function MediaStage({
 														</div>
 													))
 											) : (
-												<div className={styles.msLineEmpty}>
-													{t("mediaStage.transcriptEmpty")}
-												</div>
+												<div className={styles.msLineEmpty}>{t("mediaStage.transcriptEmpty")}</div>
 											)
 										) : (
 											<div className={styles.msLineEmpty}>
@@ -813,11 +793,7 @@ export function MediaStage({
 									</div>
 								</>
 							)}
-							<button
-								type="button"
-								className={styles.msDetailCta}
-								onClick={addSelectedToTimeline}
-							>
+							<button type="button" className={styles.msDetailCta} onClick={addSelectedToTimeline}>
 								<Plus size={14} />
 								{t("mediaStage.addToTimeline")}
 							</button>
@@ -829,9 +805,7 @@ export function MediaStage({
 					<span>
 						{assets.length} {t("mediaStage.itemsUnit")} · {formatBytes(totalBytes)}
 					</span>
-					<span>
-						{t("mediaStage.onTimeline", { count: clipCount })}
-					</span>
+					<span>{t("mediaStage.onTimeline", { count: clipCount })}</span>
 					<span className={styles.msStatusRight}>{t("mediaStage.hintRename")}</span>
 				</div>
 			</div>

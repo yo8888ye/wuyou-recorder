@@ -424,7 +424,8 @@ export function RecStage({
 			void window.electronAPI
 				?.getPageRetake?.()
 				.then((answer) => {
-					if (alive) setArmedRetakePage(answer?.success && answer.retake ? answer.retake.pageIndex : null);
+					if (alive)
+						setArmedRetakePage(answer?.success && answer.retake ? answer.retake.pageIndex : null);
 				})
 				.catch(() => undefined);
 		};
@@ -901,7 +902,11 @@ export function RecStage({
 			{(() => {
 				const chips: Array<{ label: string; ok: boolean; hint: string }> = [];
 				chips.push({
-					label: prefs.micEnabled ? (micLevel > 0.02 ? "麦克风 · 有声音" : "麦克风 · 已开待出声") : "麦克风 · 未开",
+					label: prefs.micEnabled
+						? micLevel > 0.02
+							? "麦克风 · 有声音"
+							: "麦克风 · 已开待出声"
+						: "麦克风 · 未开",
 					ok: prefs.micEnabled && micLevel > 0.02,
 					hint: prefs.micEnabled
 						? "对着麦克风说一句话，这个方块会变成绿色"
@@ -914,7 +919,9 @@ export function RecStage({
 							: "人像 · 没有设备"
 						: "人像 · 未开",
 					ok: prefs.camEnabled && camDevices.devices.length > 0,
-					hint: prefs.camEnabled ? "摄像头已经识别到" : "只录屏幕，成片里没有人像（可以手机上用手机当摄像头）",
+					hint: prefs.camEnabled
+						? "摄像头已经识别到"
+						: "只录屏幕，成片里没有人像（可以手机上用手机当摄像头）",
 				});
 				chips.push({
 					label: phoneLive ? "手机 · 已连接" : "手机 · 未连",
@@ -1002,8 +1009,8 @@ export function RecStage({
 				// 屏幕不是 16:9（常见 16:10 的轻薄本、超宽屏）时，录下来也是那个比例：
 				// 成片统一按 16:9 出，所以这里先把「会裁掉多少」说到前面，别等录完才
 				// 发现两边被切。超宽屏同理，只是裁的是上下。
-				const sw = typeof window === "undefined" ? 0 : window.screen?.width ?? 0;
-				const sh = typeof window === "undefined" ? 0 : window.screen?.height ?? 0;
+				const sw = typeof window === "undefined" ? 0 : (window.screen?.width ?? 0);
+				const sh = typeof window === "undefined" ? 0 : (window.screen?.height ?? 0);
 				if (!sw || !sh) return null;
 				const ratio = sw / sh;
 				const target = 16 / 9;
@@ -1024,8 +1031,8 @@ export function RecStage({
 							lineHeight: 1.55,
 						}}
 					>
-						这块屏幕是 {sw}×{sh}，成片按 16:9 · 1080p 出：录完用「画面合成 →
-						填满画面」裁掉{edge} {cut}%（鼠标通常就停在中间的板书上，不会切到字）。
+						这块屏幕是 {sw}×{sh}，成片按 16:9 · 1080p 出：录完用「画面合成 → 填满画面」裁掉{edge}{" "}
+						{cut}%（鼠标通常就停在中间的板书上，不会切到字）。
 					</p>
 				);
 			})()}
