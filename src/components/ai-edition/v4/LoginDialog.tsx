@@ -58,40 +58,38 @@ export function LoginDialog() {
 	const [remember, setRemember] = useState(true);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
-	// 3.5.40 左栏六套主题轮播：5 秒一换，淡入淡出；系统要求减少动效时不转
+	// 3.5.40 左栏六套主题轮播：5 秒一换；换主题时插图散成粒子再重组
 	const [scene, setScene] = useState(0);
+	const cur = LOGIN_SCENES[scene];
 	const stageRef = useRef<HTMLDivElement | null>(null);
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
-	const shownRef = useRef(0);
+	// 上一套插图的取样点，换主题时拿来当粒子的起点
+	const prevPtsRef = useRef<Pt[] | null>(null);
 	const morphRef = useRef(0);
+
 	useEffect(() => {
-		if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 		const timer = setInterval(() => setScene((v) => (v + 1) % LOGIN_SCENES.length), 5000);
 		return () => clearInterval(timer);
 	}, []);
 
-	// 切主题时：上一套的图先散成粒子，再往新一套的像素点收敛，落定后换成真图
+	// 每次换主题：取新插图的点，用上一套的点炸开再往新图收敛，落定后放出真图
 	useEffect(() => {
-		const prev = shownRef.current;
-		if (scene === prev) return;
-		shownRef.current = scene;
 		const stage = stageRef.current;
 		const canvas = canvasRef.current;
-		if (!stage || !canvas) return;
-		if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+		const svg = stage?.querySelector<SVGSVGElement>("[data-art] svg");
+		if (!stage || !canvas || !svg) return;
+		const to = sampleSvg(svg);
+		const from = prevPtsRef.current;
+		prevPtsRef.current = to;
+		if (!from || !from.length || !to.length) return;
 
-		const fromSvg = stage.querySelector<SVGSVGElement>(`[data-i="${prev}"] svg`);
-		const toScene = stage.querySelector<HTMLElement>(`[data-i="${scene}"]`);
-		const toSvg = toScene?.querySelector<SVGSVGElement>("svg");
-		if (!fromSvg || !toSvg || !toScene) return;
-
-		const art = toScene.querySelector<HTMLElement>("[data-art]");
+		const art = stage.querySelector<HTMLElement>("[data-art]");
 		morphRef.current += 1;
 		const seq = morphRef.current;
 		runParticleMorph({
 			canvas,
-			fromSvg,
-			toSvg,
+			from,
+			to,
 			onStart: () => {
 				if (art) art.style.opacity = "0";
 				canvas.style.opacity = "1";
@@ -103,6 +101,7 @@ export function LoginDialog() {
 			},
 		});
 	}, [scene]);
+
 	const emailRef = useRef<HTMLInputElement | null>(null);
 
 	useEffect(() => {
@@ -236,28 +235,21 @@ export function LoginDialog() {
 					</div>
 
 					<div className={styles.scenes} ref={stageRef}>
-						{LOGIN_SCENES.map((item, i) => (
-							<div
-								key={item.id}
-								className={i === scene ? `${styles.scene} ${styles.on}` : styles.scene}
-								aria-hidden={i !== scene}
-								data-i={i}
-							>
-								<div className={styles.shot} data-art>
-									<item.art />
-									<span className={styles.cap}>{item.cap}</span>
-								</div>
-								<p className={styles.kicker}>
-									{item.main}
-									<em>{item.sub}</em>
-								</p>
-								<p className={styles.caps}>
-									{item.caps.map((c) => (
-										<span key={c}>{c}</span>
-									))}
-								</p>
+						<div className={styles.scene} key={cur.id}>
+							<div className={styles.shot} data-art>
+								<cur.art />
+								<span className={styles.cap}>{cur.cap}</span>
 							</div>
-						))}
+							<p className={styles.kicker}>
+								{cur.main}
+								<em>{cur.sub}</em>
+							</p>
+							<p className={styles.caps}>
+								{cur.caps.map((c) => (
+									<span key={c}>{c}</span>
+								))}
+							</p>
+						</div>
 						<canvas ref={canvasRef} className={styles.particles} aria-hidden="true" />
 					</div>
 				</aside>
@@ -385,139 +377,235 @@ export function LoginDialog() {
 }
 
 /* ---------- 换主题时的粒子散开/重组 ----------
- * 两张图都是纯 SVG，先各自光栅化成像素点，再让粒子从旧图散开、按新图的点位聚拢；
- * 结束时把真图放出来、清掉画布，所以停在任何一帧都不糊。失败就退回原来的淡入。 */
+ * 直接读 SVG 图元的几何（rect / circle / path / polygon），在图形内部取点，
+ * 不依赖把 SVG 光栅化成图片（那条路在 Electron 里拿不到像素时会静默失败）。
+ * 旧图的点先向外炸开，再往新图的点收敛，落定后放出真图。 */
 type MorphOpts = {
 	canvas: HTMLCanvasElement;
-	fromSvg: SVGSVGElement;
-	toSvg: SVGSVGElement;
+	from: Pt[];
+	to: Pt[];
 	onStart: () => void;
 	onDone: () => void;
 };
 
+type Pt = { x: number; y: number; r: number; g: number; b: number };
+
 const MORPH_MS = 1200;
 const BURST_MS = 430;
+const STEP = 2;
 
-async function rasterize(
-	svg: SVGSVGElement,
-	width: number,
-	height: number,
-): Promise<ImageData | null> {
-	const clone = svg.cloneNode(true) as SVGSVGElement;
-	clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-	clone.setAttribute("width", String(width));
-	clone.setAttribute("height", String(height));
-	const blob = new Blob([new XMLSerializer().serializeToString(clone)], {
-		type: "image/svg+xml;charset=utf-8",
-	});
-	const url = URL.createObjectURL(blob);
-	try {
-		const img = new Image();
-		img.src = url;
-		await img.decode();
-		const c = document.createElement("canvas");
-		c.width = width;
-		c.height = height;
-		const g = c.getContext("2d");
-		if (!g) return null;
-		g.drawImage(img, 0, 0, width, height);
-		return g.getImageData(0, 0, width, height);
-	} catch {
-		return null;
-	} finally {
-		URL.revokeObjectURL(url);
-	}
+function readColor(el: Element, preferStroke: boolean): { r: number; g: number; b: number } | null {
+	const raw = preferStroke ? (el.getAttribute("stroke") ?? "") : (el.getAttribute("fill") ?? "");
+	const m = raw.match(/rgba?\(([^)]+)\)/);
+	if (!m) return null;
+	const parts = m[1].split(",").map((v) => Number.parseFloat(v.trim()));
+	if (parts.some((v) => Number.isNaN(v))) return null;
+	if (parts.length > 3 && parts[3] < 0.06) return null;
+	return { r: Math.round(parts[0]), g: Math.round(parts[1]), b: Math.round(parts[2]) };
 }
 
-function samplePoints(data: ImageData, step: number) {
-	const out: { x: number; y: number; r: number; g: number; b: number }[] = [];
-	for (let y = 0; y < data.height; y += step) {
-		for (let x = 0; x < data.width; x += step) {
-			const i = (y * data.width + x) * 4;
-			if (data.data[i + 3] > 18) {
-				out.push({ x, y, r: data.data[i], g: data.data[i + 1], b: data.data[i + 2] });
+function num(el: Element, name: string, fallback = 0): number {
+	const v = Number.parseFloat(el.getAttribute(name) ?? "");
+	return Number.isNaN(v) ? fallback : v;
+}
+
+/** 在 viewBox 坐标系里按图元几何取样；返回的点已换算到画布坐标系（2 倍） */
+function sampleSvg(svg: SVGSVGElement): Pt[] {
+	const vbW = svg.viewBox?.baseVal?.width || 226;
+	const scale = 452 / vbW;
+	const out: Pt[] = [];
+	const push = (x: number, y: number, c: { r: number; g: number; b: number }) => {
+		out.push({ x: x * scale, y: y * scale, r: c.r, g: c.g, b: c.b });
+	};
+
+	for (const el of Array.from(
+		svg.querySelectorAll("rect, circle, path, polygon"),
+	) as SVGElement[]) {
+		const filled = readColor(el, false);
+		const stroked = readColor(el, true);
+		switch (el.tagName.toLowerCase()) {
+			case "rect": {
+				const x = num(el, "x");
+				const y = num(el, "y");
+				const w = num(el, "width");
+				const h = num(el, "height");
+				const rx = num(el, "rx");
+				if (filled && w > 0 && h > 0) {
+					for (let yy = y + 1; yy < y + h - 1; yy += STEP) {
+						for (let xx = x + 1; xx < x + w - 1; xx += STEP) {
+							if (rx > 0) {
+								const cx = Math.min(Math.max(xx, x + rx), x + w - rx);
+								const cy = Math.min(Math.max(yy, y + rx), y + h - rx);
+								const dx = xx - cx;
+								const dy = yy - cy;
+								if (dx * dx + dy * dy > rx * rx) continue;
+							}
+							push(xx, yy, filled);
+						}
+					}
+				}
+				if (stroked) {
+					for (let xx = x; xx <= x + w; xx += STEP) {
+						push(xx, y, stroked);
+						push(xx, y + h, stroked);
+					}
+					for (let yy = y; yy <= y + h; yy += STEP) {
+						push(x, yy, stroked);
+						push(x + w, yy, stroked);
+					}
+				}
+				break;
 			}
+			case "circle": {
+				const cx = num(el, "cx");
+				const cy = num(el, "cy");
+				const r = num(el, "r");
+				if (filled) {
+					for (let yy = cy - r; yy <= cy + r; yy += STEP) {
+						for (let xx = cx - r; xx <= cx + r; xx += STEP) {
+							const dx = xx - cx;
+							const dy = yy - cy;
+							if (dx * dx + dy * dy <= r * r) push(xx, yy, filled);
+						}
+					}
+				} else if (stroked) {
+					for (let a = 0; a < Math.PI * 2; a += 0.06) {
+						push(cx + Math.cos(a) * r, cy + Math.sin(a) * r, stroked);
+					}
+				}
+				break;
+			}
+			case "path": {
+				const path = el as SVGPathElement;
+				const color = filled ?? stroked;
+				if (!color || !path.getTotalLength) break;
+				const len = path.getTotalLength();
+				const dense = Boolean(filled) && len > 40;
+				for (let t = 0; t <= len; t += dense ? 2.4 : STEP) {
+					const pt = path.getPointAtLength(t);
+					push(pt.x, pt.y, color);
+					// 填充区域细窄，横向补一个点让粒子看起来是面不是线
+					if (filled) push(pt.x + 1, pt.y, color);
+				}
+				break;
+			}
+			case "polygon": {
+				const color = filled ?? stroked;
+				if (!color) break;
+				const pts = (el.getAttribute("points") ?? "")
+					.split(/\s+/)
+					.filter(Boolean)
+					.map((pair) => {
+						const [px, py] = pair.split(",").map(Number);
+						return { x: px, y: py };
+					});
+				for (let i = 0; i < pts.length; i += 1) {
+					const a = pts[i];
+					const b = pts[(i + 1) % pts.length];
+					const dist = Math.hypot(b.x - a.x, b.y - a.y);
+					for (let d = 0; d <= dist; d += STEP) {
+						push(a.x + ((b.x - a.x) * d) / dist, a.y + ((b.y - a.y) * d) / dist, color);
+					}
+				}
+				break;
+			}
+			default:
+				break;
 		}
 	}
 	return out;
 }
 
-function runParticleMorph({ canvas, fromSvg, toSvg, onStart, onDone }: MorphOpts) {
+/** 取点数太多时按比例抽稀，保证两套图的粒子数一致 */
+function pickPoints(pts: Pt[], count: number): Pt[] {
+	if (pts.length <= count) return pts;
+	const out: Pt[] = [];
+	for (let i = 0; i < count; i += 1) out.push(pts[Math.floor((i * pts.length) / count)]);
+	return out;
+}
+
+function runParticleMorph({ canvas, from: fromPts, to: toPts, onStart, onDone }: MorphOpts) {
 	const dpr = Math.min(window.devicePixelRatio || 1, 2);
 	const w = 452;
 	const h = 296;
-	Promise.all([rasterize(fromSvg, w, h), rasterize(toSvg, w, h)]).then(([a, b]) => {
-		if (!a || !b) {
-			onDone();
-			return;
-		}
-		canvas.width = w * dpr;
-		canvas.height = h * dpr;
-		const ctx = canvas.getContext("2d");
-		if (!ctx) {
-			onDone();
-			return;
-		}
-		const fromPts = samplePoints(a, 2);
-		const toPts = samplePoints(b, 2);
-		if (!fromPts.length || !toPts.length) {
-			onDone();
-			return;
-		}
-		const total = 2400;
-		const pts = Array.from({ length: total }, (_, i) => {
-			const s = fromPts[Math.floor((i * fromPts.length) / total)];
-			const t = toPts[Math.floor((i * toPts.length) / total)];
-			const ang = Math.random() * Math.PI * 2;
-			const rad = 55 + Math.random() * 150;
-			return {
-				sx: s.x,
-				sy: s.y,
-				bx: w / 2 + Math.cos(ang) * rad,
-				by: h / 2 + Math.sin(ang) * rad,
-				tx: t.x,
-				ty: t.y,
-				c0: [s.r, s.g, s.b],
-				c1: [t.r, t.g, t.b],
-			};
-		});
-		onStart();
-		const t0 = performance.now();
-		const easeOut = (t: number) => 1 - (1 - t) ** 3;
-		const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-		const frame = (now: number) => {
-			const t = now - t0;
-			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-			ctx.clearRect(0, 0, w, h);
-			if (t < BURST_MS) {
-				const k = easeOut(Math.min(t / BURST_MS, 1));
-				for (const q of pts) {
-					ctx.fillStyle = `rgba(${q.c0[0]},${q.c0[1]},${q.c0[2]},${0.85 - 0.35 * k})`;
-					ctx.beginPath();
-					ctx.arc(q.sx + (q.bx - q.sx) * k, q.sy + (q.by - q.sy) * k, 1.6, 0, Math.PI * 2);
-					ctx.fill();
-				}
-			} else {
-				const k = easeInOut(Math.min((t - BURST_MS) / (MORPH_MS - BURST_MS), 1));
-				const alpha = Math.min(1, 0.45 + k * 0.85);
-				for (const q of pts) {
-					const x = q.bx + (q.tx - q.bx) * k;
-					const y = q.by + (q.ty - q.by) * k;
-					const c = q.c0.map((v, ci) => Math.round(v + (q.c1[ci] - v) * k));
-					ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
-					ctx.beginPath();
-					ctx.arc(x, y, 1.6, 0, Math.PI * 2);
-					ctx.fill();
-				}
-			}
-			if (t < MORPH_MS) {
-				requestAnimationFrame(frame);
-			} else {
-				ctx.setTransform(1, 0, 0, 1, 0, 0);
-				ctx.clearRect(0, 0, canvas.width, canvas.height);
-				onDone();
-			}
+	if (!fromPts.length || !toPts.length) {
+		onDone();
+		return;
+	}
+
+	canvas.width = w * dpr;
+	canvas.height = h * dpr;
+	const ctx = canvas.getContext("2d");
+	if (!ctx) {
+		onDone();
+		return;
+	}
+
+	const total = 3200;
+	const srcList = pickPoints(fromPts, total);
+	const dstList = pickPoints(toPts, total);
+	const pts = srcList.map((s, i) => {
+		const t = dstList[i % dstList.length];
+		const ang = Math.random() * Math.PI * 2;
+		const rad = 70 + Math.random() * 190;
+		return {
+			sx: s.x,
+			sy: s.y,
+			bx: w / 2 + Math.cos(ang) * rad,
+			by: h / 2 + Math.sin(ang) * rad,
+			tx: t.x,
+			ty: t.y,
+			c0: [s.r, s.g, s.b],
+			c1: [t.r, t.g, t.b],
+			size: 1.2 + Math.random() * 0.9,
 		};
-		requestAnimationFrame(frame);
 	});
+
+	onStart();
+	const t0 = performance.now();
+	const easeOut = (t: number) => 1 - (1 - t) ** 3;
+	const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+	const frame = (now: number) => {
+		const t = now - t0;
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		ctx.clearRect(0, 0, w, h);
+		if (t < BURST_MS) {
+			const k = easeOut(Math.min(t / BURST_MS, 1));
+			for (const q of pts) {
+				ctx.fillStyle = `rgba(${q.c0[0]},${q.c0[1]},${q.c0[2]},${0.8 - 0.5 * k})`;
+				ctx.beginPath();
+				ctx.arc(
+					q.sx + (q.bx - q.sx) * k,
+					q.sy + (q.by - q.sy) * k,
+					q.size * (1 - 0.35 * k),
+					0,
+					Math.PI * 2,
+				);
+				ctx.fill();
+			}
+		} else {
+			const k = easeInOut(Math.min((t - BURST_MS) / (MORPH_MS - BURST_MS), 1));
+			const alpha = Math.min(1, 0.4 + k * 0.9);
+			for (const q of pts) {
+				const x = q.bx + (q.tx - q.bx) * k;
+				const y = q.by + (q.ty - q.by) * k;
+				const cr = Math.round(q.c0[0] + (q.c1[0] - q.c0[0]) * k);
+				const cg = Math.round(q.c0[1] + (q.c1[1] - q.c0[1]) * k);
+				const cb = Math.round(q.c0[2] + (q.c1[2] - q.c0[2]) * k);
+				ctx.fillStyle = `rgba(${cr},${cg},${cb},${alpha})`;
+				ctx.beginPath();
+				ctx.arc(x, y, q.size, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		}
+		if (t < MORPH_MS) {
+			requestAnimationFrame(frame);
+		} else {
+			ctx.setTransform(1, 0, 0, 1, 0, 0);
+			ctx.clearRect(0, 0, canvas.width, canvas.height);
+			onDone();
+		}
+	};
+	requestAnimationFrame(frame);
 }
