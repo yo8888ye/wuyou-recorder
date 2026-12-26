@@ -138,19 +138,18 @@
 	display: flex;
 	flex-direction: column;
 	animation: sceneIn 0.55s ease both;
+	transition: opacity 0.26s ease;
 }
 
-/* 换主题的粒子层：正好盖住插图（226×148，距顶 12），平时透明 */
+/* 换主题的粒子层：盖住整格（插图 + 文案），平时透明 */
 .particles {
 	position: absolute;
-	top: 12px;
-	left: 50%;
-	width: 226px;
-	height: 148px;
+	inset: 0;
+	width: 100%;
+	height: 100%;
 	pointer-events: none;
 	opacity: 0;
-	transform: translateX(-50%);
-	transition: opacity 0.2s ease;
+	transition: opacity 0.16s ease;
 }
 
 @keyframes sceneIn {
@@ -183,9 +182,9 @@
 	margin: 0;
 	margin-top: 12px;
 	text-align: center;
-	font-size: 10px;
-	letter-spacing: 0.14em;
-	color: #8698b8;
+	font-size: 11px;
+	letter-spacing: 0.12em;
+	color: #8295b6;
 }
 
 .kicker {
@@ -215,9 +214,9 @@
 	margin: 0;
 	padding-top: 12px;
 	border-top: 1px solid #dae5f7;
-	font-size: 10px;
-	letter-spacing: 0.04em;
-	color: #7288ab;
+	font-size: 11.5px;
+	letter-spacing: 0.03em;
+	color: #67799b;
 }
 
 .caps span {

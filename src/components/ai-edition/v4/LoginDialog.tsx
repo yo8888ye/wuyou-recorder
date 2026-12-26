@@ -72,18 +72,17 @@ export function LoginDialog() {
 		return () => clearInterval(timer);
 	}, []);
 
-	// 每次换主题：取新插图的点，用上一套的点炸开再往新图收敛，落定后放出真图
+	// 每次换主题：把新一套（插图 + 文案）散点取好，用上一套的点炸开再收敛
 	useEffect(() => {
 		const stage = stageRef.current;
 		const canvas = canvasRef.current;
-		const svg = stage?.querySelector<SVGSVGElement>("[data-art] svg");
-		if (!stage || !canvas || !svg) return;
-		const to = sampleSvg(svg);
+		if (!stage || !canvas) return;
+		const to = sampleScene(stage);
 		const from = prevPtsRef.current;
 		prevPtsRef.current = to;
 		if (!from || !from.length || !to.length) return;
 
-		const art = stage.querySelector<HTMLElement>("[data-art]");
+		const sceneEl = stage.querySelector<HTMLElement>("[class*='_scene_']");
 		morphRef.current += 1;
 		const seq = morphRef.current;
 		runParticleMorph({
@@ -91,12 +90,12 @@ export function LoginDialog() {
 			from,
 			to,
 			onStart: () => {
-				if (art) art.style.opacity = "0";
+				if (sceneEl) sceneEl.style.opacity = "0";
 				canvas.style.opacity = "1";
 			},
 			onDone: () => {
 				if (morphRef.current !== seq) return;
-				if (art) art.style.opacity = "";
+				if (sceneEl) sceneEl.style.opacity = "";
 				canvas.style.opacity = "0";
 			},
 		});
@@ -376,30 +375,23 @@ export function LoginDialog() {
 	);
 }
 
-/* ---------- 换主题时的粒子散开/重组 ----------
- * 直接读 SVG 图元的几何（rect / circle / path / polygon），在图形内部取点，
- * 不依赖把 SVG 光栅化成图片（那条路在 Electron 里拿不到像素时会静默失败）。
- * 旧图的点先向外炸开，再往新图的点收敛，落定后放出真图。 */
-type MorphOpts = {
-	canvas: HTMLCanvasElement;
-	from: Pt[];
-	to: Pt[];
-	onStart: () => void;
-	onDone: () => void;
-};
-
+/* ---------- 换主题：整格（插图 + 文案）散成粒子再重组 ----------
+ * 取点不去解码图片：插图按 SVG 图元的几何取点，文案用离屏画布按真实字号重绘后取像素。
+ * 旧点先向外散开，再沿弧线收进新点，落定时颜色已经换好，随即放出真图。 */
 type Pt = { x: number; y: number; r: number; g: number; b: number };
 
-const MORPH_MS = 1200;
-const BURST_MS = 430;
-const STEP = 2;
+const MORPH_MS = 1500;
+const BURST_MS = 520;
+const ART_STEP = 2;
+const TEXT_STEP = 2;
+const MAX_POINTS = 5200;
 
-function readColor(el: Element, preferStroke: boolean): { r: number; g: number; b: number } | null {
-	const raw = preferStroke ? (el.getAttribute("stroke") ?? "") : (el.getAttribute("fill") ?? "");
+function readColor(raw: string | null): { r: number; g: number; b: number } | null {
+	if (!raw) return null;
 	const m = raw.match(/rgba?\(([^)]+)\)/);
 	if (!m) return null;
 	const parts = m[1].split(",").map((v) => Number.parseFloat(v.trim()));
-	if (parts.some((v) => Number.isNaN(v))) return null;
+	if (parts.length < 3 || parts.some((v) => Number.isNaN(v))) return null;
 	if (parts.length > 3 && parts[3] < 0.06) return null;
 	return { r: Math.round(parts[0]), g: Math.round(parts[1]), b: Math.round(parts[2]) };
 }
@@ -409,114 +401,198 @@ function num(el: Element, name: string, fallback = 0): number {
 	return Number.isNaN(v) ? fallback : v;
 }
 
-/** 在 viewBox 坐标系里按图元几何取样；返回的点已换算到画布坐标系（2 倍） */
-function sampleSvg(svg: SVGSVGElement): Pt[] {
+/** 插图：在 viewBox 坐标里按图元几何取样，再换算到整格坐标 */
+function sampleArt(svg: SVGSVGElement, origin: DOMRect, box: DOMRect): Pt[] {
 	const vbW = svg.viewBox?.baseVal?.width || 226;
-	const scale = 452 / vbW;
+	const vbH = svg.viewBox?.baseVal?.height || 148;
+	const rect = svg.getBoundingClientRect();
+	const kx = rect.width / vbW;
+	const ky = rect.height / vbH;
+	const ox = rect.left - box.left;
+	const oy = rect.top - box.top;
 	const out: Pt[] = [];
 	const push = (x: number, y: number, c: { r: number; g: number; b: number }) => {
-		out.push({ x: x * scale, y: y * scale, r: c.r, g: c.g, b: c.b });
+		out.push({ x: ox + x * kx, y: oy + y * ky, r: c.r, g: c.g, b: c.b });
 	};
-
 	for (const el of Array.from(
 		svg.querySelectorAll("rect, circle, path, polygon"),
 	) as SVGElement[]) {
-		const filled = readColor(el, false);
-		const stroked = readColor(el, true);
-		switch (el.tagName.toLowerCase()) {
-			case "rect": {
-				const x = num(el, "x");
-				const y = num(el, "y");
-				const w = num(el, "width");
-				const h = num(el, "height");
-				const rx = num(el, "rx");
-				if (filled && w > 0 && h > 0) {
-					for (let yy = y + 1; yy < y + h - 1; yy += STEP) {
-						for (let xx = x + 1; xx < x + w - 1; xx += STEP) {
-							if (rx > 0) {
-								const cx = Math.min(Math.max(xx, x + rx), x + w - rx);
-								const cy = Math.min(Math.max(yy, y + rx), y + h - rx);
-								const dx = xx - cx;
-								const dy = yy - cy;
-								if (dx * dx + dy * dy > rx * rx) continue;
-							}
-							push(xx, yy, filled);
-						}
-					}
-				}
-				if (stroked) {
-					for (let xx = x; xx <= x + w; xx += STEP) {
-						push(xx, y, stroked);
-						push(xx, y + h, stroked);
-					}
-					for (let yy = y; yy <= y + h; yy += STEP) {
-						push(x, yy, stroked);
-						push(x + w, yy, stroked);
-					}
-				}
-				break;
-			}
-			case "circle": {
-				const cx = num(el, "cx");
-				const cy = num(el, "cy");
-				const r = num(el, "r");
-				if (filled) {
-					for (let yy = cy - r; yy <= cy + r; yy += STEP) {
-						for (let xx = cx - r; xx <= cx + r; xx += STEP) {
+		const filled = readColor(el.getAttribute("fill"));
+		const stroked = readColor(el.getAttribute("stroke"));
+		const tag = el.tagName.toLowerCase();
+		if (tag === "rect") {
+			const x = num(el, "x");
+			const y = num(el, "y");
+			const w = num(el, "width");
+			const h = num(el, "height");
+			const rx = num(el, "rx");
+			if (filled && w > 0 && h > 0) {
+				for (let yy = y + 1; yy < y + h - 1; yy += ART_STEP) {
+					for (let xx = x + 1; xx < x + w - 1; xx += ART_STEP) {
+						if (rx > 0) {
+							const cx = Math.min(Math.max(xx, x + rx), x + w - rx);
+							const cy = Math.min(Math.max(yy, y + rx), y + h - rx);
 							const dx = xx - cx;
 							const dy = yy - cy;
-							if (dx * dx + dy * dy <= r * r) push(xx, yy, filled);
+							if (dx * dx + dy * dy > rx * rx) continue;
 						}
-					}
-				} else if (stroked) {
-					for (let a = 0; a < Math.PI * 2; a += 0.06) {
-						push(cx + Math.cos(a) * r, cy + Math.sin(a) * r, stroked);
+						push(xx, yy, filled);
 					}
 				}
-				break;
 			}
-			case "path": {
-				const path = el as SVGPathElement;
-				const color = filled ?? stroked;
-				if (!color || !path.getTotalLength) break;
-				const len = path.getTotalLength();
-				const dense = Boolean(filled) && len > 40;
-				for (let t = 0; t <= len; t += dense ? 2.4 : STEP) {
-					const pt = path.getPointAtLength(t);
-					push(pt.x, pt.y, color);
-					// 填充区域细窄，横向补一个点让粒子看起来是面不是线
-					if (filled) push(pt.x + 1, pt.y, color);
+			if (stroked) {
+				for (let xx = x; xx <= x + w; xx += ART_STEP) {
+					push(xx, y, stroked);
+					push(xx, y + h, stroked);
 				}
-				break;
+				for (let yy = y; yy <= y + h; yy += ART_STEP) {
+					push(x, yy, stroked);
+					push(x + w, yy, stroked);
+				}
 			}
-			case "polygon": {
-				const color = filled ?? stroked;
-				if (!color) break;
-				const pts = (el.getAttribute("points") ?? "")
-					.split(/\s+/)
-					.filter(Boolean)
-					.map((pair) => {
-						const [px, py] = pair.split(",").map(Number);
-						return { x: px, y: py };
-					});
-				for (let i = 0; i < pts.length; i += 1) {
-					const a = pts[i];
-					const b = pts[(i + 1) % pts.length];
-					const dist = Math.hypot(b.x - a.x, b.y - a.y);
-					for (let d = 0; d <= dist; d += STEP) {
-						push(a.x + ((b.x - a.x) * d) / dist, a.y + ((b.y - a.y) * d) / dist, color);
+		} else if (tag === "circle") {
+			const cx = num(el, "cx");
+			const cy = num(el, "cy");
+			const r = num(el, "r");
+			if (filled) {
+				for (let yy = cy - r; yy <= cy + r; yy += ART_STEP) {
+					for (let xx = cx - r; xx <= cx + r; xx += ART_STEP) {
+						const dx = xx - cx;
+						const dy = yy - cy;
+						if (dx * dx + dy * dy <= r * r) push(xx, yy, filled);
 					}
 				}
-				break;
+			} else if (stroked) {
+				for (let a = 0; a < Math.PI * 2; a += 0.06) {
+					push(cx + Math.cos(a) * r, cy + Math.sin(a) * r, stroked);
+				}
 			}
-			default:
-				break;
+		} else if (tag === "path") {
+			const path = el as SVGPathElement;
+			const color = filled ?? stroked;
+			if (!color || !path.getTotalLength) continue;
+			const len = path.getTotalLength();
+			for (let t = 0; t <= len; t += filled ? 2.4 : ART_STEP) {
+				const pt = path.getPointAtLength(t);
+				push(pt.x, pt.y, color);
+				if (filled) push(pt.x + 1, pt.y, color);
+			}
+		} else if (tag === "polygon") {
+			const color = filled ?? stroked;
+			if (!color) continue;
+			const pts = (el.getAttribute("points") ?? "")
+				.split(/\s+/)
+				.filter(Boolean)
+				.map((pair) => {
+					const [px, py] = pair.split(",").map(Number);
+					return { x: px, y: py };
+				});
+			for (let i = 0; i < pts.length; i += 1) {
+				const a = pts[i];
+				const b = pts[(i + 1) % pts.length];
+				const dist = Math.hypot(b.x - a.x, b.y - a.y);
+				for (let d = 0; d <= dist; d += ART_STEP) {
+					push(a.x + ((b.x - a.x) * d) / dist, a.y + ((b.y - a.y) * d) / dist, color);
+				}
+			}
+		}
+	}
+	void origin;
+	return out;
+}
+
+let textCanvas: HTMLCanvasElement | null = null;
+
+/** 一段文案：按元素真实字号重绘到离屏画布，再取有字的像素当粒子 */
+function sampleText(text: string, el: HTMLElement, box: DOMRect, step = TEXT_STEP): Pt[] {
+	const style = window.getComputedStyle(el);
+	const color = readColor(style.color);
+	if (!color || !text.trim()) return [];
+	const rect = el.getBoundingClientRect();
+	const width = Math.max(8, Math.round(rect.width));
+	const fontPx = Number.parseFloat(style.fontSize) || 14;
+	const lineH = Number.parseFloat(style.lineHeight) || fontPx * 1.4;
+	const lines = Math.max(1, Math.round(rect.height / lineH));
+	const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+
+	if (!textCanvas) textCanvas = document.createElement("canvas");
+	const ctx = textCanvas.getContext("2d");
+	if (!ctx) return [];
+	textCanvas.width = width + 4;
+	textCanvas.height = Math.ceil(rect.height) + 4;
+	ctx.clearRect(0, 0, textCanvas.width, textCanvas.height);
+	ctx.font = font;
+	ctx.fillStyle = "#000";
+	ctx.textBaseline = "middle";
+
+	// 按真实宽度折行，行距与 DOM 一致
+	const words = Array.from(text);
+	let line = "";
+	let row = 0;
+	const rows: string[] = [];
+	for (const ch of words) {
+		const test = line + ch;
+		if (ctx.measureText(test).width > width && line) {
+			rows.push(line);
+			line = ch;
+		} else {
+			line = test;
+		}
+	}
+	if (line) rows.push(line);
+	for (const r of rows) {
+		if (row >= lines && rows.length > lines) {
+			ctx.fillText(r, 2, 2 + lineH * (row + 0.5), width);
+		} else {
+			ctx.fillText(r, 2, 2 + lineH * (row + 0.5), width);
+		}
+		row += 1;
+	}
+
+	const img = ctx.getImageData(0, 0, textCanvas.width, textCanvas.height).data;
+	const ox = rect.left - box.left - 2;
+	const oy = rect.top - box.top - 2;
+	const out: Pt[] = [];
+	for (let y = 0; y < textCanvas.height; y += step) {
+		for (let x = 0; x < textCanvas.width; x += step) {
+			if (img[(y * textCanvas.width + x) * 4 + 3] > 70) {
+				out.push({ x: ox + x, y: oy + y, r: color.r, g: color.g, b: color.b });
+			}
 		}
 	}
 	return out;
 }
 
-/** 取点数太多时按比例抽稀，保证两套图的粒子数一致 */
+/** 整格取样：插图 + 配文 + 大字 + 附句 + 底部三格 */
+function sampleScene(stage: HTMLElement): Pt[] {
+	const box = stage.getBoundingClientRect();
+	const sceneEl = stage.querySelector<HTMLElement>("[class*='_scene_']");
+	if (!sceneEl) return [];
+	const pts: Pt[] = [];
+	const svg = sceneEl.querySelector<SVGSVGElement>("svg");
+	if (svg) pts.push(...sampleArt(svg, box, box));
+
+	const cap = sceneEl.querySelector<HTMLElement>("[class*='_cap_']");
+	if (cap) pts.push(...sampleText(cap.textContent ?? "", cap, box));
+
+	const kicker = sceneEl.querySelector<HTMLElement>("[class*='_kicker_']");
+	if (kicker) {
+		const mainText = Array.from(kicker.childNodes)
+			.filter((n) => n.nodeType === Node.TEXT_NODE)
+			.map((n) => n.textContent ?? "")
+			.join("")
+			.trim();
+		if (mainText) pts.push(...sampleText(mainText, kicker, box));
+		const em = kicker.querySelector<HTMLElement>("em");
+		if (em) pts.push(...sampleText(em.textContent ?? "", em, box));
+	}
+
+	for (const span of Array.from(sceneEl.querySelectorAll<HTMLElement>("[class*='_caps_'] span"))) {
+		pts.push(...sampleText(span.textContent ?? "", span, box));
+	}
+	return pts;
+}
+
 function pickPoints(pts: Pt[], count: number): Pt[] {
 	if (pts.length <= count) return pts;
 	const out: Pt[] = [];
@@ -524,87 +600,124 @@ function pickPoints(pts: Pt[], count: number): Pt[] {
 	return out;
 }
 
-function runParticleMorph({ canvas, from: fromPts, to: toPts, onStart, onDone }: MorphOpts) {
+function runParticleMorph({
+	canvas,
+	from: fromPts,
+	to: toPts,
+	onStart,
+	onDone,
+}: {
+	canvas: HTMLCanvasElement;
+	from: Pt[];
+	to: Pt[];
+	onStart: () => void;
+	onDone: () => void;
+}) {
 	const dpr = Math.min(window.devicePixelRatio || 1, 2);
-	const w = 452;
-	const h = 296;
-	if (!fromPts.length || !toPts.length) {
+	const host = canvas.parentElement;
+	if (!host) {
 		onDone();
 		return;
 	}
-
-	canvas.width = w * dpr;
-	canvas.height = h * dpr;
+	const w = host.clientWidth;
+	const h = host.clientHeight;
+	canvas.width = Math.round(w * dpr);
+	canvas.height = Math.round(h * dpr);
 	const ctx = canvas.getContext("2d");
 	if (!ctx) {
 		onDone();
 		return;
 	}
 
-	const total = 3200;
-	const srcList = pickPoints(fromPts, total);
-	const dstList = pickPoints(toPts, total);
-	const pts = srcList.map((s, i) => {
-		const t = dstList[i % dstList.length];
+	const count = Math.min(MAX_POINTS, Math.max(fromPts.length, toPts.length));
+	const src = pickPoints(fromPts, count);
+	const dst = pickPoints(toPts, count);
+	const particles = src.map((s, i) => {
+		const t = dst[i % dst.length];
 		const ang = Math.random() * Math.PI * 2;
-		const rad = 70 + Math.random() * 190;
+		const rad = 4 + Math.random() ** 1.6 * 46;
 		return {
 			sx: s.x,
 			sy: s.y,
-			bx: w / 2 + Math.cos(ang) * rad,
-			by: h / 2 + Math.sin(ang) * rad,
+			bx: s.x + Math.cos(ang) * rad,
+			by: s.y + Math.sin(ang) * rad,
+			cx: (s.x + t.x) / 2 + (Math.random() - 0.5) * 44,
+			cy: (s.y + t.y) / 2 + (Math.random() - 0.5) * 44,
 			tx: t.x,
 			ty: t.y,
 			c0: [s.r, s.g, s.b],
 			c1: [t.r, t.g, t.b],
-			size: 1.2 + Math.random() * 0.9,
+			size: 1.1 + Math.random() * 1.1,
+			bDelay: Math.random() ** 1.4 * 140,
+			aDelay: Math.random() ** 1.3 * 260,
+			jit: (Math.random() - 0.5) * 4.5,
 		};
 	});
 
 	onStart();
+	let revealed = false;
 	const t0 = performance.now();
 	const easeOut = (t: number) => 1 - (1 - t) ** 3;
-	const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+	const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
 	const frame = (now: number) => {
 		const t = now - t0;
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		ctx.clearRect(0, 0, w, h);
+		if (!revealed && t >= MORPH_MS - 240) {
+			revealed = true;
+			onDone();
+		}
+		ctx.globalAlpha = t < MORPH_MS - 240 ? 1 : Math.max(0, 1 - (t - (MORPH_MS - 240)) / 240);
 		if (t < BURST_MS) {
-			const k = easeOut(Math.min(t / BURST_MS, 1));
-			for (const q of pts) {
-				ctx.fillStyle = `rgba(${q.c0[0]},${q.c0[1]},${q.c0[2]},${0.8 - 0.5 * k})`;
+			for (const q of particles) {
+				const k = easeOut(Math.min(Math.max((t - q.bDelay) / (BURST_MS - q.bDelay), 0), 1));
+				const alpha = 0.85 - 0.55 * k;
+				ctx.fillStyle = `rgba(${q.c0[0]},${q.c0[1]},${q.c0[2]},${alpha})`;
 				ctx.beginPath();
 				ctx.arc(
 					q.sx + (q.bx - q.sx) * k,
 					q.sy + (q.by - q.sy) * k,
-					q.size * (1 - 0.35 * k),
+					q.size * (1 - 0.4 * k),
 					0,
 					Math.PI * 2,
 				);
 				ctx.fill();
 			}
 		} else {
-			const k = easeInOut(Math.min((t - BURST_MS) / (MORPH_MS - BURST_MS), 1));
-			const alpha = Math.min(1, 0.4 + k * 0.9);
-			for (const q of pts) {
-				const x = q.bx + (q.tx - q.bx) * k;
-				const y = q.by + (q.ty - q.by) * k;
+			for (const q of particles) {
+				const k = easeInOut(
+					Math.min(Math.max((t - BURST_MS - q.aDelay) / (MORPH_MS - BURST_MS - q.aDelay), 0), 1),
+				);
+				// 先走弧线，落点附近再轻微回弹一下，避免直线平移的机械感
+				const inv = 1 - k;
+				const x =
+					inv * inv * q.bx +
+					2 * inv * k * q.cx +
+					k * k * q.tx +
+					q.jit * Math.sin(k * Math.PI * 3) * inv;
+				const y =
+					inv * inv * q.by +
+					2 * inv * k * q.cy +
+					k * k * q.ty +
+					q.jit * Math.cos(k * Math.PI * 3) * inv;
 				const cr = Math.round(q.c0[0] + (q.c1[0] - q.c0[0]) * k);
 				const cg = Math.round(q.c0[1] + (q.c1[1] - q.c0[1]) * k);
 				const cb = Math.round(q.c0[2] + (q.c1[2] - q.c0[2]) * k);
+				const alpha = Math.min(1, 0.22 + k * 1.05);
 				ctx.fillStyle = `rgba(${cr},${cg},${cb},${alpha})`;
 				ctx.beginPath();
-				ctx.arc(x, y, q.size, 0, Math.PI * 2);
+				ctx.arc(x, y, q.size * (1 + 0.25 * (1 - k)), 0, Math.PI * 2);
 				ctx.fill();
 			}
 		}
 		if (t < MORPH_MS) {
 			requestAnimationFrame(frame);
 		} else {
+			ctx.globalAlpha = 1;
 			ctx.setTransform(1, 0, 0, 1, 0, 0);
 			ctx.clearRect(0, 0, canvas.width, canvas.height);
-			onDone();
+			if (!revealed) onDone();
 		}
 	};
 	requestAnimationFrame(frame);
