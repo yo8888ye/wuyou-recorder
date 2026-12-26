@@ -380,8 +380,8 @@ export function LoginDialog() {
  * 旧点先向外散开，再沿弧线收进新点，落定时颜色已经换好，随即放出真图。 */
 type Pt = { x: number; y: number; r: number; g: number; b: number };
 
-const MORPH_MS = 2100;
-const BURST_MS = 720;
+const MORPH_MS = 2700;
+const BURST_MS = 920;
 const ART_STEP = 2;
 const TEXT_STEP = 2;
 const MAX_POINTS = 5200;
@@ -635,7 +635,7 @@ function runParticleMorph({
 	const particles = src.map((s, i) => {
 		const t = dst[i % dst.length];
 		const ang = Math.random() * Math.PI * 2;
-		const rad = 10 + Math.random() ** 1.15 * 96;
+		const rad = 16 + Math.random() ** 1.05 * 140;
 		return {
 			sx: s.x,
 			sy: s.y,
@@ -648,8 +648,8 @@ function runParticleMorph({
 			c0: [s.r, s.g, s.b],
 			c1: [t.r, t.g, t.b],
 			size: 1.1 + Math.random() * 1.1,
-			bDelay: Math.random() ** 1.3 * 240,
-			aDelay: Math.random() ** 1.2 * 480,
+			bDelay: Math.random() ** 1.2 * 300,
+			aDelay: Math.random() ** 1.1 * 620,
 			jit: (Math.random() - 0.5) * 6,
 		};
 	});
@@ -669,19 +669,21 @@ function runParticleMorph({
 			onDone();
 		}
 		ctx.globalAlpha = t < MORPH_MS - 320 ? 1 : Math.max(0, 1 - (t - (MORPH_MS - 320)) / 320);
+		// 粒子飘到画布边缘前先淡出，避免飞出边界时被硬切一刀
+		const edgeFade = (x: number, y: number) => {
+			const m = Math.min(x, y, w - x, h - y);
+			return m <= 0 ? 0 : Math.min(1, m / 46);
+		};
 		if (t < BURST_MS) {
 			for (const q of particles) {
 				const k = easeOut(Math.min(Math.max((t - q.bDelay) / (BURST_MS - q.bDelay), 0), 1));
-				const alpha = 0.85 - 0.55 * k;
+				const px = q.sx + (q.bx - q.sx) * k;
+				const py = q.sy + (q.by - q.sy) * k;
+				const alpha = (0.85 - 0.55 * k) * edgeFade(px, py);
+				if (alpha <= 0) continue;
 				ctx.fillStyle = `rgba(${q.c0[0]},${q.c0[1]},${q.c0[2]},${alpha})`;
 				ctx.beginPath();
-				ctx.arc(
-					q.sx + (q.bx - q.sx) * k,
-					q.sy + (q.by - q.sy) * k,
-					q.size * (1 - 0.4 * k),
-					0,
-					Math.PI * 2,
-				);
+				ctx.arc(px, py, q.size * (1 - 0.4 * k), 0, Math.PI * 2);
 				ctx.fill();
 			}
 		} else {
@@ -704,7 +706,8 @@ function runParticleMorph({
 				const cr = Math.round(q.c0[0] + (q.c1[0] - q.c0[0]) * k);
 				const cg = Math.round(q.c0[1] + (q.c1[1] - q.c0[1]) * k);
 				const cb = Math.round(q.c0[2] + (q.c1[2] - q.c0[2]) * k);
-				const alpha = Math.min(1, 0.22 + k * 1.05);
+				const alpha = Math.min(1, 0.22 + k * 1.05) * edgeFade(x, y);
+				if (alpha <= 0) continue;
 				ctx.fillStyle = `rgba(${cr},${cg},${cb},${alpha})`;
 				ctx.beginPath();
 				ctx.arc(x, y, q.size * (1 + 0.25 * (1 - k)), 0, Math.PI * 2);
