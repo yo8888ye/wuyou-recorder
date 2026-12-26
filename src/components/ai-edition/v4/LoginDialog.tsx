@@ -68,7 +68,7 @@ export function LoginDialog() {
 	const morphRef = useRef(0);
 
 	useEffect(() => {
-		const timer = setInterval(() => setScene((v) => (v + 1) % LOGIN_SCENES.length), 5000);
+		const timer = setInterval(() => setScene((v) => (v + 1) % LOGIN_SCENES.length), 6500);
 		return () => clearInterval(timer);
 	}, []);
 
@@ -380,8 +380,11 @@ export function LoginDialog() {
  * 旧点先向外散开，再沿弧线收进新点，落定时颜色已经换好，随即放出真图。 */
 type Pt = { x: number; y: number; r: number; g: number; b: number };
 
-const MORPH_MS = 2700;
-const BURST_MS = 920;
+// 三段式：旧内容完全散尽 → 空场停顿 → 新内容从外部收拢成形
+const DISS_MS = 1150;
+const GAP_MS = 420;
+const ASSEM_MS = 1750;
+const MORPH_MS = DISS_MS + GAP_MS + ASSEM_MS;
 const ART_STEP = 2;
 const TEXT_STEP = 2;
 const MAX_POINTS = 5200;
@@ -632,88 +635,100 @@ function runParticleMorph({
 	const count = Math.min(MAX_POINTS, Math.max(fromPts.length, toPts.length));
 	const src = pickPoints(fromPts, count);
 	const dst = pickPoints(toPts, count);
-	const particles = src.map((s, i) => {
+	const particles = Array.from({ length: count }, (_, i) => {
+		const s = src[i % src.length];
 		const t = dst[i % dst.length];
-		const ang = Math.random() * Math.PI * 2;
-		const rad = 16 + Math.random() ** 1.05 * 140;
+		const outAng = Math.random() * Math.PI * 2;
+		const outRad = 16 + Math.random() ** 1.05 * 150;
+		const inAng = Math.random() * Math.PI * 2;
+		const inRad = 18 + Math.random() ** 1.05 * 165;
 		return {
+			// 旧点位置（散开头）与新点位置（收拢尾）
 			sx: s.x,
 			sy: s.y,
-			bx: s.x + Math.cos(ang) * rad,
-			by: s.y + Math.sin(ang) * rad,
-			cx: (s.x + t.x) / 2 + (Math.random() - 0.5) * 44,
-			cy: (s.y + t.y) / 2 + (Math.random() - 0.5) * 44,
 			tx: t.x,
 			ty: t.y,
+			// 散开时的落点、收拢时的起点
+			bx: s.x + Math.cos(outAng) * outRad,
+			by: s.y + Math.sin(outAng) * outRad,
+			ix: t.x + Math.cos(inAng) * inRad,
+			iy: t.y + Math.sin(inAng) * inRad,
+			// 收拢时的弧线控制点，带一点横向漂移，避免收得太直
+			cx: (t.x + t.x + Math.cos(inAng) * inRad) / 2 + (Math.random() - 0.5) * 60,
+			cy: (t.y + t.y + Math.sin(inAng) * inRad) / 2 + (Math.random() - 0.5) * 60,
 			c0: [s.r, s.g, s.b],
 			c1: [t.r, t.g, t.b],
-			size: 1.1 + Math.random() * 1.1,
-			bDelay: Math.random() ** 1.2 * 300,
-			aDelay: Math.random() ** 1.1 * 620,
-			jit: (Math.random() - 0.5) * 6,
+			size: 1.15 + Math.random() * 1.0,
+			dDelay: Math.random() ** 1.3 * 170,
+			aDelay: Math.random() ** 1.2 * 300,
+			jit: (Math.random() - 0.5) * 7,
+			twist: (Math.random() - 0.5) * 0.9,
 		};
 	});
 
 	onStart();
 	let revealed = false;
 	const t0 = performance.now();
-	const easeOut = (t: number) => 1 - (1 - t) ** 3;
-	const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+	const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+	const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
+	const clamp01 = (v: number) => Math.min(Math.max(v, 0), 1);
+	// 粒子飘到画布边缘前先淡出，避免飞出边界时被硬切一刀
+	const edgeFade = (x: number, y: number) => {
+		const m = Math.min(x, y, w - x, h - y);
+		return m <= 0 ? 0 : Math.min(1, m / 46);
+	};
 
 	const frame = (now: number) => {
 		const t = now - t0;
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		ctx.clearRect(0, 0, w, h);
-		if (!revealed && t >= MORPH_MS - 320) {
+		// 收尾：提前 360ms 放真图，画布同步淡出，做交叉过渡
+		if (!revealed && t >= MORPH_MS - 360) {
 			revealed = true;
 			onDone();
 		}
-		ctx.globalAlpha = t < MORPH_MS - 320 ? 1 : Math.max(0, 1 - (t - (MORPH_MS - 320)) / 320);
-		// 粒子飘到画布边缘前先淡出，避免飞出边界时被硬切一刀
-		const edgeFade = (x: number, y: number) => {
-			const m = Math.min(x, y, w - x, h - y);
-			return m <= 0 ? 0 : Math.min(1, m / 46);
-		};
-		if (t < BURST_MS) {
+		ctx.globalAlpha = t < MORPH_MS - 360 ? 1 : Math.max(0, 1 - (t - (MORPH_MS - 360)) / 360);
+
+		if (t < DISS_MS) {
+			// 第一段：旧内容整体向外散开并彻底淡尽（收尾时 alpha 归零，画面上什么都没有）
 			for (const q of particles) {
-				const k = easeOut(Math.min(Math.max((t - q.bDelay) / (BURST_MS - q.bDelay), 0), 1));
+				const k = easeInOutSine(clamp01((t - q.dDelay) / (DISS_MS - q.dDelay)));
 				const px = q.sx + (q.bx - q.sx) * k;
 				const py = q.sy + (q.by - q.sy) * k;
-				const alpha = (0.85 - 0.55 * k) * edgeFade(px, py);
-				if (alpha <= 0) continue;
+				const alpha = (1 - k) ** 1.35 * edgeFade(px, py);
+				if (alpha <= 0.004) continue;
 				ctx.fillStyle = `rgba(${q.c0[0]},${q.c0[1]},${q.c0[2]},${alpha})`;
 				ctx.beginPath();
-				ctx.arc(px, py, q.size * (1 - 0.4 * k), 0, Math.PI * 2);
+				ctx.arc(px, py, q.size * (1 - 0.55 * k), 0, Math.PI * 2);
 				ctx.fill();
 			}
-		} else {
+		} else if (t >= DISS_MS + GAP_MS) {
+			// 第三段：新内容从外部各处浮入，沿弧线收拢成字与图
+			const seg = t - DISS_MS - GAP_MS;
 			for (const q of particles) {
-				const k = easeInOut(
-					Math.min(Math.max((t - BURST_MS - q.aDelay) / (MORPH_MS - BURST_MS - q.aDelay), 0), 1),
-				);
-				// 先走弧线，落点附近再轻微回弹一下，避免直线平移的机械感
+				const k = easeInOutCubic(clamp01((seg - q.aDelay) / (ASSEM_MS - q.aDelay)));
 				const inv = 1 - k;
 				const x =
-					inv * inv * q.bx +
+					inv * inv * q.ix +
 					2 * inv * k * q.cx +
 					k * k * q.tx +
-					q.jit * Math.sin(k * Math.PI * 3) * inv;
+					q.jit * Math.sin(k * Math.PI * 2.6) * inv;
 				const y =
-					inv * inv * q.by +
+					inv * inv * q.iy +
 					2 * inv * k * q.cy +
 					k * k * q.ty +
-					q.jit * Math.cos(k * Math.PI * 3) * inv;
-				const cr = Math.round(q.c0[0] + (q.c1[0] - q.c0[0]) * k);
-				const cg = Math.round(q.c0[1] + (q.c1[1] - q.c0[1]) * k);
-				const cb = Math.round(q.c0[2] + (q.c1[2] - q.c0[2]) * k);
-				const alpha = Math.min(1, 0.22 + k * 1.05) * edgeFade(x, y);
-				if (alpha <= 0) continue;
-				ctx.fillStyle = `rgba(${cr},${cg},${cb},${alpha})`;
+					q.jit * Math.cos(k * Math.PI * 2.6) * inv;
+				const alpha = clamp01(k * 1.25) ** 1.2 * edgeFade(x, y);
+				if (alpha <= 0.004) continue;
+				ctx.fillStyle = `rgba(${q.c1[0]},${q.c1[1]},${q.c1[2]},${alpha})`;
 				ctx.beginPath();
-				ctx.arc(x, y, q.size * (1 + 0.25 * (1 - k)), 0, Math.PI * 2);
+				// 快落定时收一下尺寸，让字形边缘更实
+				ctx.arc(x, y, q.size * (1 + 0.28 * (1 - k)), 0, Math.PI * 2);
 				ctx.fill();
 			}
 		}
+		// 中间 DISS_MS ~ DISS_MS+GAP_MS 这一段刻意什么都不画：画面完全空掉，再重新长出来
+
 		if (t < MORPH_MS) {
 			requestAnimationFrame(frame);
 		} else {
