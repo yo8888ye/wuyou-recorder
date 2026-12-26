@@ -68,7 +68,7 @@ export function LoginDialog() {
 	const morphRef = useRef(0);
 
 	useEffect(() => {
-		const timer = setInterval(() => setScene((v) => (v + 1) % LOGIN_SCENES.length), 6500);
+		const timer = setInterval(() => setScene((v) => (v + 1) % LOGIN_SCENES.length), 8000);
 		return () => clearInterval(timer);
 	}, []);
 
@@ -381,13 +381,13 @@ export function LoginDialog() {
 type Pt = { x: number; y: number; r: number; g: number; b: number };
 
 // 三段式：旧内容完全散尽 → 空场停顿 → 新内容从外部收拢成形
-const DISS_MS = 1150;
-const GAP_MS = 420;
-const ASSEM_MS = 1750;
+const DISS_MS = 1500;
+const GAP_MS = 520;
+const ASSEM_MS = 2300;
 const MORPH_MS = DISS_MS + GAP_MS + ASSEM_MS;
 const ART_STEP = 2;
 const TEXT_STEP = 2;
-const MAX_POINTS = 5200;
+const MAX_POINTS = 6400;
 
 function readColor(raw: string | null): { r: number; g: number; b: number } | null {
 	if (!raw) return null;
@@ -658,9 +658,9 @@ function runParticleMorph({
 			cy: (t.y + t.y + Math.sin(inAng) * inRad) / 2 + (Math.random() - 0.5) * 60,
 			c0: [s.r, s.g, s.b],
 			c1: [t.r, t.g, t.b],
-			size: 1.15 + Math.random() * 1.0,
-			dDelay: Math.random() ** 1.3 * 170,
-			aDelay: Math.random() ** 1.2 * 300,
+			size: 0.55 + Math.random() * 0.55,
+			dDelay: Math.random() ** 1.3 * 220,
+			aDelay: Math.random() ** 1.2 * 420,
 			jit: (Math.random() - 0.5) * 7,
 			twist: (Math.random() - 0.5) * 0.9,
 		};
