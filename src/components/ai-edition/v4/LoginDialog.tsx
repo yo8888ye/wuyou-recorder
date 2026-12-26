@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import styles from "./LoginDialog.module.css";
 import { LOGIN_SCENES } from "./LoginScenes";
@@ -48,6 +49,159 @@ function IconInfo() {
 	);
 }
 
+/* ---------- 三方扫码（与网页端登录页一致：微信 / 支付宝 / 抖音） ----------
+ * 网页端的二维码目前是示意图形（后端未接开放平台），这里同步同一套交互与文案：
+ * 选平台 → 弹二维码 → 点「模拟扫码完成」→ 绑定本站账号（邮箱 + 密码）→ 登录。
+ * 绑定关系只记在本机，用于在按钮上显示已绑定，不冒充真实 OAuth。 */
+type Provider = "wechat" | "alipay" | "douyin";
+
+const PROVIDERS: Record<Provider, { name: string; color: string; seed: number }> = {
+	wechat: { name: "微信", color: "#07C160", seed: 7 },
+	alipay: { name: "支付宝", color: "#1677FF", seed: 23 },
+	douyin: { name: "抖音", color: "#161823", seed: 41 },
+};
+const PROVIDER_ORDER: Provider[] = ["wechat", "alipay", "douyin"];
+const BIND_KEY = "wuyou:oauth-bind";
+
+function loadBinds(): Partial<Record<Provider, string>> {
+	try {
+		const raw = window.localStorage.getItem(BIND_KEY);
+		if (!raw) return {};
+		const parsed = JSON.parse(raw) as Partial<Record<Provider, string>>;
+		return parsed && typeof parsed === "object" ? parsed : {};
+	} catch {
+		return {};
+	}
+}
+
+function saveBind(provider: Provider, mail: string) {
+	try {
+		const cur = loadBinds();
+		cur[provider] = mail;
+		window.localStorage.setItem(BIND_KEY, JSON.stringify(cur));
+	} catch {
+		/* 记不住绑定也不影响这次登录 */
+	}
+}
+
+function ProviderGlyph({ provider }: { provider: Provider }) {
+	if (provider === "wechat") {
+		return (
+			<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+				<path d="M9.4 4C5.7 4 2.7 6.5 2.7 9.6c0 1.8.9 3.3 2.4 4.4l-.6 2 2.2-1.1c.6.2 1.3.3 2 .3a6 6 0 0 1-.3-1.4c0-3 2.9-5.4 6.5-5.4a7 7 0 0 1 .6 0C15 5.6 12.5 4 9.4 4z" />
+				<path
+					d="M22 13.7c0-2.6-2.5-4.6-5.5-4.6s-5.5 2-5.5 4.6 2.5 4.6 5.5 4.6c.6 0 1.2-.1 1.7-.3l1.9.9-.5-1.7c1.4-.9 2.4-2.2 2.4-3.5z"
+					opacity=".86"
+				/>
+			</svg>
+		);
+	}
+	if (provider === "douyin") {
+		return (
+			<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+				<path d="M16.6 3h-2.5v11.2a2.6 2.6 0 1 1-2.1-2.6v-2.6a5.2 5.2 0 1 0 4.6 5.2V8.4a6.4 6.4 0 0 0 3.4 1.1V6.9A3.9 3.9 0 0 1 16.6 3z" />
+			</svg>
+		);
+	}
+	return (
+		<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+			<text x="12" y="17" textAnchor="middle" fontSize="17" fontWeight="700" fontFamily="inherit">
+				支
+			</text>
+		</svg>
+	);
+}
+
+/** 示意二维码：按平台固定种子生成稳定点阵，四角三个定位块，中间换成平台色圆标 */
+function QrArt({ provider }: { provider: Provider }) {
+	const n = 25;
+	const cell = 5.2;
+	const pad = 9.4;
+	const meta = PROVIDERS[provider];
+	const cells: boolean[] = [];
+	let seed = meta.seed * 2654435761;
+	for (let i = 0; i < n * n; i += 1) {
+		seed = (seed * 1103515245 + 12345) % 2147483648;
+		cells.push((seed >>> 9) % 100 < 47);
+	}
+	const inFinder = (x: number, y: number) =>
+		(x < 8 && y < 8) ||
+		(x >= n - 8 && y < 8) ||
+		(x < 8 && y >= n - 8) ||
+		(x >= 9 && x <= 15 && y >= 9 && y <= 15);
+	const finders: Array<[number, number]> = [
+		[0, 0],
+		[n - 7, 0],
+		[0, n - 7],
+	];
+	return (
+		<svg viewBox="0 0 148 148" width="148" height="148" role="img" aria-label="示意二维码">
+			<rect width="148" height="148" rx="12" fill="#fff" />
+			{cells.map((on, i) => {
+				if (!on) return null;
+				const x = i % n;
+				const y = Math.floor(i / n);
+				if (inFinder(x, y)) return null;
+				return (
+					<rect
+						key={i}
+						x={pad + x * cell}
+						y={pad + y * cell}
+						width={cell}
+						height={cell}
+						rx={1.1}
+						fill="#1b2a4a"
+						opacity={0.8}
+					/>
+				);
+			})}
+			{finders.map(([fx, fy]) => (
+				<g key={`${fx}-${fy}`}>
+					<rect
+						x={pad + fx * cell + 1}
+						y={pad + fy * cell + 1}
+						width={cell * 7 - 2}
+						height={cell * 7 - 2}
+						rx={4}
+						fill="#fff"
+						stroke="#1b2a4a"
+						strokeWidth={cell - 1.2}
+						opacity={0.8}
+					/>
+					<rect
+						x={pad + (fx + 2) * cell}
+						y={pad + (fy + 2) * cell}
+						width={cell * 3}
+						height={cell * 3}
+						rx={3}
+						fill="#1b2a4a"
+						opacity={0.8}
+					/>
+				</g>
+			))}
+			<circle cx={74} cy={74} r={14} fill="#fff" />
+			<circle cx={74} cy={74} r={11.5} fill={meta.color} />
+			<svg x={65} y={65} width={18} height={18} viewBox="0 0 24 24" fill="#fff" aria-hidden="true">
+				{provider === "alipay" ? (
+					<text x="12" y="17" textAnchor="middle" fontSize="16" fontWeight="700" fill="#fff">
+						支
+					</text>
+				) : provider === "wechat" ? (
+					<path
+						d="M9.4 4C5.7 4 2.7 6.5 2.7 9.6c0 1.8.9 3.3 2.4 4.4l-.6 2 2.2-1.1c.6.2 1.3.3 2 .3a6 6 0 0 1-.3-1.4c0-3 2.9-5.4 6.5-5.4a7 7 0 0 1 .6 0C15 5.6 12.5 4 9.4 4z"
+						fill="#fff"
+					/>
+				) : (
+					<path
+						d="M16.6 3h-2.5v11.2a2.6 2.6 0 1 1-2.1-2.6v-2.6a5.2 5.2 0 1 0 4.6 5.2V8.4a6.4 6.4 0 0 0 3.4 1.1V6.9A3.9 3.9 0 0 1 16.6 3z"
+						fill="#fff"
+					/>
+				)}
+			</svg>
+		</svg>
+	);
+}
+
 /* 左栏图元：一帧要录出来的画面 —— 16:9 屏幕、右下人像窗、按 PPT 页分段的时间轴 */
 
 export function LoginDialog() {
@@ -58,6 +212,14 @@ export function LoginDialog() {
 	const [remember, setRemember] = useState(true);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
+	// 三方扫码：选中平台 → 扫码示意 → 绑定本站账号
+	const [binds, setBinds] = useState<Partial<Record<Provider, string>>>({});
+	const [qrProvider, setQrProvider] = useState<Provider | null>(null);
+	const [qrStage, setQrStage] = useState<"scan" | "bind">("scan");
+	const [qrEmail, setQrEmail] = useState("");
+	const [qrPassword, setQrPassword] = useState("");
+	const [qrError, setQrError] = useState("");
+	const [qrBusy, setQrBusy] = useState(false);
 	// 3.5.40 左栏六套主题轮播：5 秒一换；换主题时插图散成粒子再重组
 	const [scene, setScene] = useState(0);
 	const cur = LOGIN_SCENES[scene];
@@ -131,6 +293,10 @@ export function LoginDialog() {
 	}, []);
 
 	useEffect(() => {
+		if (open) setBinds(loadBinds());
+	}, [open]);
+
+	useEffect(() => {
 		const onRequest = () => {
 			setError("");
 			setOpen(true);
@@ -180,6 +346,48 @@ export function LoginDialog() {
 			setError("登录请求没有发出去，请检查网络后重试");
 		} finally {
 			setBusy(false);
+		}
+	};
+
+	const openQr = (provider: Provider) => {
+		setQrProvider(provider);
+		setQrStage("scan");
+		setQrError("");
+		setQrEmail(email);
+		setQrPassword("");
+	};
+
+	const bindAndLogin = async () => {
+		if (!qrProvider || qrBusy) return;
+		const mail = qrEmail.trim();
+		if (!mail || !qrPassword) {
+			setQrError("请填写邮箱和密码");
+			return;
+		}
+		setQrBusy(true);
+		setQrError("");
+		try {
+			const r = await window.electronAPI?.wuyouLogin?.({ email: mail, password: qrPassword });
+			if (!r?.ok) {
+				setQrError(r?.error || "绑定失败，请检查邮箱和密码");
+				return;
+			}
+			saveBind(qrProvider, mail);
+			setBinds(loadBinds());
+			try {
+				window.localStorage.setItem(REMEMBER_EMAIL_KEY, mail);
+			} catch {
+				/* 记不住账号不影响登录 */
+			}
+			setQrPassword("");
+			setQrProvider(null);
+			setPassword("");
+			setOpen(false);
+			window.dispatchEvent(new Event(ACCOUNT_CHANGED_EVENT));
+		} catch {
+			setQrError("绑定请求没有发出去，请检查网络后重试");
+		} finally {
+			setQrBusy(false);
 		}
 	};
 
@@ -345,6 +553,33 @@ export function LoginDialog() {
 						</button>
 					</form>
 
+					<div className={styles.oauth}>
+						<span className={styles.orText}>或扫码登录</span>
+						<div className={styles.oauthRow}>
+							{PROVIDER_ORDER.map((p) => {
+								const meta = PROVIDERS[p];
+								const bound = binds[p];
+								return (
+									<button
+										key={p}
+										type="button"
+										className={styles.oauthBtn}
+										style={{ "--pro": meta.color } as CSSProperties}
+										title={bound ? `已绑定 ${bound}，点击重新绑定` : `${meta.name}扫码登录`}
+										aria-label={`${meta.name}扫码登录`}
+										data-bound={bound ? "1" : "0"}
+										onClick={() => openQr(p)}
+									>
+										<span className={styles.oauthIcon}>
+											<ProviderGlyph provider={p} />
+										</span>
+										<span className={styles.oauthName}>{meta.name}</span>
+									</button>
+								);
+							})}
+						</div>
+					</div>
+
 					<p className={styles.alt}>
 						<span>还没有账号？</span>
 						<button
@@ -370,6 +605,138 @@ export function LoginDialog() {
 						<span>© 2026 无忧录课</span>
 					</div>
 				</main>
+
+				{qrProvider ? (
+					<div
+						className={styles.qrMask}
+						role="presentation"
+						onMouseDown={(e) => {
+							if (e.target === e.currentTarget && !qrBusy) setQrProvider(null);
+						}}
+					>
+						<div
+							className={styles.qrCard}
+							role="dialog"
+							aria-modal="true"
+							aria-label={`${PROVIDERS[qrProvider].name}扫码登录`}
+							style={{ "--pro": PROVIDERS[qrProvider].color } as CSSProperties}
+						>
+							<button
+								type="button"
+								className={styles.qrClose}
+								aria-label="关闭扫码"
+								onClick={() => {
+									if (!qrBusy) setQrProvider(null);
+								}}
+							>
+								<IconClose />
+							</button>
+
+							<div className={styles.qrHead}>
+								<span className={styles.qrBadge}>
+									<ProviderGlyph provider={qrProvider} />
+								</span>
+								<b>{PROVIDERS[qrProvider].name}扫码登录</b>
+							</div>
+
+							<p className={styles.qrLead}>
+								{qrStage === "scan"
+									? `使用${PROVIDERS[qrProvider].name}扫一扫，首次扫码会引导绑定无忧备课通账号。`
+									: `已识别${PROVIDERS[qrProvider].name}账号，请绑定无忧备课通账号完成登录。`}
+							</p>
+
+							{qrStage === "scan" ? (
+								<>
+									<div className={styles.qrBox}>
+										<QrArt provider={qrProvider} />
+									</div>
+									<p className={styles.qrTip}>
+										<span className={styles.qrDot} />
+										二维码为示意图形，点下方按钮继续
+									</p>
+									<div className={styles.qrActs}>
+										<button
+											type="button"
+											className={styles.qrPrimary}
+											onClick={() => setQrStage("bind")}
+										>
+											模拟扫码完成
+										</button>
+										<button
+											type="button"
+											className={styles.qrGhost}
+											onClick={() => setQrProvider(null)}
+										>
+											取消
+										</button>
+									</div>
+								</>
+							) : (
+								<form
+									className={styles.qrForm}
+									noValidate
+									onSubmit={(e) => {
+										e.preventDefault();
+										void bindAndLogin();
+									}}
+								>
+									<div className={styles.field}>
+										<label className={styles.label} htmlFor="wybQrEmail">
+											无忧备课通账号
+										</label>
+										<div className={styles.box}>
+											<input
+												id="wybQrEmail"
+												className={styles.input}
+												type="email"
+												autoComplete="username"
+												placeholder="you@example.com"
+												value={qrEmail}
+												onChange={(e) => {
+													setQrEmail(e.target.value);
+													setQrError("");
+												}}
+											/>
+										</div>
+									</div>
+									<div className={styles.field}>
+										<label className={styles.label} htmlFor="wybQrPwd">
+											密码
+										</label>
+										<div className={styles.box}>
+											<input
+												id="wybQrPwd"
+												className={`${styles.input} ${qrError ? styles.inputBad : ""}`}
+												type="password"
+												autoComplete="current-password"
+												placeholder="输入密码完成绑定"
+												value={qrPassword}
+												onChange={(e) => {
+													setQrPassword(e.target.value);
+													setQrError("");
+												}}
+											/>
+										</div>
+										{qrError ? (
+											<p className={styles.err} role="alert">
+												<IconInfo />
+												<span>{qrError}</span>
+											</p>
+										) : null}
+									</div>
+									<button type="submit" className={styles.qrPrimary} disabled={qrBusy}>
+										{qrBusy ? <span className={styles.spin} /> : null}
+										<span>{qrBusy ? "正在绑定…" : "绑定并登录"}</span>
+									</button>
+									<p className={styles.qrNote}>
+										绑定后本机会记住这个账号，下次可直接用
+										{PROVIDERS[qrProvider].name}扫码进入；网页端账号与密码不受影响。
+									</p>
+								</form>
+							)}
+						</div>
+					</div>
+				) : null}
 			</div>
 		</div>
 	);
