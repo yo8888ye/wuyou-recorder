@@ -380,8 +380,8 @@ export function LoginDialog() {
  * 旧点先向外散开，再沿弧线收进新点，落定时颜色已经换好，随即放出真图。 */
 type Pt = { x: number; y: number; r: number; g: number; b: number };
 
-const MORPH_MS = 1500;
-const BURST_MS = 520;
+const MORPH_MS = 2100;
+const BURST_MS = 720;
 const ART_STEP = 2;
 const TEXT_STEP = 2;
 const MAX_POINTS = 5200;
@@ -635,7 +635,7 @@ function runParticleMorph({
 	const particles = src.map((s, i) => {
 		const t = dst[i % dst.length];
 		const ang = Math.random() * Math.PI * 2;
-		const rad = 4 + Math.random() ** 1.6 * 46;
+		const rad = 10 + Math.random() ** 1.15 * 96;
 		return {
 			sx: s.x,
 			sy: s.y,
@@ -648,9 +648,9 @@ function runParticleMorph({
 			c0: [s.r, s.g, s.b],
 			c1: [t.r, t.g, t.b],
 			size: 1.1 + Math.random() * 1.1,
-			bDelay: Math.random() ** 1.4 * 140,
-			aDelay: Math.random() ** 1.3 * 260,
-			jit: (Math.random() - 0.5) * 4.5,
+			bDelay: Math.random() ** 1.3 * 240,
+			aDelay: Math.random() ** 1.2 * 480,
+			jit: (Math.random() - 0.5) * 6,
 		};
 	});
 
@@ -664,11 +664,11 @@ function runParticleMorph({
 		const t = now - t0;
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		ctx.clearRect(0, 0, w, h);
-		if (!revealed && t >= MORPH_MS - 240) {
+		if (!revealed && t >= MORPH_MS - 320) {
 			revealed = true;
 			onDone();
 		}
-		ctx.globalAlpha = t < MORPH_MS - 240 ? 1 : Math.max(0, 1 - (t - (MORPH_MS - 240)) / 240);
+		ctx.globalAlpha = t < MORPH_MS - 320 ? 1 : Math.max(0, 1 - (t - (MORPH_MS - 320)) / 320);
 		if (t < BURST_MS) {
 			for (const q of particles) {
 				const k = easeOut(Math.min(Math.max((t - q.bDelay) / (BURST_MS - q.bDelay), 0), 1));
