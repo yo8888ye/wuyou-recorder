@@ -187,46 +187,46 @@
 
 .kicker {
 	position: relative;
-	margin: auto 0 14px;
-	margin-bottom: 14px;
-	font-size: 21px;
+	margin: auto 0 8px;
+	font-size: 22px;
 	font-weight: 600;
-	line-height: 1.7;
-	letter-spacing: 0.02em;
+	line-height: 1.55;
+	letter-spacing: 0.01em;
 	color: var(--ld-ink);
 }
 
 .kicker em {
 	display: block;
-	margin-top: 2px;
+	margin-top: 6px;
 	font-style: normal;
-	font-size: 19px;
+	font-size: 18px;
 	font-weight: 400;
-	letter-spacing: 0.04em;
-	color: #5a6e90;
+	line-height: 1.6;
+	letter-spacing: 0.03em;
+	color: #516689;
 }
 
+/* 三个功能词做成小药丸，比一行 11px 的小字好读，也不会因为字长被挤到换行 */
 .caps {
 	position: relative;
 	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 8px;
 	margin: 0;
-	padding-top: 12px;
-	border-top: 1px solid #dae5f7;
-	font-size: 11.5px;
-	letter-spacing: 0.03em;
-	color: #67799b;
+	padding-top: 11px;
+	border-top: 1px solid #dfe8f7;
 }
 
 .caps span {
-	flex: 1;
-	min-width: 0;
+	padding: 3.5px 10px;
+	border-radius: 999px;
+	background: rgba(36, 86, 230, 0.07);
+	font-size: 12.5px;
+	font-weight: 500;
+	letter-spacing: 0.01em;
+	line-height: 1.5;
+	color: #40527a;
 	white-space: nowrap;
-}
-
-.caps span + span::before {
-	content: "·";
-	margin-right: 8px;
-	color: #bbc9e0;
 }
 
 /* ---------- 右侧表单 ---------- */
@@ -300,6 +300,7 @@
 	font-size: 12px;
 	font-weight: 550;
 	color: var(--ld-body);
+	transition: color 0.22s ease;
 }
 
 .box {
@@ -333,6 +334,13 @@
 	padding-right: 44px;
 }
 
+/* 外层 shell 有一条 `.app :focus-visible { outline: 2px solid }`，会把输入框画出第二圈，
+   这里显式关掉，只留自己这一圈由动效长出来的边框 */
+.input:focus-visible,
+.input:focus {
+	outline: none;
+}
+
 .input:hover {
 	border-color: #c6d6ee;
 }
@@ -340,7 +348,24 @@
 .input:focus {
 	border-color: var(--ld-accent);
 	background: #fff;
-	box-shadow: 0 0 0 3px rgba(36, 86, 230, 0.13);
+	/* 聚焦只留一根主色边框；另外放一圈向外扩散又淡掉的波纹，不叠第二层描边 */
+	box-shadow: none;
+	animation: fieldPulse 0.5s ease-out both;
+}
+
+@keyframes fieldPulse {
+	from {
+		box-shadow: 0 0 0 0 rgba(36, 86, 230, 0.26);
+	}
+
+	to {
+		box-shadow: 0 0 0 7px rgba(36, 86, 230, 0);
+	}
+}
+
+/* 光标进去时标签跟着变成主色，视线对得上 */
+.field:focus-within .label {
+	color: var(--ld-accent);
 }
 
 .inputBad {
