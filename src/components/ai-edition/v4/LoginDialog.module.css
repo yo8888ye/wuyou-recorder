@@ -137,14 +137,14 @@
 .scene {
 	display: flex;
 	flex-direction: column;
-	animation: sceneIn 0.55s ease both;
-	transition: opacity 0.26s ease;
+	animation: sceneIn 0.55s ease;
 }
 
 /* 换主题的粒子层：盖住整格（插图 + 文案），平时透明 */
 .particles {
 	position: absolute;
 	inset: 0;
+	z-index: 3;
 	width: 100%;
 	height: 100%;
 	pointer-events: none;

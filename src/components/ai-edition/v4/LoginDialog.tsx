@@ -234,6 +234,18 @@ export function LoginDialog() {
 		return () => clearInterval(timer);
 	}, []);
 
+	// 卡片一打开就先留一套取样点，否则第一次轮播没有旧点可散
+	useEffect(() => {
+		if (!open) return;
+		const id = window.setTimeout(() => {
+			const stage = stageRef.current;
+			if (!stage) return;
+			const pts = sampleScene(stage);
+			if (pts.length) prevPtsRef.current = pts;
+		}, 300);
+		return () => window.clearTimeout(id);
+	}, [open]);
+
 	// 每次换主题：把新一套（插图 + 文案）散点取好，用上一套的点炸开再收敛
 	useEffect(() => {
 		const stage = stageRef.current;
@@ -402,7 +414,7 @@ export function LoginDialog() {
 			}}
 		>
 			<div className={styles.card} role="dialog" aria-modal="true" aria-labelledby="wybLoginTitle">
-				<aside className={styles.stage}>
+				<aside className={styles.stage} ref={stageRef}>
 					<div className={styles.grid} />
 					<div className={styles.brand}>
 						<svg className={styles.mark} viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -441,7 +453,7 @@ export function LoginDialog() {
 						</div>
 					</div>
 
-					<div className={styles.scenes} ref={stageRef}>
+					<div className={styles.scenes}>
 						<div className={styles.scene} key={cur.id}>
 							<div className={styles.shot} data-art>
 								<cur.art />
@@ -457,8 +469,8 @@ export function LoginDialog() {
 								))}
 							</p>
 						</div>
-						<canvas ref={canvasRef} className={styles.particles} aria-hidden="true" />
 					</div>
+					<canvas ref={canvasRef} className={styles.particles} aria-hidden="true" />
 				</aside>
 
 				<main className={styles.pane}>
@@ -753,8 +765,8 @@ const GAP_MS = 520;
 const ASSEM_MS = 2300;
 const MORPH_MS = DISS_MS + GAP_MS + ASSEM_MS;
 const ART_STEP = 2;
-const TEXT_STEP = 2;
-const MAX_POINTS = 6400;
+const TEXT_STEP = 1.5;
+const MAX_POINTS = 12000;
 
 function readColor(raw: string | null): { r: number; g: number; b: number } | null {
 	if (!raw) return null;
@@ -1005,10 +1017,18 @@ function runParticleMorph({
 	const particles = Array.from({ length: count }, (_, i) => {
 		const s = src[i % src.length];
 		const t = dst[i % dst.length];
-		const outAng = Math.random() * Math.PI * 2;
-		const outRad = 16 + Math.random() ** 1.05 * 150;
+		// 散开落点：一部分朝整栏外缘飞，一部分直接散到整栏任意位置，
+		// 两路混在一起，粒子云才会铺满左栏四周而不是只糊在插图附近
+		const reach = Math.max(w, h) * 1.18;
+		const clampX = (v: number) => Math.min(w - 3, Math.max(3, v));
+		const clampY = (v: number) => Math.min(h - 3, Math.max(3, v));
+		const outward = Math.atan2(s.y - h / 2, s.x - w / 2);
+		const outAng = outward + (Math.random() - 0.5) * 2.3;
+		const outRad = reach * (0.22 + Math.random() ** 0.75 * 1.02);
+		const outWide = Math.random() < 0.52;
 		const inAng = Math.random() * Math.PI * 2;
-		const inRad = 18 + Math.random() ** 1.05 * 165;
+		const inRad = reach * (0.22 + Math.random() ** 0.75 * 1.02);
+		const inWide = Math.random() < 0.52;
 		return {
 			// 旧点位置（散开头）与新点位置（收拢尾）
 			sx: s.x,
@@ -1016,16 +1036,16 @@ function runParticleMorph({
 			tx: t.x,
 			ty: t.y,
 			// 散开时的落点、收拢时的起点
-			bx: s.x + Math.cos(outAng) * outRad,
-			by: s.y + Math.sin(outAng) * outRad,
-			ix: t.x + Math.cos(inAng) * inRad,
-			iy: t.y + Math.sin(inAng) * inRad,
+			bx: outWide ? clampX(Math.random() * w) : clampX(s.x + Math.cos(outAng) * outRad),
+			by: outWide ? clampY(Math.random() * h) : clampY(s.y + Math.sin(outAng) * outRad),
+			ix: inWide ? clampX(Math.random() * w) : clampX(t.x + Math.cos(inAng) * inRad),
+			iy: inWide ? clampY(Math.random() * h) : clampY(t.y + Math.sin(inAng) * inRad),
 			// 收拢时的弧线控制点，带一点横向漂移，避免收得太直
 			cx: (t.x + t.x + Math.cos(inAng) * inRad) / 2 + (Math.random() - 0.5) * 60,
 			cy: (t.y + t.y + Math.sin(inAng) * inRad) / 2 + (Math.random() - 0.5) * 60,
 			c0: [s.r, s.g, s.b],
 			c1: [t.r, t.g, t.b],
-			size: 0.55 + Math.random() * 0.55,
+			size: 0.62 + Math.random() * 0.72,
 			dDelay: Math.random() ** 1.3 * 220,
 			aDelay: Math.random() ** 1.2 * 420,
 			jit: (Math.random() - 0.5) * 7,
@@ -1042,7 +1062,7 @@ function runParticleMorph({
 	// 粒子飘到画布边缘前先淡出，避免飞出边界时被硬切一刀
 	const edgeFade = (x: number, y: number) => {
 		const m = Math.min(x, y, w - x, h - y);
-		return m <= 0 ? 0 : Math.min(1, m / 46);
+		return m <= 0 ? 0 : Math.min(1, m / 28);
 	};
 
 	const frame = (now: number) => {
