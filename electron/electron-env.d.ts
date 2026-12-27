@@ -401,6 +401,18 @@ interface Window {
 		}>;
 		onStopRecordingFromTray: (callback: () => void) => () => void;
 		openExternalUrl: (url: string) => Promise<{ success: boolean; error?: string }>;
+		wuyouFeedback: {
+			collectLogs: () => Promise<{ name: string; size: number; path: string }>;
+			submit: (payload: {
+				content: string;
+				category?: string;
+				contact?: string;
+				email?: string;
+				title?: string;
+				includeLog?: boolean;
+				images?: { name?: string; mime?: string; base64: string }[];
+			}) => Promise<{ ok: boolean; status?: number; id?: number; error?: string }>;
+		};
 		wuyouAccount: () => Promise<{
 			ok: boolean;
 			loggedIn?: boolean;

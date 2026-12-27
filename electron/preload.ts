@@ -699,6 +699,31 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		ipcRenderer.send("set-titlebar-overlay", color, symbolColor);
 	},
 	/** 无忧备课账号：菜单里的登录状态、会员天数（主进程查 /api/member/status） */
+	/** 问题反馈：客户端菜单里那张反馈表。日志在主进程读，token 也在主进程，
+	 *  渲染层只把文字和截图（base64）交过来。 */
+	wuyouFeedback: {
+		collectLogs: () =>
+			ipcRenderer.invoke("wuyou:feedback:logs") as Promise<{
+				name: string;
+				size: number;
+				path: string;
+			}>,
+		submit: (payload: {
+			content: string;
+			category?: string;
+			contact?: string;
+			email?: string;
+			title?: string;
+			includeLog?: boolean;
+			images?: { name?: string; mime?: string; base64: string }[];
+		}) =>
+			ipcRenderer.invoke("wuyou:feedback:submit", payload) as Promise<{
+				ok: boolean;
+				status?: number;
+				id?: number;
+				error?: string;
+			}>,
+	},
 	wuyouAccount: () =>
 		ipcRenderer.invoke("wuyou:account") as Promise<{
 			ok: boolean;

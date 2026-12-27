@@ -9,6 +9,7 @@ import {
 	Keyboard,
 	Languages,
 	LifeBuoy,
+	MessageSquarePlus,
 	Moon,
 	Redo2,
 	RefreshCw,
@@ -32,6 +33,7 @@ import { moveMenuFocus } from "@/lib/menuKeyboard";
 import { formatFirstFixedBinding } from "@/lib/shortcuts";
 import { StylePresetsMenu } from "../StylePresetsMenu";
 import styles from "./EditorShellV4.module.css";
+import { FEEDBACK_REQUEST_EVENT } from "./FeedbackDialog";
 import { ACCOUNT_CHANGED_EVENT, LOGIN_REQUEST_EVENT } from "./LoginDialog";
 
 export type EditorMode = "media" | "edit" | "rec";
@@ -605,6 +607,15 @@ function AppMenu({ actions }: { actions: TopBarActions }) {
 						<Info size={15} />
 						{tCommon("actions.about")}
 						{version ? <span className={styles.appMenuVersion}>{version}</span> : null}
+					</button>
+					<button
+						type="button"
+						role="menuitem"
+						className={styles.appMenuRow}
+						onClick={run(() => window.dispatchEvent(new Event(FEEDBACK_REQUEST_EVENT)))}
+					>
+						<MessageSquarePlus size={15} />
+						问题反馈
 					</button>
 					<button
 						type="button"

@@ -98,6 +98,7 @@ import {
 import { isWindowsUpdatePending } from "./windows-update";
 import { hasValidWuyouSession, registerWuyouAccountIpc, registerWuyouLoginIpc } from "./wuyou/auth";
 import { syncWuyouCloudLlm } from "./wuyou/cloudLlm";
+import { registerWuyouFeedbackIpc } from "./wuyou/feedback";
 import { installWuyouTrustedFetch } from "./wuyou/trustedFetch";
 import {
 	bindUpdateProgressIpc,
@@ -1816,6 +1817,7 @@ appReady?.then(async () => {
 	// 用户点「稍后再说」也能先进界面看看。
 	registerWuyouAccountIpc({ restart: () => void restartSessionFlow() });
 	registerWuyouLoginIpc({ onLoggedIn: () => syncWuyouCloudLlm(app.getPath("userData")) });
+	registerWuyouFeedbackIpc();
 	if (await hasValidWuyouSession()) {
 		// 已登录：把编辑器的大模型指向本站代理（后台「AI 接口池」统一配置密钥）
 		await syncWuyouCloudLlm(app.getPath("userData"));
