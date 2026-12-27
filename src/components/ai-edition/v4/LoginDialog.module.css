@@ -137,7 +137,7 @@
 .scene {
 	display: flex;
 	flex-direction: column;
-	animation: sceneIn 0.55s ease;
+	animation: sceneRise 0.55s ease;
 }
 
 /* 换主题的粒子层：盖住整格（插图 + 文案），平时透明 */
@@ -152,14 +152,12 @@
 	transition: opacity 0.16s ease;
 }
 
-@keyframes sceneIn {
+@keyframes sceneRise {
 	from {
-		opacity: 0;
 		transform: translateY(4px);
 	}
 
 	to {
-		opacity: 1;
 		transform: none;
 	}
 }

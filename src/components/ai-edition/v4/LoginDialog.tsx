@@ -251,12 +251,16 @@ export function LoginDialog() {
 		const stage = stageRef.current;
 		const canvas = canvasRef.current;
 		if (!stage || !canvas) return;
+		const sceneEl = stage.querySelector<HTMLElement>("[class*='_scene_']");
+		// 先藏掉新内容（opacity 不影响布局与取样），避免散场一开头就闪出下一套文案
+		if (sceneEl) sceneEl.style.opacity = "0";
 		const to = sampleScene(stage);
 		const from = prevPtsRef.current;
 		prevPtsRef.current = to;
-		if (!from || !from.length || !to.length) return;
-
-		const sceneEl = stage.querySelector<HTMLElement>("[class*='_scene_']");
+		if (!from || !from.length || !to.length) {
+			if (sceneEl) sceneEl.style.opacity = "";
+			return;
+		}
 		morphRef.current += 1;
 		const seq = morphRef.current;
 		runParticleMorph({
@@ -760,9 +764,9 @@ export function LoginDialog() {
 type Pt = { x: number; y: number; r: number; g: number; b: number };
 
 // 三段式：旧内容完全散尽 → 空场停顿 → 新内容从外部收拢成形
-const DISS_MS = 1500;
-const GAP_MS = 520;
-const ASSEM_MS = 2300;
+const DISS_MS = 1250;
+const GAP_MS = 100;
+const ASSEM_MS = 2100;
 const MORPH_MS = DISS_MS + GAP_MS + ASSEM_MS;
 const ART_STEP = 2;
 const TEXT_STEP = 1.5;
@@ -1046,8 +1050,8 @@ function runParticleMorph({
 			c0: [s.r, s.g, s.b],
 			c1: [t.r, t.g, t.b],
 			size: 0.62 + Math.random() * 0.72,
-			dDelay: Math.random() ** 1.3 * 220,
-			aDelay: Math.random() ** 1.2 * 420,
+			dDelay: Math.random() ** 1.3 * 180,
+			aDelay: Math.random() ** 1.2 * 150,
 			jit: (Math.random() - 0.5) * 7,
 			twist: (Math.random() - 0.5) * 0.9,
 		};
@@ -1082,11 +1086,11 @@ function runParticleMorph({
 				const k = easeInOutSine(clamp01((t - q.dDelay) / (DISS_MS - q.dDelay)));
 				const px = q.sx + (q.bx - q.sx) * k;
 				const py = q.sy + (q.by - q.sy) * k;
-				const alpha = (1 - k) ** 1.35 * edgeFade(px, py);
+				const alpha = Math.min(1, (1 - k) * 6) ** 0.85 * edgeFade(px, py);
 				if (alpha <= 0.004) continue;
 				ctx.fillStyle = `rgba(${q.c0[0]},${q.c0[1]},${q.c0[2]},${alpha})`;
 				ctx.beginPath();
-				ctx.arc(px, py, q.size * (1 - 0.55 * k), 0, Math.PI * 2);
+				ctx.arc(px, py, q.size * (1 - 0.35 * k), 0, Math.PI * 2);
 				ctx.fill();
 			}
 		} else if (t >= DISS_MS + GAP_MS) {
@@ -1105,7 +1109,7 @@ function runParticleMorph({
 					2 * inv * k * q.cy +
 					k * k * q.ty +
 					q.jit * Math.cos(k * Math.PI * 2.6) * inv;
-				const alpha = clamp01(k * 1.25) ** 1.2 * edgeFade(x, y);
+				const alpha = clamp01(seg / 200) ** 0.6 * edgeFade(x, y);
 				if (alpha <= 0.004) continue;
 				ctx.fillStyle = `rgba(${q.c1[0]},${q.c1[1]},${q.c1[2]},${alpha})`;
 				ctx.beginPath();
@@ -1114,7 +1118,7 @@ function runParticleMorph({
 				ctx.fill();
 			}
 		}
-		// 中间 DISS_MS ~ DISS_MS+GAP_MS 这一段刻意什么都不画：画面完全空掉，再重新长出来
+		// 中间 DISS_MS ~ DISS_MS+GAP_MS 只留很短的空白：散尽后几乎立刻从外部收新的进来
 
 		if (t < MORPH_MS) {
 			requestAnimationFrame(frame);
