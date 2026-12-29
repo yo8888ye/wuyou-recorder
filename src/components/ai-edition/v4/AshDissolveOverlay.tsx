@@ -3,7 +3,7 @@ import styles from "./AshDissolve.module.css";
 import { type AshMode, playAshDissolve } from "./ashDissolve";
 
 /** 碎屑飘出弹窗矩形的可视范围（CSS px），四周对称留白 */
-export const ASH_PAD = 170;
+export const ASH_PAD = 300;
 
 export type AshDissolveOverlayProps = {
 	imageUrl: string;
