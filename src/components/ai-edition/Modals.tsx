@@ -9,9 +9,9 @@ import {
 	useState,
 } from "react";
 import type { CropRegion } from "@/components/video-editor/types";
-import { defaultProjectTitle } from "@/lib/ai-edition/projectTitle";
 import { useScopedT } from "@/contexts/I18nContext";
 import { type ClipRotation, clipRotation, turnCropRegion } from "@/lib/ai-edition/clipRotation";
+import { defaultProjectTitle } from "@/lib/ai-edition/projectTitle";
 import type { AxcutClip } from "@/lib/ai-edition/schema";
 import { formatSeconds } from "@/lib/ai-edition/timeline/format";
 import type {
@@ -36,6 +36,7 @@ import {
 import styles from "./NewEditorShell.module.css";
 import { ChoiceRow, Toggle } from "./RightPanes";
 import type { VideoSource } from "./VirtualPreview";
+import { useAshDismiss } from "./v4/useAshDismiss";
 
 interface BaseModalProps {
 	open: boolean;
@@ -80,7 +81,10 @@ export function ModalShell({
 }) {
 	const tc = useScopedT("common");
 	const dialogRef = useRef<HTMLDivElement | null>(null);
-	useEscape(open && closeOnEscape, onClose);
+	const cardRef = useRef<HTMLDivElement | null>(null);
+	// 关弹窗统一走「化成灰被吹走」：先冻结这一帧，再让卡片碎成灰屑飘散，播完才真正卸载
+	const { dismiss, dismissing, overlay } = useAshDismiss(cardRef, onClose);
+	useEscape(open && closeOnEscape, dismiss);
 	// Move focus into the dialog as it opens, and hand it back to whatever had it when the
 	// dialog goes. The app menu closes without restoring focus to its trigger — right for a
 	// pointer user — so otherwise the opener is left on document.body: Tab then walks the
@@ -111,11 +115,18 @@ export function ModalShell({
 			aria-labelledby="modal-title"
 		>
 			<div
-				className={styles.modalBackdrop}
+				className={
+					dismissing ? `${styles.modalBackdrop} ${styles.ashingBackdrop}` : styles.modalBackdrop
+				}
 				aria-hidden
-				onClick={closeOnBackdrop ? onClose : undefined}
+				onClick={closeOnBackdrop ? dismiss : undefined}
 			/>
-			<div className={`${styles.modalCard} ${wide ? styles.wide : ""}`}>
+			<div
+				ref={cardRef}
+				className={`${styles.modalCard} ${wide ? styles.wide : ""}${
+					dismissing ? ` ${styles.ashingCard}` : ""
+				}`}
+			>
 				<header className={styles.modalHead}>
 					<div>
 						<h2 id="modal-title">{title}</h2>
@@ -124,7 +135,7 @@ export function ModalShell({
 					<button
 						type="button"
 						className={styles.closeBtn}
-						onClick={onClose}
+						onClick={dismiss}
 						title={tc("actions.close")}
 						aria-label={tc("actions.close")}
 					>
@@ -134,6 +145,7 @@ export function ModalShell({
 				<div className={styles.modalBody}>{children}</div>
 				{footer ? <footer className={styles.modalFoot}>{footer}</footer> : null}
 			</div>
+			{overlay}
 		</div>
 	);
 }
@@ -980,7 +992,10 @@ export function EditClipModal({
 	// 裁剪或旋转，即使对话框里的草稿一个字没动，它也有东西可重置——此前按
 	// hasChanges 判断，已有裁剪的片段一打开就是灰的，用户没有退回原画幅的出口。
 	const canReset =
-		hasChanges || Boolean(clip.cropRegion) || clipRotation(clip) !== 0 || Boolean(clip.sourceEndSec);
+		hasChanges ||
+		Boolean(clip.cropRegion) ||
+		clipRotation(clip) !== 0 ||
+		Boolean(clip.sourceEndSec);
 	const clipSources = videoSources.filter((s) => s.id === clip.assetId);
 	const cropPreviewSource = clipSources[0] ?? null;
 

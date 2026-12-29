@@ -2701,3 +2701,15 @@ textarea.control {
   margin-top: 2px;
   opacity: 0.8;
 }
+
+/* 化灰播放期间：弹窗的像素已经由灰烬层接管（同一位置、同一帧），
+   底下的遮罩和卡片要让开，否则会看到「卡片还在 + 灰从卡片上飞出来」的双层重影。 */
+.ashingBackdrop {
+	background: transparent;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	transition: none;
+}
+.ashingCard {
+	opacity: 0;
+}

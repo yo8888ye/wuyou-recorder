@@ -1,0 +1,13 @@
+/* 灰飞烟灭的播放层：盖在弹窗原来的位置上，不吃鼠标事件。 */
+.layer {
+	position: fixed;
+	z-index: 4100;
+	pointer-events: none;
+	overflow: hidden;
+}
+
+.canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+}

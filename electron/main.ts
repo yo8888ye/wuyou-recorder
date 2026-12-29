@@ -1723,6 +1723,33 @@ appReady?.then(async () => {
 		runSaveDiagnostics(BrowserWindow.fromWebContents(event.sender));
 	});
 
+	// Dialogs that leave the screen as dust (the login card's burn/gather transition) need one
+	// frozen frame of themselves to scatter. The renderer can't screenshot its own window, so it
+	// hands the dialog's client rect over and gets a PNG data URL back. The rect is DIP/CSS px,
+	// exactly what getBoundingClientRect reports; capturePage scales it by the display factor.
+	ipcMain.handle(
+		"capture-rect",
+		async (event, rect: { x: number; y: number; width: number; height: number }) => {
+			const win = BrowserWindow.fromWebContents(event.sender);
+			if (!win || win.isDestroyed()) return "";
+			const width = Math.max(1, Math.round(rect.width));
+			const height = Math.max(1, Math.round(rect.height));
+			try {
+				const image = await win.capturePage({
+					x: Math.round(rect.x),
+					y: Math.round(rect.y),
+					width,
+					height,
+				});
+				if (image.isEmpty()) return "";
+				return image.toDataURL();
+			} catch (error) {
+				console.error("[capture-rect] failed", error);
+				return "";
+			}
+		},
+	);
+
 	ipcMain.handle("check-for-updates", async () => {
 		// The renderer hides the button on a package-manager channel, and while recording. A
 		// renderer is not where those rules get to be enforced.

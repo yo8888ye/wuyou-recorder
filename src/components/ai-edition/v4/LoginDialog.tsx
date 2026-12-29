@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import styles from "./LoginDialog.module.css";
 import { LOGIN_SCENES } from "./LoginScenes";
+import { useAshDismiss } from "./useAshDismiss";
 
 /* 主界面之上的登录卡。
  *
@@ -206,6 +207,13 @@ function QrArt({ provider }: { provider: Provider }) {
 
 export function LoginDialog() {
 	const [open, setOpen] = useState(false);
+	const cardRef = useRef<HTMLDivElement>(null);
+	// 关卡片：先把这一帧截下来，再让整张卡从左侧化灰被风吹走，播完才卸载
+	const {
+		dismiss: closeCard,
+		dismissing,
+		overlay: ashOverlay,
+	} = useAshDismiss(cardRef, () => setOpen(false));
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
 	const [reveal, setReveal] = useState(false);
@@ -325,7 +333,7 @@ export function LoginDialog() {
 		if (!open) return;
 		const focus = setTimeout(() => emailRef.current?.focus(), 60);
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape" && !busy) setOpen(false);
+			if (e.key === "Escape" && !busy) closeCard();
 		};
 		document.addEventListener("keydown", onKey);
 		return () => {
@@ -356,7 +364,7 @@ export function LoginDialog() {
 				/* 存不进就算了，不影响登录 */
 			}
 			setPassword("");
-			setOpen(false);
+			closeCard();
 			window.dispatchEvent(new Event(ACCOUNT_CHANGED_EVENT));
 		} catch {
 			setError("登录请求没有发出去，请检查网络后重试");
@@ -398,7 +406,7 @@ export function LoginDialog() {
 			setQrPassword("");
 			setQrProvider(null);
 			setPassword("");
-			setOpen(false);
+			closeCard();
 			window.dispatchEvent(new Event(ACCOUNT_CHANGED_EVENT));
 		} catch {
 			setQrError("绑定请求没有发出去，请检查网络后重试");
@@ -410,351 +418,360 @@ export function LoginDialog() {
 	if (!open) return null;
 
 	return (
-		<div
-			className={styles.mask}
-			role="presentation"
-			onMouseDown={(e) => {
-				if (e.target === e.currentTarget && !busy) setOpen(false);
-			}}
-		>
-			<div className={styles.card} role="dialog" aria-modal="true" aria-labelledby="wybLoginTitle">
-				<aside className={styles.stage} ref={stageRef}>
-					<div className={styles.grid} />
-					<div className={styles.brand}>
-						<svg className={styles.mark} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-							<rect x="1" y="1" width="13" height="13" rx="3" fill="var(--brand, #2456e6)" />
-							<rect
-								x="18"
-								y="1"
-								width="13"
-								height="13"
-								rx="3"
-								fill="var(--brand, #2456e6)"
-								opacity=".9"
-							/>
-							<rect
-								x="1"
-								y="18"
-								width="13"
-								height="13"
-								rx="3"
-								fill="var(--brand, #2456e6)"
-								opacity=".45"
-							/>
-							<rect
-								x="18"
-								y="18"
-								width="13"
-								height="13"
-								rx="3"
-								fill="var(--brand, #2456e6)"
-								opacity=".25"
-							/>
-						</svg>
-						<div>
-							<b>无忧录课</b>
-							<small>RECORDER</small>
-						</div>
-					</div>
-
-					<div className={styles.scenes}>
-						<div className={styles.scene} key={cur.id}>
-							<div className={styles.shot} data-art>
-								<cur.art />
-								<span className={styles.cap}>{cur.cap}</span>
-							</div>
-							<p className={styles.kicker}>
-								{cur.main}
-								<em>{cur.sub}</em>
-							</p>
-							<p className={styles.caps}>
-								{cur.caps.map((c) => (
-									<span key={c}>{c}</span>
-								))}
-							</p>
-						</div>
-					</div>
-					<canvas ref={canvasRef} className={styles.particles} aria-hidden="true" />
-				</aside>
-
-				<main className={styles.pane}>
-					<button
-						type="button"
-						className={styles.close}
-						aria-label="稍后再说"
-						onClick={() => setOpen(false)}
-					>
-						<IconClose />
-					</button>
-
-					<p className={styles.eyebrow}>WORKSPACE · 录课工作台</p>
-					<h1 id="wybLoginTitle" className={styles.title}>
-						登录
-					</h1>
-					<p className={styles.sub}>用网页端同一个账号进入录课工作台</p>
-
-					<form
-						className={styles.form}
-						noValidate
-						onSubmit={(e) => {
-							e.preventDefault();
-							void submit();
-						}}
-					>
-						<div className={styles.field}>
-							<label className={styles.label} htmlFor="wybLoginEmail">
-								邮箱
-							</label>
-							<div className={styles.box}>
-								<input
-									id="wybLoginEmail"
-									ref={emailRef}
-									className={styles.input}
-									type="email"
-									autoComplete="username"
-									placeholder="you@example.com"
-									value={email}
-									onChange={(e) => setEmail(e.target.value)}
+		<>
+			<div
+				className={dismissing ? `${styles.mask} ${styles.ashing}` : styles.mask}
+				role="presentation"
+				onMouseDown={(e) => {
+					if (e.target === e.currentTarget && !busy) closeCard();
+				}}
+			>
+				<div
+					ref={cardRef}
+					className={dismissing ? `${styles.card} ${styles.ashingCard}` : styles.card}
+					role="dialog"
+					aria-modal="true"
+					aria-labelledby="wybLoginTitle"
+				>
+					<aside className={styles.stage} ref={stageRef}>
+						<div className={styles.grid} />
+						<div className={styles.brand}>
+							<svg className={styles.mark} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+								<rect x="1" y="1" width="13" height="13" rx="3" fill="var(--brand, #2456e6)" />
+								<rect
+									x="18"
+									y="1"
+									width="13"
+									height="13"
+									rx="3"
+									fill="var(--brand, #2456e6)"
+									opacity=".9"
 								/>
+								<rect
+									x="1"
+									y="18"
+									width="13"
+									height="13"
+									rx="3"
+									fill="var(--brand, #2456e6)"
+									opacity=".45"
+								/>
+								<rect
+									x="18"
+									y="18"
+									width="13"
+									height="13"
+									rx="3"
+									fill="var(--brand, #2456e6)"
+									opacity=".25"
+								/>
+							</svg>
+							<div>
+								<b>无忧录课</b>
+								<small>RECORDER</small>
 							</div>
 						</div>
 
-						<div className={styles.field}>
-							<label className={styles.label} htmlFor="wybLoginPwd">
-								密码
-							</label>
-							<div className={styles.box}>
-								<input
-									id="wybLoginPwd"
-									className={`${styles.input} ${styles.inputEye} ${error ? styles.inputBad : ""}`}
-									type={reveal ? "text" : "password"}
-									autoComplete="current-password"
-									placeholder="输入密码"
-									value={password}
-									onChange={(e) => setPassword(e.target.value)}
-								/>
-								<button
-									type="button"
-									className={styles.eye}
-									aria-label={reveal ? "隐藏密码" : "显示密码"}
-									title={reveal ? "隐藏密码" : "显示密码"}
-									onClick={() => setReveal((v) => !v)}
-								>
-									<IconEye open={reveal} />
-								</button>
-							</div>
-							{error ? (
-								<p className={styles.err} role="alert">
-									<IconInfo />
-									<span>{error}</span>
+						<div className={styles.scenes}>
+							<div className={styles.scene} key={cur.id}>
+								<div className={styles.shot} data-art>
+									<cur.art />
+									<span className={styles.cap}>{cur.cap}</span>
+								</div>
+								<p className={styles.kicker}>
+									{cur.main}
+									<em>{cur.sub}</em>
 								</p>
-							) : null}
+								<p className={styles.caps}>
+									{cur.caps.map((c) => (
+										<span key={c}>{c}</span>
+									))}
+								</p>
+							</div>
 						</div>
+						<canvas ref={canvasRef} className={styles.particles} aria-hidden="true" />
+					</aside>
 
-						<div className={styles.opts}>
-							<label className={styles.remember}>
-								<input
-									className={styles.rememberBox}
-									type="checkbox"
-									checked={remember}
-									onChange={(e) => setRemember(e.target.checked)}
-								/>
-								<span>记住这个账号</span>
-							</label>
-						</div>
-
-						<button type="submit" className={styles.go} disabled={busy}>
-							{busy ? <span className={styles.spin} /> : null}
-							<span>{busy ? "正在登录…" : "登录"}</span>
-						</button>
-					</form>
-
-					<div className={styles.oauth}>
-						<span className={styles.orText}>或扫码登录</span>
-						<div className={styles.oauthRow}>
-							{PROVIDER_ORDER.map((p) => {
-								const meta = PROVIDERS[p];
-								const bound = binds[p];
-								return (
-									<button
-										key={p}
-										type="button"
-										className={styles.oauthBtn}
-										style={{ "--pro": meta.color } as CSSProperties}
-										title={bound ? `已绑定 ${bound}，点击重新绑定` : `${meta.name}扫码登录`}
-										aria-label={`${meta.name}扫码登录`}
-										data-bound={bound ? "1" : "0"}
-										onClick={() => openQr(p)}
-									>
-										<span className={styles.oauthIcon}>
-											<ProviderGlyph provider={p} />
-										</span>
-										<span className={styles.oauthName}>{meta.name}</span>
-									</button>
-								);
-							})}
-						</div>
-					</div>
-
-					<p className={styles.alt}>
-						<span>还没有账号？</span>
+					<main className={styles.pane}>
 						<button
 							type="button"
-							className={styles.register}
-							onClick={() => {
-								void window.electronAPI?.openExternalUrl?.(REGISTER_URL);
+							className={styles.close}
+							aria-label="稍后再说"
+							onClick={closeCard}
+						>
+							<IconClose />
+						</button>
+
+						<p className={styles.eyebrow}>WORKSPACE · 录课工作台</p>
+						<h1 id="wybLoginTitle" className={styles.title}>
+							登录
+						</h1>
+						<p className={styles.sub}>用网页端同一个账号进入录课工作台</p>
+
+						<form
+							className={styles.form}
+							noValidate
+							onSubmit={(e) => {
+								e.preventDefault();
+								void submit();
 							}}
 						>
-							去网页端注册 ›
-						</button>
-					</p>
-					<p className={styles.trust}>
-						<IconInfo />
-						<span>登录后自动读取网站后台配置的 AI 接口与会员权益</span>
-					</p>
-
-					<div className={styles.foot}>
-						<span className={styles.online}>
-							<span className={styles.dot} />
-							在线验证
-						</span>
-						<span>© 2026 无忧录课</span>
-					</div>
-				</main>
-
-				{qrProvider ? (
-					<div
-						className={styles.qrMask}
-						role="presentation"
-						onMouseDown={(e) => {
-							if (e.target === e.currentTarget && !qrBusy) setQrProvider(null);
-						}}
-					>
-						<div
-							className={styles.qrCard}
-							role="dialog"
-							aria-modal="true"
-							aria-label={`${PROVIDERS[qrProvider].name}扫码登录`}
-							style={{ "--pro": PROVIDERS[qrProvider].color } as CSSProperties}
-						>
-							<button
-								type="button"
-								className={styles.qrClose}
-								aria-label="关闭扫码"
-								onClick={() => {
-									if (!qrBusy) setQrProvider(null);
-								}}
-							>
-								<IconClose />
-							</button>
-
-							<div className={styles.qrHead}>
-								<span className={styles.qrBadge}>
-									<ProviderGlyph provider={qrProvider} />
-								</span>
-								<b>{PROVIDERS[qrProvider].name}扫码登录</b>
+							<div className={styles.field}>
+								<label className={styles.label} htmlFor="wybLoginEmail">
+									邮箱
+								</label>
+								<div className={styles.box}>
+									<input
+										id="wybLoginEmail"
+										ref={emailRef}
+										className={styles.input}
+										type="email"
+										autoComplete="username"
+										placeholder="you@example.com"
+										value={email}
+										onChange={(e) => setEmail(e.target.value)}
+									/>
+								</div>
 							</div>
 
-							<p className={styles.qrLead}>
-								{qrStage === "scan"
-									? `使用${PROVIDERS[qrProvider].name}扫一扫，首次扫码会引导绑定无忧备课通账号。`
-									: `已识别${PROVIDERS[qrProvider].name}账号，请绑定无忧备课通账号完成登录。`}
-							</p>
-
-							{qrStage === "scan" ? (
-								<>
-									<div className={styles.qrBox}>
-										<QrArt provider={qrProvider} />
-									</div>
-									<p className={styles.qrTip}>
-										<span className={styles.qrDot} />
-										二维码为示意图形，点下方按钮继续
+							<div className={styles.field}>
+								<label className={styles.label} htmlFor="wybLoginPwd">
+									密码
+								</label>
+								<div className={styles.box}>
+									<input
+										id="wybLoginPwd"
+										className={`${styles.input} ${styles.inputEye} ${error ? styles.inputBad : ""}`}
+										type={reveal ? "text" : "password"}
+										autoComplete="current-password"
+										placeholder="输入密码"
+										value={password}
+										onChange={(e) => setPassword(e.target.value)}
+									/>
+									<button
+										type="button"
+										className={styles.eye}
+										aria-label={reveal ? "隐藏密码" : "显示密码"}
+										title={reveal ? "隐藏密码" : "显示密码"}
+										onClick={() => setReveal((v) => !v)}
+									>
+										<IconEye open={reveal} />
+									</button>
+								</div>
+								{error ? (
+									<p className={styles.err} role="alert">
+										<IconInfo />
+										<span>{error}</span>
 									</p>
-									<div className={styles.qrActs}>
+								) : null}
+							</div>
+
+							<div className={styles.opts}>
+								<label className={styles.remember}>
+									<input
+										className={styles.rememberBox}
+										type="checkbox"
+										checked={remember}
+										onChange={(e) => setRemember(e.target.checked)}
+									/>
+									<span>记住这个账号</span>
+								</label>
+							</div>
+
+							<button type="submit" className={styles.go} disabled={busy}>
+								{busy ? <span className={styles.spin} /> : null}
+								<span>{busy ? "正在登录…" : "登录"}</span>
+							</button>
+						</form>
+
+						<div className={styles.oauth}>
+							<span className={styles.orText}>或扫码登录</span>
+							<div className={styles.oauthRow}>
+								{PROVIDER_ORDER.map((p) => {
+									const meta = PROVIDERS[p];
+									const bound = binds[p];
+									return (
 										<button
+											key={p}
 											type="button"
-											className={styles.qrPrimary}
-											onClick={() => setQrStage("bind")}
+											className={styles.oauthBtn}
+											style={{ "--pro": meta.color } as CSSProperties}
+											title={bound ? `已绑定 ${bound}，点击重新绑定` : `${meta.name}扫码登录`}
+											aria-label={`${meta.name}扫码登录`}
+											data-bound={bound ? "1" : "0"}
+											onClick={() => openQr(p)}
 										>
-											模拟扫码完成
+											<span className={styles.oauthIcon}>
+												<ProviderGlyph provider={p} />
+											</span>
+											<span className={styles.oauthName}>{meta.name}</span>
 										</button>
-										<button
-											type="button"
-											className={styles.qrGhost}
-											onClick={() => setQrProvider(null)}
-										>
-											取消
-										</button>
-									</div>
-								</>
-							) : (
-								<form
-									className={styles.qrForm}
-									noValidate
-									onSubmit={(e) => {
-										e.preventDefault();
-										void bindAndLogin();
+									);
+								})}
+							</div>
+						</div>
+
+						<p className={styles.alt}>
+							<span>还没有账号？</span>
+							<button
+								type="button"
+								className={styles.register}
+								onClick={() => {
+									void window.electronAPI?.openExternalUrl?.(REGISTER_URL);
+								}}
+							>
+								去网页端注册 ›
+							</button>
+						</p>
+						<p className={styles.trust}>
+							<IconInfo />
+							<span>登录后自动读取网站后台配置的 AI 接口与会员权益</span>
+						</p>
+
+						<div className={styles.foot}>
+							<span className={styles.online}>
+								<span className={styles.dot} />
+								在线验证
+							</span>
+							<span>© 2026 无忧录课</span>
+						</div>
+					</main>
+
+					{qrProvider ? (
+						<div
+							className={styles.qrMask}
+							role="presentation"
+							onMouseDown={(e) => {
+								if (e.target === e.currentTarget && !qrBusy) setQrProvider(null);
+							}}
+						>
+							<div
+								className={styles.qrCard}
+								role="dialog"
+								aria-modal="true"
+								aria-label={`${PROVIDERS[qrProvider].name}扫码登录`}
+								style={{ "--pro": PROVIDERS[qrProvider].color } as CSSProperties}
+							>
+								<button
+									type="button"
+									className={styles.qrClose}
+									aria-label="关闭扫码"
+									onClick={() => {
+										if (!qrBusy) setQrProvider(null);
 									}}
 								>
-									<div className={styles.field}>
-										<label className={styles.label} htmlFor="wybQrEmail">
-											无忧备课通账号
-										</label>
-										<div className={styles.box}>
-											<input
-												id="wybQrEmail"
-												className={styles.input}
-												type="email"
-												autoComplete="username"
-												placeholder="you@example.com"
-												value={qrEmail}
-												onChange={(e) => {
-													setQrEmail(e.target.value);
-													setQrError("");
-												}}
-											/>
+									<IconClose />
+								</button>
+
+								<div className={styles.qrHead}>
+									<span className={styles.qrBadge}>
+										<ProviderGlyph provider={qrProvider} />
+									</span>
+									<b>{PROVIDERS[qrProvider].name}扫码登录</b>
+								</div>
+
+								<p className={styles.qrLead}>
+									{qrStage === "scan"
+										? `使用${PROVIDERS[qrProvider].name}扫一扫，首次扫码会引导绑定无忧备课通账号。`
+										: `已识别${PROVIDERS[qrProvider].name}账号，请绑定无忧备课通账号完成登录。`}
+								</p>
+
+								{qrStage === "scan" ? (
+									<>
+										<div className={styles.qrBox}>
+											<QrArt provider={qrProvider} />
 										</div>
-									</div>
-									<div className={styles.field}>
-										<label className={styles.label} htmlFor="wybQrPwd">
-											密码
-										</label>
-										<div className={styles.box}>
-											<input
-												id="wybQrPwd"
-												className={`${styles.input} ${qrError ? styles.inputBad : ""}`}
-												type="password"
-												autoComplete="current-password"
-												placeholder="输入密码完成绑定"
-												value={qrPassword}
-												onChange={(e) => {
-													setQrPassword(e.target.value);
-													setQrError("");
-												}}
-											/>
+										<p className={styles.qrTip}>
+											<span className={styles.qrDot} />
+											二维码为示意图形，点下方按钮继续
+										</p>
+										<div className={styles.qrActs}>
+											<button
+												type="button"
+												className={styles.qrPrimary}
+												onClick={() => setQrStage("bind")}
+											>
+												模拟扫码完成
+											</button>
+											<button
+												type="button"
+												className={styles.qrGhost}
+												onClick={() => setQrProvider(null)}
+											>
+												取消
+											</button>
 										</div>
-										{qrError ? (
-											<p className={styles.err} role="alert">
-												<IconInfo />
-												<span>{qrError}</span>
-											</p>
-										) : null}
-									</div>
-									<button type="submit" className={styles.qrPrimary} disabled={qrBusy}>
-										{qrBusy ? <span className={styles.spin} /> : null}
-										<span>{qrBusy ? "正在绑定…" : "绑定并登录"}</span>
-									</button>
-									<p className={styles.qrNote}>
-										绑定后本机会记住这个账号，下次可直接用
-										{PROVIDERS[qrProvider].name}扫码进入；网页端账号与密码不受影响。
-									</p>
-								</form>
-							)}
+									</>
+								) : (
+									<form
+										className={styles.qrForm}
+										noValidate
+										onSubmit={(e) => {
+											e.preventDefault();
+											void bindAndLogin();
+										}}
+									>
+										<div className={styles.field}>
+											<label className={styles.label} htmlFor="wybQrEmail">
+												无忧备课通账号
+											</label>
+											<div className={styles.box}>
+												<input
+													id="wybQrEmail"
+													className={styles.input}
+													type="email"
+													autoComplete="username"
+													placeholder="you@example.com"
+													value={qrEmail}
+													onChange={(e) => {
+														setQrEmail(e.target.value);
+														setQrError("");
+													}}
+												/>
+											</div>
+										</div>
+										<div className={styles.field}>
+											<label className={styles.label} htmlFor="wybQrPwd">
+												密码
+											</label>
+											<div className={styles.box}>
+												<input
+													id="wybQrPwd"
+													className={`${styles.input} ${qrError ? styles.inputBad : ""}`}
+													type="password"
+													autoComplete="current-password"
+													placeholder="输入密码完成绑定"
+													value={qrPassword}
+													onChange={(e) => {
+														setQrPassword(e.target.value);
+														setQrError("");
+													}}
+												/>
+											</div>
+											{qrError ? (
+												<p className={styles.err} role="alert">
+													<IconInfo />
+													<span>{qrError}</span>
+												</p>
+											) : null}
+										</div>
+										<button type="submit" className={styles.qrPrimary} disabled={qrBusy}>
+											{qrBusy ? <span className={styles.spin} /> : null}
+											<span>{qrBusy ? "正在绑定…" : "绑定并登录"}</span>
+										</button>
+										<p className={styles.qrNote}>
+											绑定后本机会记住这个账号，下次可直接用
+											{PROVIDERS[qrProvider].name}扫码进入；网页端账号与密码不受影响。
+										</p>
+									</form>
+								)}
+							</div>
 						</div>
-					</div>
-				) : null}
+					) : null}
+				</div>
 			</div>
-		</div>
+			{ashOverlay}
+		</>
 	);
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import styles from "./FeedbackDialog.module.css";
+import { useAshDismiss } from "./useAshDismiss";
 
 /* 问题反馈卡（2026-12-28）
  *
@@ -87,6 +88,9 @@ export function FeedbackDialog() {
 	const [error, setError] = useState("");
 	const [done, setDone] = useState<number | null>(null);
 	const fileRef = useRef<HTMLInputElement>(null);
+	const cardRef = useRef<HTMLDivElement>(null);
+	// 关卡片走化灰：先冻结这一帧，再让卡片碎成灰屑被风吹走，播完才卸载
+	const { dismiss, dismissing, overlay } = useAshDismiss(cardRef, () => setOpen(false));
 
 	useEffect(() => {
 		const onRequest = () => {
@@ -113,7 +117,7 @@ export function FeedbackDialog() {
 			if (!cancelled && a?.email) setContact((prev) => prev || a.email || "");
 		});
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape" && !busy) setOpen(false);
+			if (e.key === "Escape" && !busy) dismiss();
 		};
 		document.addEventListener("keydown", onKey);
 		return () => {
@@ -176,13 +180,19 @@ export function FeedbackDialog() {
 
 	return (
 		<div
-			className={styles.mask}
+			className={dismissing ? `${styles.mask} ${styles.ashing}` : styles.mask}
 			role="presentation"
 			onMouseDown={(e) => {
-				if (e.target === e.currentTarget && !busy) setOpen(false);
+				if (e.target === e.currentTarget && !busy) dismiss();
 			}}
 		>
-			<div className={styles.card} role="dialog" aria-modal="true" aria-label="问题反馈">
+			<div
+				ref={cardRef}
+				className={dismissing ? `${styles.card} ${styles.ashingCard}` : styles.card}
+				role="dialog"
+				aria-modal="true"
+				aria-label="问题反馈"
+			>
 				<div className={styles.head}>
 					<div>
 						<h2 className={styles.title}>问题反馈</h2>
@@ -194,7 +204,7 @@ export function FeedbackDialog() {
 						type="button"
 						className={styles.close}
 						aria-label="关闭"
-						onClick={() => !busy && setOpen(false)}
+						onClick={() => !busy && dismiss()}
 					>
 						<IconClose />
 					</button>
@@ -208,7 +218,7 @@ export function FeedbackDialog() {
 							编号 #{done}。文字、截图和日志都已经送到后台，处理进展会记在后台的「问题反馈」里。
 						</p>
 						<div className={styles.footer}>
-							<button type="button" className={styles.ghost} onClick={() => setOpen(false)}>
+							<button type="button" className={styles.ghost} onClick={dismiss}>
 								关闭
 							</button>
 							<button
@@ -349,12 +359,7 @@ export function FeedbackDialog() {
 							<span className={styles.tip}>
 								提交内容只用于排查问题；日志不含录制视频与课件内容。
 							</span>
-							<button
-								type="button"
-								className={styles.ghost}
-								disabled={busy}
-								onClick={() => setOpen(false)}
-							>
+							<button type="button" className={styles.ghost} disabled={busy} onClick={dismiss}>
 								取消
 							</button>
 							<button type="button" className={styles.primary} disabled={busy} onClick={submit}>
@@ -364,6 +369,7 @@ export function FeedbackDialog() {
 					</>
 				)}
 			</div>
+			{overlay}
 		</div>
 	);
 }

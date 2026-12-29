@@ -68,6 +68,13 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	copyToClipboard: (text: string) =>
 		ipcRenderer.invoke("clipboard:write-text", text) as Promise<void>,
 
+	// One frozen frame of the window region a dialog occupies, as a PNG data URL — the raw
+	// material for the "turn to dust" dialog transition (see ashDissolve.ts in the renderer).
+	// Empty string when the window is gone or the capture failed; callers must fall back to
+	// closing the dialog without the effect.
+	captureRect: (rect: { x: number; y: number; width: number; height: number }) =>
+		ipcRenderer.invoke("capture-rect", rect) as Promise<string>,
+
 	// --- Native export encoder -------------------------------------------------
 	// The renderer composites and extracts frames but cannot spawn ffmpeg (it is
 	// sandboxed, deliberately), so frames cross to main and it feeds ffmpeg's

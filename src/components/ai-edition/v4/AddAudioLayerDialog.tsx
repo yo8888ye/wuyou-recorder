@@ -19,6 +19,7 @@ import type { AxcutAsset } from "@/lib/ai-edition/schema";
 import { useProjectStore } from "@/lib/ai-edition/store/projectStore";
 import { probeAudioDuration } from "@/lib/ai-edition/timeline/duration";
 import styles from "./EditorShellV4.module.css";
+import { useAshDismiss } from "./useAshDismiss";
 
 const RECORDER_MIME_PREFERENCES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
 
@@ -63,6 +64,9 @@ export function AddAudioLayerDialog({
 }) {
 	const t = useScopedT("timeline");
 	const tc = useScopedT("common");
+	const barRef = useRef<HTMLDivElement>(null);
+	// 关这条工具条也走化灰：录音中的取片先按原逻辑取消，播完才真正关闭
+	const { dismiss, dismissing, overlay } = useAshDismiss(barRef, onClose);
 	const [busy, setBusy] = useState(false);
 	const [resuming, setResuming] = useState(false);
 	const [recording, setRecording] = useState(false);
@@ -357,11 +361,11 @@ export function AddAudioLayerDialog({
 			if (e.key !== "Escape") return;
 			e.preventDefault();
 			if (recordingRef.current) cancelRecording();
-			onClose();
+			dismiss();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [open, cancelRecording, onClose]);
+	}, [open, cancelRecording, dismiss]);
 
 	if (!open) return null;
 
@@ -369,71 +373,81 @@ export function AddAudioLayerDialog({
 		// A toolbar, not a dialog: no backdrop, nothing dimmed, and the preview
 		// keeps playing behind it. `aria-live` so a screen reader hears the take
 		// start and stop without the focus trap a modal would impose.
-		<div className={styles.voiceoverBar} role="group" aria-label={t("audio.addVoiceover")}>
-			<span className={styles.voiceoverBarTitle}>
-				<strong>{t("audio.addVoiceover")}</strong>
-				<span>
-					{recording ? t(paused ? "audio.pausedHint" : "audio.recordingHint") : t("audio.subtitle")}
-				</span>
-			</span>
-			{recording ? (
-				<>
-					<span className={styles.voiceoverBarLive} aria-live="polite">
-						<span className={`${styles.voiceoverBarDot} ${paused ? "" : "animate-pulse"}`} />
-						{t(paused ? "audio.paused" : "audio.recording")} {elapsedSec.toFixed(1)}s
+		<>
+			<div
+				ref={barRef}
+				className={`${styles.voiceoverBar}${dismissing ? ` ${styles.ashBar}` : ""}`}
+				role="group"
+				aria-label={t("audio.addVoiceover")}
+			>
+				<span className={styles.voiceoverBarTitle}>
+					<strong>{t("audio.addVoiceover")}</strong>
+					<span>
+						{recording
+							? t(paused ? "audio.pausedHint" : "audio.recordingHint")
+							: t("audio.subtitle")}
 					</span>
-					<button
-						type="button"
-						onClick={paused ? () => void resumeRecording() : pauseRecording}
-						disabled={busy || resuming}
-						className={styles.voiceoverBarBtn}
-					>
-						{paused ? <Play size={16} /> : <Pause size={16} />}
-						{t(paused ? "audio.resume" : "audio.pause")}
-					</button>
-					<button
-						type="button"
-						onClick={stopRecording}
-						className={`${styles.voiceoverBarBtn} ${styles.voiceoverBarBtnDanger}`}
-					>
-						<StopCircle size={16} />
-						{t("audio.stop")}
-					</button>
-					<button
-						type="button"
-						onClick={() => {
-							cancelRecording();
-							onClose();
-						}}
-						className={styles.voiceoverBarBtn}
-					>
-						{tc("actions.cancel")}
-					</button>
-				</>
-			) : (
-				<>
-					<button
-						type="button"
-						onClick={() => void startRecording()}
-						className={styles.voiceoverBarBtn}
-					>
-						<Mic size={16} />
-						{t("audio.record")}
-					</button>
-					<button
-						type="button"
-						onClick={() => void importFile()}
-						disabled={busy}
-						className={styles.voiceoverBarBtn}
-					>
-						<Upload size={16} />
-						{t("audio.importFile")}
-					</button>
-					<button type="button" onClick={onClose} className={styles.voiceoverBarBtn}>
-						{tc("actions.close")}
-					</button>
-				</>
-			)}
-		</div>
+				</span>
+				{recording ? (
+					<>
+						<span className={styles.voiceoverBarLive} aria-live="polite">
+							<span className={`${styles.voiceoverBarDot} ${paused ? "" : "animate-pulse"}`} />
+							{t(paused ? "audio.paused" : "audio.recording")} {elapsedSec.toFixed(1)}s
+						</span>
+						<button
+							type="button"
+							onClick={paused ? () => void resumeRecording() : pauseRecording}
+							disabled={busy || resuming}
+							className={styles.voiceoverBarBtn}
+						>
+							{paused ? <Play size={16} /> : <Pause size={16} />}
+							{t(paused ? "audio.resume" : "audio.pause")}
+						</button>
+						<button
+							type="button"
+							onClick={stopRecording}
+							className={`${styles.voiceoverBarBtn} ${styles.voiceoverBarBtnDanger}`}
+						>
+							<StopCircle size={16} />
+							{t("audio.stop")}
+						</button>
+						<button
+							type="button"
+							onClick={() => {
+								cancelRecording();
+								dismiss();
+							}}
+							className={styles.voiceoverBarBtn}
+						>
+							{tc("actions.cancel")}
+						</button>
+					</>
+				) : (
+					<>
+						<button
+							type="button"
+							onClick={() => void startRecording()}
+							className={styles.voiceoverBarBtn}
+						>
+							<Mic size={16} />
+							{t("audio.record")}
+						</button>
+						<button
+							type="button"
+							onClick={() => void importFile()}
+							disabled={busy}
+							className={styles.voiceoverBarBtn}
+						>
+							<Upload size={16} />
+							{t("audio.importFile")}
+						</button>
+						<button type="button" onClick={dismiss} className={styles.voiceoverBarBtn}>
+							{tc("actions.close")}
+						</button>
+					</>
+				)}
+			</div>
+			{overlay}
+		</>
 	);
 }

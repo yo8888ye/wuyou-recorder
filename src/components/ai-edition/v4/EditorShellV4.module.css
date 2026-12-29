@@ -3320,3 +3320,8 @@
 	filter: brightness(0) invert(1);
 	opacity: 1;
 }
+
+/* 化灰播放期间：这条工具条的像素已经由灰烬层接管，本体让开，避免双层重影 */
+.ashBar {
+	opacity: 0;
+}

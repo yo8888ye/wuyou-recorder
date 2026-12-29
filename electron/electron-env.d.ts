@@ -33,6 +33,14 @@ interface Window {
 		 *  navigator.clipboard.writeText, so Copy message crosses to main's
 		 *  clipboard module. Optional: shim/web contexts have no bridge. */
 		copyToClipboard?: (text: string) => Promise<void>;
+		/** Frozen frame of a window region (DIP/CSS px rect) as a PNG data URL. Backs the
+		 *  dialog "turn to dust" transition; returns "" when it can't capture. */
+		captureRect?: (rect: {
+			x: number;
+			y: number;
+			width: number;
+			height: number;
+		}) => Promise<string>;
 		/** Native (D3D) export progress — frames encoded so far, pushed at ~10 Hz max while
 		 *  `compositor.export`/`compositor.exportMulti` runs. Distinct from `exportOnFrameAck`,
 		 *  the OLD web/CPU pipeline's per-frame ack, not a progress signal. */

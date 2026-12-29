@@ -342,3 +342,14 @@
 		flex: 1 0 100%;
 	}
 }
+
+/* 化灰播放期间：像素交给灰烬层，遮罩与卡片让开，避免双层重影 */
+.ashing {
+	background: transparent;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	transition: none;
+}
+.ashingCard {
+	opacity: 0;
+}
