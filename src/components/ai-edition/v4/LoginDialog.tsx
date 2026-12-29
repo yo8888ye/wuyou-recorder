@@ -1021,18 +1021,22 @@ function runParticleMorph({
 	const particles = Array.from({ length: count }, (_, i) => {
 		const s = src[i % src.length];
 		const t = dst[i % dst.length];
-		// 散开落点：一部分朝整栏外缘飞，一部分直接散到整栏任意位置，
-		// 两路混在一起，粒子云才会铺满左栏四周而不是只糊在插图附近
-		const reach = Math.max(w, h) * 1.18;
-		const clampX = (v: number) => Math.min(w - 3, Math.max(3, v));
-		const clampY = (v: number) => Math.min(h - 3, Math.max(3, v));
-		const outward = Math.atan2(s.y - h / 2, s.x - w / 2);
-		const outAng = outward + (Math.random() - 0.5) * 2.3;
-		const outRad = reach * (0.22 + Math.random() ** 0.75 * 1.02);
-		const outWide = Math.random() < 0.52;
-		const inAng = Math.random() * Math.PI * 2;
-		const inRad = reach * (0.22 + Math.random() ** 0.75 * 1.02);
-		const inWide = Math.random() < 0.52;
+		// 散开落点 / 收拢起点：七成粒子均匀铺在圆内，三成继续向外溢、靠既有 edgeFade
+		// 在边界自然淡掉。这样粒子云四周是参差渐隐的，不会出现一条整齐清晰的圆边；
+		// 也不再像旧版那样把出界的坐标 clamp 回 3px 边上，四角堆成一团
+		const ecx = w / 2;
+		const ecy = h / 2;
+		const erx = w * 0.47;
+		const ery = h * 0.47;
+		const scatterPoint = (): [number, number] => {
+			const th = Math.random() * Math.PI * 2;
+			// 径向也别太均匀：约三成留在中近处，六成多冲到边缘或画外靠淡出消散，
+			// 云的外沿因此是稀的、参差的，不会看出一个规整圆盘
+			const r = Math.random() < 0.34 ? Math.sqrt(Math.random()) * 0.6 : 0.55 + Math.random() * 1.05;
+			return [ecx + Math.cos(th) * erx * r, ecy + Math.sin(th) * ery * r];
+		};
+		const [bx, by] = scatterPoint();
+		const [ix, iy] = scatterPoint();
 		return {
 			// 旧点位置（散开头）与新点位置（收拢尾）
 			sx: s.x,
@@ -1040,17 +1044,24 @@ function runParticleMorph({
 			tx: t.x,
 			ty: t.y,
 			// 散开时的落点、收拢时的起点
-			bx: outWide ? clampX(Math.random() * w) : clampX(s.x + Math.cos(outAng) * outRad),
-			by: outWide ? clampY(Math.random() * h) : clampY(s.y + Math.sin(outAng) * outRad),
-			ix: inWide ? clampX(Math.random() * w) : clampX(t.x + Math.cos(inAng) * inRad),
-			iy: inWide ? clampY(Math.random() * h) : clampY(t.y + Math.sin(inAng) * inRad),
+			bx,
+			by,
+			ix,
+			iy,
 			// 收拢时的弧线控制点，带一点横向漂移，避免收得太直
-			cx: (t.x + t.x + Math.cos(inAng) * inRad) / 2 + (Math.random() - 0.5) * 60,
-			cy: (t.y + t.y + Math.sin(inAng) * inRad) / 2 + (Math.random() - 0.5) * 60,
+			cx: (t.x + ix) / 2 + (Math.random() - 0.5) * 60,
+			cy: (t.y + iy) / 2 + (Math.random() - 0.5) * 60,
 			c0: [s.r, s.g, s.b],
 			c1: [t.r, t.g, t.b],
 			size: 0.62 + Math.random() * 0.72,
 			dDelay: Math.random() ** 1.3 * 180,
+			// 散开速度不统一：一部分粒子猛地冲出去急停（0.38 倍时长），
+			// 另一部分拖到段落末尾才飘到位（1 倍时长），整片云有先有后才像真散开
+			dDur: 0.5 + Math.random() * 0.5,
+			dEase:
+				Math.random() < 0.55
+					? (k: number) => 1 - (1 - k) ** 3 // 冲出去、急停
+					: (k: number) => -(Math.cos(Math.PI * k) - 1) / 2, // 慢慢飘
 			aDelay: Math.random() ** 1.2 * 150,
 			jit: (Math.random() - 0.5) * 7,
 			twist: (Math.random() - 0.5) * 0.9,
@@ -1061,7 +1072,6 @@ function runParticleMorph({
 	let revealed = false;
 	const t0 = performance.now();
 	const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
-	const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
 	const clamp01 = (v: number) => Math.min(Math.max(v, 0), 1);
 	// 粒子飘到画布边缘前先淡出，避免飞出边界时被硬切一刀
 	const edgeFade = (x: number, y: number) => {
@@ -1083,10 +1093,10 @@ function runParticleMorph({
 		if (t < DISS_MS) {
 			// 第一段：旧内容整体向外散开并彻底淡尽（收尾时 alpha 归零，画面上什么都没有）
 			for (const q of particles) {
-				const k = easeInOutSine(clamp01((t - q.dDelay) / (DISS_MS - q.dDelay)));
+				const k = q.dEase(clamp01((t - q.dDelay) / ((DISS_MS - q.dDelay) * q.dDur)));
 				const px = q.sx + (q.bx - q.sx) * k;
 				const py = q.sy + (q.by - q.sy) * k;
-				const alpha = Math.min(1, (1 - k) * 6) ** 0.85 * edgeFade(px, py);
+				const alpha = Math.min(1, (1 - k) * 4) ** 0.85 * edgeFade(px, py);
 				if (alpha <= 0.004) continue;
 				ctx.fillStyle = `rgba(${q.c0[0]},${q.c0[1]},${q.c0[2]},${alpha})`;
 				ctx.beginPath();
