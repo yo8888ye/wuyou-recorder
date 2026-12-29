@@ -763,9 +763,10 @@ export function LoginDialog() {
  * 旧点先向外散开，再沿弧线收进新点，落定时颜色已经换好，随即放出真图。 */
 type Pt = { x: number; y: number; r: number; g: number; b: number };
 
-// 三段式：旧内容完全散尽 → 空场停顿 → 新内容从外部收拢成形
+// 三段式：旧内容散成铺满整卡的稀云 → 不停顿 → 稀云直接收拢成新内容
+// （中间不留空场：散开的云始终覆盖全卡，随后从满卡各处往新内容收）
 const DISS_MS = 1250;
-const GAP_MS = 100;
+const GAP_MS = 0;
 const ASSEM_MS = 2100;
 const MORPH_MS = DISS_MS + GAP_MS + ASSEM_MS;
 const ART_STEP = 2;
@@ -1021,22 +1022,19 @@ function runParticleMorph({
 	const particles = Array.from({ length: count }, (_, i) => {
 		const s = src[i % src.length];
 		const t = dst[i % dst.length];
-		// 散开落点 / 收拢起点：七成粒子均匀铺在圆内，三成继续向外溢、靠既有 edgeFade
-		// 在边界自然淡掉。这样粒子云四周是参差渐隐的，不会出现一条整齐清晰的圆边；
-		// 也不再像旧版那样把出界的坐标 clamp 回 3px 边上，四角堆成一团
-		const ecx = w / 2;
-		const ecy = h / 2;
-		const erx = w * 0.47;
-		const ery = h * 0.47;
-		const scatterPoint = (): [number, number] => {
-			const th = Math.random() * Math.PI * 2;
-			// 径向也别太均匀：约三成留在中近处，六成多冲到边缘或画外靠淡出消散，
-			// 云的外沿因此是稀的、参差的，不会看出一个规整圆盘
-			const r = Math.random() < 0.34 ? Math.sqrt(Math.random()) * 0.6 : 0.55 + Math.random() * 1.05;
-			return [ecx + Math.cos(th) * erx * r, ecy + Math.sin(th) * ery * r];
-		};
+		// 散开落点 / 收拢起点：整块画面里随手撒（含中心、四角），四周留 5% 的边靠
+		// edgeFade 淡掉。用极坐标/椭圆采样会留下一个圆形包络——散开后中间空出一个洞、
+		// 收拢时又像整圈一起往里缩，所以这里改成矩形全域均匀 + 每点各自为政
+		const mgx = w * 0.05;
+		const mgy = h * 0.05;
+		const scatterPoint = (): [number, number] => [
+			mgx + Math.random() * (w - mgx * 2),
+			mgy + Math.random() * (h - mgy * 2),
+		];
 		const [bx, by] = scatterPoint();
-		const [ix, iy] = scatterPoint();
+		// 收拢就从它自己散到的地方开始收（粒子云始终铺在卡上，不会先散空再冒出来）
+		const ix = bx;
+		const iy = by;
 		return {
 			// 旧点位置（散开头）与新点位置（收拢尾）
 			sx: s.x,
@@ -1048,20 +1046,23 @@ function runParticleMorph({
 			by,
 			ix,
 			iy,
+			// 散开也走一条带侧向偏移的弧线，粒子是飘出去的不是直线射出去
+			qx: (s.x + bx) / 2 + (Math.random() - 0.5) * w * 0.3,
+			qy: (s.y + by) / 2 + (Math.random() - 0.5) * h * 0.3,
 			// 收拢时的弧线控制点，带一点横向漂移，避免收得太直
 			cx: (t.x + ix) / 2 + (Math.random() - 0.5) * 60,
 			cy: (t.y + iy) / 2 + (Math.random() - 0.5) * 60,
 			c0: [s.r, s.g, s.b],
 			c1: [t.r, t.g, t.b],
 			size: 0.62 + Math.random() * 0.72,
-			dDelay: Math.random() ** 1.3 * 180,
+			dDelay: Math.random() ** 1.3 * 300,
 			// 散开速度不统一：一部分粒子猛地冲出去急停（0.38 倍时长），
 			// 另一部分拖到段落末尾才飘到位（1 倍时长），整片云有先有后才像真散开
-			dDur: 0.5 + Math.random() * 0.5,
+			dDur: 0.45 + Math.random() * 0.7,
 			dEase:
-				Math.random() < 0.55
-					? (k: number) => 1 - (1 - k) ** 3 // 冲出去、急停
-					: (k: number) => -(Math.cos(Math.PI * k) - 1) / 2, // 慢慢飘
+				Math.random() < 0.35
+					? (k: number) => 1 - (1 - k) ** 2 // 快一点出去、柔收
+					: (k: number) => Math.sin((k * Math.PI) / 2), // 缓缓飘出
 			aDelay: Math.random() ** 1.2 * 150,
 			jit: (Math.random() - 0.5) * 7,
 			twist: (Math.random() - 0.5) * 0.9,
@@ -1094,13 +1095,15 @@ function runParticleMorph({
 			// 第一段：旧内容整体向外散开并彻底淡尽（收尾时 alpha 归零，画面上什么都没有）
 			for (const q of particles) {
 				const k = q.dEase(clamp01((t - q.dDelay) / ((DISS_MS - q.dDelay) * q.dDur)));
-				const px = q.sx + (q.bx - q.sx) * k;
-				const py = q.sy + (q.by - q.sy) * k;
-				const alpha = Math.min(1, (1 - k) * 4) ** 0.85 * edgeFade(px, py);
+				const inv = 1 - k;
+				const px = inv * inv * q.sx + 2 * inv * k * q.qx + k * k * q.bx;
+				const py = inv * inv * q.sy + 2 * inv * k * q.qy + k * k * q.by;
+				// 边散边变淡，但始终留一层满卡稀云（最淡 0.5 上下），散开之后不留空白
+				const alpha = (0.92 - 0.36 * k) ** 0.9 * edgeFade(px, py);
 				if (alpha <= 0.004) continue;
 				ctx.fillStyle = `rgba(${q.c0[0]},${q.c0[1]},${q.c0[2]},${alpha})`;
 				ctx.beginPath();
-				ctx.arc(px, py, q.size * (1 - 0.35 * k), 0, Math.PI * 2);
+				ctx.arc(px, py, q.size * (1 - 0.15 * k), 0, Math.PI * 2);
 				ctx.fill();
 			}
 		} else if (t >= DISS_MS + GAP_MS) {
@@ -1119,7 +1122,8 @@ function runParticleMorph({
 					2 * inv * k * q.cy +
 					k * k * q.ty +
 					q.jit * Math.cos(k * Math.PI * 2.6) * inv;
-				const alpha = clamp01(seg / 200) ** 0.6 * edgeFade(x, y);
+				// 开头接住散开段末尾的浓度，云连续变实，中间没有空场
+				const alpha = (0.56 + 0.44 * clamp01(seg / 160)) * edgeFade(x, y);
 				if (alpha <= 0.004) continue;
 				ctx.fillStyle = `rgba(${q.c1[0]},${q.c1[1]},${q.c1[2]},${alpha})`;
 				ctx.beginPath();
@@ -1128,7 +1132,7 @@ function runParticleMorph({
 				ctx.fill();
 			}
 		}
-		// 中间 DISS_MS ~ DISS_MS+GAP_MS 只留很短的空白：散尽后几乎立刻从外部收新的进来
+		// 不再留空场：散开的稀云一直铺在卡上，到点后直接由同一批点往新内容收
 
 		if (t < MORPH_MS) {
 			requestAnimationFrame(frame);
