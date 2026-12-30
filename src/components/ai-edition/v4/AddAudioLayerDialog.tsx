@@ -11,7 +11,7 @@
 // selection) is the caller's job, exactly like the other add* flows.
 
 import { Mic, Pause, Play, StopCircle, Upload } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { toFileUrl } from "@/components/video-editor/projectPersistence";
 import { useScopedT } from "@/contexts/I18nContext";
@@ -66,15 +66,7 @@ export function AddAudioLayerDialog({
 	const tc = useScopedT("common");
 	const barRef = useRef<HTMLDivElement>(null);
 	// 关这条工具条也走化灰：录音中的取片先按原逻辑取消，播完才真正关闭
-	const { dismiss, dismissing, overlay, startIntro, collecting, introOverlay } = useAshDismiss(
-		barRef,
-		onClose,
-		{ intro: true },
-	);
-	// 打开时反过来：灰屑从风里聚拢成这条配音栏
-	useLayoutEffect(() => {
-		if (open) startIntro();
-	}, [open, startIntro]);
+	const { dismiss, dismissing, overlay } = useAshDismiss(barRef, onClose);
 	const [busy, setBusy] = useState(false);
 	const [resuming, setResuming] = useState(false);
 	const [recording, setRecording] = useState(false);
@@ -384,9 +376,7 @@ export function AddAudioLayerDialog({
 		<>
 			<div
 				ref={barRef}
-				className={`${styles.voiceoverBar}${dismissing ? ` ${styles.ashBar}` : ""}${
-					collecting ? ` ${styles.gatheringBar}` : ""
-				}`}
+				className={`${styles.voiceoverBar}${dismissing ? ` ${styles.ashBar}` : ""}`}
 				role="group"
 				aria-label={t("audio.addVoiceover")}
 			>
@@ -458,7 +448,6 @@ export function AddAudioLayerDialog({
 				)}
 			</div>
 			{overlay}
-			{introOverlay}
 		</>
 	);
 }

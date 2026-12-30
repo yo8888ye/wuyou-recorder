@@ -8,7 +8,6 @@ import {
 	useContext,
 	useEffect,
 	useId,
-	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
@@ -103,11 +102,7 @@ export function ModalShell({
 		after?.();
 		onClose();
 	}, [onClose]);
-	const { dismiss, dismissing, overlay, startIntro, collecting, introOverlay } = useAshDismiss(
-		cardRef,
-		closeAfterAsh,
-		{ intro: true },
-	);
+	const { dismiss, dismissing, overlay } = useAshDismiss(cardRef, closeAfterAsh);
 	const closeWith = useCallback(
 		(after?: () => void) => {
 			if (after) afterCloseRef.current = after;
@@ -115,9 +110,6 @@ export function ModalShell({
 		},
 		[dismiss],
 	);
-	useLayoutEffect(() => {
-		if (open) startIntro();
-	}, [open, startIntro]);
 	useEscape(open && closeOnEscape, dismiss);
 	// Move focus into the dialog as it opens, and hand it back to whatever had it when the
 	// dialog goes. The app menu closes without restoring focus to its trigger — right for a
@@ -160,7 +152,7 @@ export function ModalShell({
 					ref={cardRef}
 					className={`${styles.modalCard} ${wide ? styles.wide : ""}${
 						dismissing ? ` ${styles.ashingCard}` : ""
-					}${collecting ? ` ${styles.gatheringCard}` : ""}`}
+					}`}
 				>
 					<header className={styles.modalHead}>
 						<div>
@@ -181,7 +173,6 @@ export function ModalShell({
 					{footer ? <footer className={styles.modalFoot}>{footer}</footer> : null}
 				</div>
 				{overlay}
-				{introOverlay}
 			</div>
 		</ModalDismissContext.Provider>
 	);

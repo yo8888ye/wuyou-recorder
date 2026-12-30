@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "./LoginDialog.module.css";
 import { LOGIN_SCENES } from "./LoginScenes";
 import { useAshDismiss } from "./useAshDismiss";
@@ -213,14 +213,8 @@ export function LoginDialog() {
 		dismiss: closeCard,
 		dismissing,
 		overlay: ashOverlay,
-		startIntro,
-		collecting,
-		introOverlay,
-	} = useAshDismiss(cardRef, () => setOpen(false), { intro: true });
-	// 打开那一帧就把真卡藏起来（layout 阶段，早于绘制），才不会先闪出白卡再长出灰
-	useLayoutEffect(() => {
-		if (open) startIntro();
-	}, [open, startIntro]);
+	} = useAshDismiss(cardRef, () => setOpen(false));
+
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
 	const [reveal, setReveal] = useState(false);
@@ -435,9 +429,7 @@ export function LoginDialog() {
 			>
 				<div
 					ref={cardRef}
-					className={`${styles.card}${dismissing ? ` ${styles.ashingCard}` : ""}${
-						collecting ? ` ${styles.gatheringCard}` : ""
-					}`}
+					className={`${styles.card}${dismissing ? ` ${styles.ashingCard}` : ""}`}
 					role="dialog"
 					aria-modal="true"
 					aria-labelledby="wybLoginTitle"
@@ -780,7 +772,6 @@ export function LoginDialog() {
 				</div>
 			</div>
 			{ashOverlay}
-			{introOverlay}
 		</>
 	);
 }
