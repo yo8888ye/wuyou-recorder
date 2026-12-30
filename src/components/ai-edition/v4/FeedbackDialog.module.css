@@ -13,6 +13,8 @@
 
 .card {
 	position: relative;
+	/* 聚拢成形时卡片淡回来；关闭方向瞬隐，避开与快照叠影 */
+	transition: opacity 0.24s ease;
 	display: flex;
 	flex-direction: column;
 	width: 620px;
@@ -352,6 +354,7 @@
 }
 .ashingCard {
 	opacity: 0;
+	transition: none;
 }
 
 /* 灰屑正在聚拢成这张卡：先藏起来，让灰烬层占位 */

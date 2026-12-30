@@ -48,7 +48,7 @@ import { NativeBridgeRequestError } from "@/native/client";
 import type { CompositorClipInput } from "@/native/contracts";
 import { buildSceneDescription, resolveVisibleClips } from "@/native/sceneDescription";
 import { exportErrorMessage } from "./exportError";
-import { ModalShell } from "./Modals";
+import { ModalShell, useModalDismiss } from "./Modals";
 import styles from "./NewEditorShell.module.css";
 import { Toggle } from "./RightPanes";
 
@@ -162,6 +162,13 @@ interface ExportDialogProps {
 }
 
 export function ExportDialog({ open, onClose, document }: ExportDialogProps) {
+	// 取消/关闭按钮也走化灰出口（ModalShell 的 onClose 走的是 handleClose，不能在这里复用它）
+	const ashDismiss = useModalDismiss();
+	const closeWithAsh = () => {
+		if (phase === "rendering" || phase === "writing" || phase === "configuring") return;
+		if (ashDismiss) ashDismiss();
+		else onClose();
+	};
 	const t = useScopedT("editor");
 	const ts = useScopedT("settings");
 	// No usable GPU: the export still applies every effect (output is identical), it
@@ -299,7 +306,7 @@ export function ExportDialog({ open, onClose, document }: ExportDialogProps) {
 	const handleCancel = async () => {
 		const job = activeExport.current;
 		if (phase !== "rendering" || !job?.id) {
-			handleClose();
+			closeWithAsh();
 			return;
 		}
 		if (job.cancelRequested) return;
@@ -1155,7 +1162,9 @@ function choiceStyle(active: boolean): React.CSSProperties {
 		border: `1px solid ${active ? "var(--accent)" : "color-mix(in oklab, var(--fg) 13%, transparent)"}`,
 		borderRadius: 10,
 		background: active ? "var(--accent-soft)" : "color-mix(in oklab, var(--fg) 4%, transparent)",
-		boxShadow: active ? "inset 0 0 0 1px color-mix(in oklab, var(--accent) 22%, transparent)" : "none",
+		boxShadow: active
+			? "inset 0 0 0 1px color-mix(in oklab, var(--accent) 22%, transparent)"
+			: "none",
 		transition: "background-color .16s ease, border-color .16s ease",
 	};
 }

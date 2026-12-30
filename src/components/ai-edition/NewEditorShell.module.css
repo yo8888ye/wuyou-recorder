@@ -2117,10 +2117,21 @@ textarea.control {
 	background: var(--overlay-dark);
 	backdrop-filter: blur(4px);
 	-webkit-backdrop-filter: blur(4px);
+	/* 弹窗打开时压暗是渐进的：背景一下变黑同样会「闪」，和灰屑聚拢一起走才自然 */
+	animation: backdropFade 0.22s ease-out both;
+}
+@keyframes backdropFade {
+	from {
+		background-color: transparent;
+		backdrop-filter: blur(0px);
+		-webkit-backdrop-filter: blur(0px);
+	}
 }
 /* --surface, not --bg: on --bg the card was the colour of the dimmed editor behind it. */
 .modalCard {
 	position: relative;
+	/* 灰屑聚拢成形时卡片从 0 淡回来；关闭方向由 .ashingCard 关掉过渡，避免和快照叠影 */
+	transition: opacity 0.24s ease;
 	width: min(960px, 92vw);
 	max-height: 88vh;
 	margin: 6vh auto 0;
@@ -2712,6 +2723,7 @@ textarea.control {
 }
 .ashingCard {
 	opacity: 0;
+	transition: none;
 }
 
 /* 灰屑正在聚拢成窗口：这时候卡片还没「成形」，藏起来让灰烬层占位 */

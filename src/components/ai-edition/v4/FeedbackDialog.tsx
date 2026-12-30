@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./FeedbackDialog.module.css";
 import { useAshDismiss } from "./useAshDismiss";
 
@@ -96,7 +96,7 @@ export function FeedbackDialog() {
 		{ intro: true },
 	);
 	// 打开时反过来：灰屑从风里聚拢成这张卡
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (open) startIntro();
 	}, [open, startIntro]);
 

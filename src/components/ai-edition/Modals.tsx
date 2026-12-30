@@ -1,10 +1,14 @@
 import { AlertTriangle, Crop, FolderOpen, FolderPlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
+	createContext,
 	type KeyboardEvent as ReactKeyboardEvent,
 	type ReactNode,
 	type PointerEvent as ReactPointerEvent,
+	useCallback,
+	useContext,
 	useEffect,
 	useId,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
@@ -41,6 +45,14 @@ import { useAshDismiss } from "./v4/useAshDismiss";
 interface BaseModalProps {
 	open: boolean;
 	onClose: () => void;
+}
+
+/** ModalShell 的统一"化灰关闭"出口。弹窗内部的取消/关闭/应用按钮都从这里走，
+ *  这样每一条关闭路径都落到同一套灰烬动画，而不是只有右上角 X 有动效。 */
+const ModalDismissContext = createContext<((after?: () => void) => void) | null>(null);
+
+export function useModalDismiss(): ((after?: () => void) => void) | null {
+	return useContext(ModalDismissContext);
 }
 
 function useEscape(open: boolean, onClose: () => void) {
@@ -83,12 +95,27 @@ export function ModalShell({
 	const dialogRef = useRef<HTMLDivElement | null>(null);
 	const cardRef = useRef<HTMLDivElement | null>(null);
 	// 弹窗开关统一走灰：关时冻结这一帧、碎成灰屑被风卷走；开时反过来，灰屑从风里聚成窗口
+	// 灰烬播完才真正关闭；`closeWith` 允许"关窗动画结束后再接着做业务"（保存并继续、放弃等）
+	const afterCloseRef = useRef<(() => void) | null>(null);
+	const closeAfterAsh = useCallback(() => {
+		const after = afterCloseRef.current;
+		afterCloseRef.current = null;
+		after?.();
+		onClose();
+	}, [onClose]);
 	const { dismiss, dismissing, overlay, startIntro, collecting, introOverlay } = useAshDismiss(
 		cardRef,
-		onClose,
+		closeAfterAsh,
 		{ intro: true },
 	);
-	useEffect(() => {
+	const closeWith = useCallback(
+		(after?: () => void) => {
+			if (after) afterCloseRef.current = after;
+			dismiss();
+		},
+		[dismiss],
+	);
+	useLayoutEffect(() => {
 		if (open) startIntro();
 	}, [open, startIntro]);
 	useEscape(open && closeOnEscape, dismiss);
@@ -113,48 +140,50 @@ export function ModalShell({
 	}, [open]);
 	if (!open) return null;
 	return (
-		<div
-			ref={dialogRef}
-			tabIndex={-1}
-			className={`${styles.modal} ${open ? styles.isOpen : ""}`}
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="modal-title"
-		>
+		<ModalDismissContext.Provider value={closeWith}>
 			<div
-				className={
-					dismissing ? `${styles.modalBackdrop} ${styles.ashingBackdrop}` : styles.modalBackdrop
-				}
-				aria-hidden
-				onClick={closeOnBackdrop ? dismiss : undefined}
-			/>
-			<div
-				ref={cardRef}
-				className={`${styles.modalCard} ${wide ? styles.wide : ""}${
-					dismissing ? ` ${styles.ashingCard}` : ""
-				}${collecting ? ` ${styles.gatheringCard}` : ""}`}
+				ref={dialogRef}
+				tabIndex={-1}
+				className={`${styles.modal} ${open ? styles.isOpen : ""}`}
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="modal-title"
 			>
-				<header className={styles.modalHead}>
-					<div>
-						<h2 id="modal-title">{title}</h2>
-						{subtitle ? <p>{subtitle}</p> : null}
-					</div>
-					<button
-						type="button"
-						className={styles.closeBtn}
-						onClick={dismiss}
-						title={tc("actions.close")}
-						aria-label={tc("actions.close")}
-					>
-						<X size={18} />
-					</button>
-				</header>
-				<div className={styles.modalBody}>{children}</div>
-				{footer ? <footer className={styles.modalFoot}>{footer}</footer> : null}
+				<div
+					className={
+						dismissing ? `${styles.modalBackdrop} ${styles.ashingBackdrop}` : styles.modalBackdrop
+					}
+					aria-hidden
+					onClick={closeOnBackdrop ? dismiss : undefined}
+				/>
+				<div
+					ref={cardRef}
+					className={`${styles.modalCard} ${wide ? styles.wide : ""}${
+						dismissing ? ` ${styles.ashingCard}` : ""
+					}${collecting ? ` ${styles.gatheringCard}` : ""}`}
+				>
+					<header className={styles.modalHead}>
+						<div>
+							<h2 id="modal-title">{title}</h2>
+							{subtitle ? <p>{subtitle}</p> : null}
+						</div>
+						<button
+							type="button"
+							className={styles.closeBtn}
+							onClick={dismiss}
+							title={tc("actions.close")}
+							aria-label={tc("actions.close")}
+						>
+							<X size={18} />
+						</button>
+					</header>
+					<div className={styles.modalBody}>{children}</div>
+					{footer ? <footer className={styles.modalFoot}>{footer}</footer> : null}
+				</div>
+				{overlay}
+				{introOverlay}
 			</div>
-			{overlay}
-			{introOverlay}
-		</div>
+		</ModalDismissContext.Provider>
 	);
 }
 
@@ -187,6 +216,15 @@ export function OpenProjectModal({
 	loadRecordings,
 	onBrowse,
 }: OpenProjectModalProps) {
+	// 弹窗里的关闭都经过这一条：有 ModalShell 的化灰出口就用它，否则退回直接关闭。
+	const ashDismiss = useModalDismiss();
+	const closeDialog = () => {
+		if (ashDismiss) ashDismiss();
+		else onClose();
+	};
+	// 键盘监听要在整个挂载期里存在，把最新的关闭出口借 ref 交给它，effect 才不必每帧重绑
+	const closeDialogRef = useRef(closeDialog);
+	closeDialogRef.current = closeDialog;
 	const t = useScopedT("editor");
 	const tc = useScopedT("common");
 	const [query, setQuery] = useState("");
@@ -271,12 +309,12 @@ export function OpenProjectModal({
 			} else if (event.key === "Enter" && highlightedId) {
 				event.preventDefault();
 				onSelect(highlightedId);
-				onClose();
+				closeDialogRef.current();
 			}
 		};
 		document.addEventListener("keydown", onKeyDown);
 		return () => document.removeEventListener("keydown", onKeyDown);
-	}, [open, confirmId, filtered.length, highlighted, highlightedId, onSelect, onClose]);
+	}, [open, confirmId, filtered.length, highlighted, highlightedId, onSelect]);
 	return (
 		<ModalShell
 			open={open}
@@ -444,7 +482,7 @@ export function OpenProjectModal({
 									aria-current={isHighlighted ? "true" : undefined}
 									onClick={() => {
 										onSelect(p.id);
-										onClose();
+										closeDialog();
 									}}
 									style={{
 										flex: 1,
@@ -565,7 +603,7 @@ export function OpenProjectModal({
 					className={`${styles.btn} ${styles.btnSecondary}`}
 					onClick={() => {
 						onBrowse();
-						onClose();
+						closeDialog();
 					}}
 				>
 					<FolderOpen size={14} />
@@ -584,6 +622,12 @@ interface NewProjectModalProps extends BaseModalProps {
 }
 
 export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProps) {
+	// 取消/关闭/应用这些按钮也从化灰出口走，和右上角 X 保持一致。
+	const ashDismiss = useModalDismiss();
+	const closeDialog = () => {
+		if (ashDismiss) ashDismiss();
+		else onClose();
+	};
 	const t = useScopedT("editor");
 	const tc = useScopedT("common");
 	const [title, setTitle] = useState(defaultProjectTitle());
@@ -649,7 +693,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
 					<button
 						type="button"
 						className={`${styles.btn} ${styles.btnSecondary}`}
-						onClick={onClose}
+						onClick={closeDialog}
 					>
 						{tc("actions.cancel")}
 					</button>
@@ -658,7 +702,7 @@ export function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProp
 						className={`${styles.btn} ${styles.btnPrimary}`}
 						onClick={() => {
 							onCreate(title.trim() || defaultProjectTitle(), template);
-							onClose();
+							closeDialog();
 						}}
 					>
 						<Plus size={14} />
@@ -873,6 +917,12 @@ export function EditClipModal({
 	videoSources,
 	onApply,
 }: EditClipModalProps) {
+	// 取消/关闭/应用这些按钮也从化灰出口走，和右上角 X 保持一致。
+	const ashDismiss = useModalDismiss();
+	const closeDialog = () => {
+		if (ashDismiss) ashDismiss();
+		else onClose();
+	};
 	const t = useScopedT("editor");
 	const tc = useScopedT("common");
 	const ts = useScopedT("settings");
@@ -1219,7 +1269,7 @@ export function EditClipModal({
 			cropTouched ? (isIdentity ? null : nextCrop) : undefined,
 			draftRotation !== clipRotation(clip) ? draftRotation : undefined,
 		);
-		onClose();
+		closeDialog();
 	};
 
 	return (
@@ -1252,7 +1302,7 @@ export function EditClipModal({
 						<button
 							type="button"
 							className={`${styles.btn} ${styles.btnSecondary}`}
-							onClick={onClose}
+							onClick={closeDialog}
 						>
 							{tc("actions.cancel")}
 						</button>
@@ -1578,6 +1628,12 @@ export function UnsavedChangesModal({
 	busy,
 	onChoose,
 }: UnsavedChangesModalProps) {
+	// 三条都要先播完化灰再往下走：窗口在灰里散开，动作（保存 / 放弃 / 取消）随后继续
+	const ashDismiss = useModalDismiss();
+	const choose = (choice: UnsavedChoice) => {
+		if (ashDismiss) ashDismiss(() => onChoose(choice));
+		else onChoose(choice);
+	};
 	const td = useScopedT("dialogs");
 	const tc = useScopedT("common");
 	const titleKeys: Record<UnsavedChangesModalProps["action"], string> = {
@@ -1630,7 +1686,7 @@ export function UnsavedChangesModal({
 				<button
 					type="button"
 					className={`${styles.btn} ${styles.btnSecondary}`}
-					onClick={() => onChoose("cancel")}
+					onClick={() => choose("cancel")}
 					disabled={busy}
 				>
 					{tc("actions.cancel")}
@@ -1638,7 +1694,7 @@ export function UnsavedChangesModal({
 				<button
 					type="button"
 					className={`${styles.btn} ${styles.btnSecondary}`}
-					onClick={() => onChoose("discard")}
+					onClick={() => choose("discard")}
 					disabled={busy}
 				>
 					{td("unsavedChanges.modal.discard")}
@@ -1646,7 +1702,7 @@ export function UnsavedChangesModal({
 				<button
 					type="button"
 					className={`${styles.btn} ${styles.btnPrimary}`}
-					onClick={() => onChoose("save")}
+					onClick={() => choose("save")}
 					disabled={busy}
 				>
 					{busy ? td("unsavedChanges.modal.saving") : td("unsavedChanges.modal.saveAndContinue")}
@@ -1671,6 +1727,12 @@ export function ChatHistoryModal({
 	onSelect,
 	onNew: _onNew,
 }: ChatHistoryModalProps) {
+	// 取消/关闭/应用这些按钮也从化灰出口走，和右上角 X 保持一致。
+	const ashDismiss = useModalDismiss();
+	const closeDialog = () => {
+		if (ashDismiss) ashDismiss();
+		else onClose();
+	};
 	void _onNew;
 	const t = useScopedT("editor");
 	const tc = useScopedT("common");
@@ -1718,7 +1780,7 @@ export function ChatHistoryModal({
 								}}
 								onClick={() => {
 									onSelect(s.id);
-									onClose();
+									closeDialog();
 								}}
 							>
 								<span style={{ fontWeight: isActive ? 600 : 500 }}>{s.title}</span>
@@ -1748,7 +1810,11 @@ export function ChatHistoryModal({
 					borderTop: "1px solid var(--border-soft)",
 				}}
 			>
-				<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onClose}>
+				<button
+					type="button"
+					className={`${styles.btn} ${styles.btnSecondary}`}
+					onClick={closeDialog}
+				>
 					{tc("actions.close")}
 				</button>
 			</div>

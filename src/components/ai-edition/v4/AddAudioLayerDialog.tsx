@@ -11,7 +11,7 @@
 // selection) is the caller's job, exactly like the other add* flows.
 
 import { Mic, Pause, Play, StopCircle, Upload } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { toFileUrl } from "@/components/video-editor/projectPersistence";
 import { useScopedT } from "@/contexts/I18nContext";
@@ -72,7 +72,7 @@ export function AddAudioLayerDialog({
 		{ intro: true },
 	);
 	// 打开时反过来：灰屑从风里聚拢成这条配音栏
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (open) startIntro();
 	}, [open, startIntro]);
 	const [busy, setBusy] = useState(false);

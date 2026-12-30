@@ -29,7 +29,7 @@ import {
 	type ProviderDefinition,
 } from "../../../electron/ai-edition/provider-registry";
 import { McpServerSettings } from "./McpServerSettings";
-import { ModalShell } from "./Modals";
+import { ModalShell, useModalDismiss } from "./Modals";
 import styles from "./NewEditorShell.module.css";
 import { TranscriptionSettings } from "./TranscriptionSettings";
 
@@ -41,6 +41,8 @@ interface ProviderSettingsProps {
 }
 
 function ProviderSettings({ open, onClose }: ProviderSettingsProps) {
+	// Esc 关闭也走化灰（ModalShell 的 closeOnEscape 关掉了，这里自己接管道）
+	const ashDismiss = useModalDismiss();
 	const te = useScopedT("editor");
 	const [snapshot, setSnapshot] = useState<AiEditionLlmSnapshot | null>(null);
 	const [mode, setMode] = useState<Mode>("list");
@@ -95,12 +97,13 @@ function ProviderSettings({ open, onClose }: ProviderSettingsProps) {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === "Escape" && !busy) {
 				if (mode === "form") goBackToList();
+				else if (ashDismiss) ashDismiss();
 				else onClose();
 			}
 		};
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);
-	}, [open, busy, mode, onClose, goBackToList]);
+	}, [open, busy, mode, onClose, goBackToList, ashDismiss]);
 
 	const close = () => {
 		if (busy) return;
@@ -547,8 +550,14 @@ function WuyouCloudPanel() {
 			cancelled = true;
 		};
 	}, []);
-	if (err) return <p className="text-sm text-muted-foreground">云端接口读取失败：{err}（请确认已登录网站账号）</p>;
-	if (!data) return <p className="text-sm text-muted-foreground">正在读取网站后台的 AI 接口配置…</p>;
+	if (err)
+		return (
+			<p className="text-sm text-muted-foreground">
+				云端接口读取失败：{err}（请确认已登录网站账号）
+			</p>
+		);
+	if (!data)
+		return <p className="text-sm text-muted-foreground">正在读取网站后台的 AI 接口配置…</p>;
 	const cats = Object.keys(data.categories ?? {});
 	return (
 		<div className="mb-4 rounded-lg border border-border bg-card p-3">

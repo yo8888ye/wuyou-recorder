@@ -2428,6 +2428,8 @@
    stays lit and playing behind it. */
 .voiceoverBar {
 	position: fixed;
+	/* 灰屑聚拢成形时这条栏淡回来；关闭方向由 .ashBar 关掉过渡 */
+	transition: opacity 0.24s ease;
 	left: 50%;
 	bottom: 24px;
 	transform: translateX(-50%);
@@ -3324,6 +3326,7 @@
 /* 化灰播放期间：这条工具条的像素已经由灰烬层接管，本体让开，避免双层重影 */
 .ashBar {
 	opacity: 0;
+	transition: none;
 }
 
 /* 配音栏的灰屑还在聚拢：先藏着，等聚成形再显 */

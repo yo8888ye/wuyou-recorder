@@ -26,6 +26,7 @@
 
 .card {
 	position: relative;
+	transition: opacity 0.24s ease;
 	display: flex;
 	width: 792px;
 	max-width: 100%;
@@ -904,4 +905,9 @@
 .ashingCard {
 	opacity: 0;
 	animation: none;
+}
+/* 灰屑正在聚拢成卡片：真卡先隐形，等灰凝成形再淡回来 */
+.gatheringCard {
+	opacity: 0;
+	transition: none;
 }
