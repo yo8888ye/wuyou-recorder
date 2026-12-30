@@ -3325,3 +3325,9 @@
 .ashBar {
 	opacity: 0;
 }
+
+/* 配音栏的灰屑还在聚拢：先藏着，等聚成形再显 */
+.gatheringBar {
+	opacity: 0;
+	pointer-events: none;
+}

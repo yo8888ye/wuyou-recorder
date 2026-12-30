@@ -90,7 +90,15 @@ export function FeedbackDialog() {
 	const fileRef = useRef<HTMLInputElement>(null);
 	const cardRef = useRef<HTMLDivElement>(null);
 	// 关卡片走化灰：先冻结这一帧，再让卡片碎成灰屑被风吹走，播完才卸载
-	const { dismiss, dismissing, overlay } = useAshDismiss(cardRef, () => setOpen(false));
+	const { dismiss, dismissing, overlay, startIntro, collecting, introOverlay } = useAshDismiss(
+		cardRef,
+		() => setOpen(false),
+		{ intro: true },
+	);
+	// 打开时反过来：灰屑从风里聚拢成这张卡
+	useEffect(() => {
+		if (open) startIntro();
+	}, [open, startIntro]);
 
 	useEffect(() => {
 		const onRequest = () => {
@@ -188,7 +196,9 @@ export function FeedbackDialog() {
 		>
 			<div
 				ref={cardRef}
-				className={dismissing ? `${styles.card} ${styles.ashingCard}` : styles.card}
+				className={`${styles.card}${dismissing ? ` ${styles.ashingCard}` : ""}${
+					collecting ? ` ${styles.gatheringCard}` : ""
+				}`}
 				role="dialog"
 				aria-modal="true"
 				aria-label="问题反馈"
@@ -370,6 +380,7 @@ export function FeedbackDialog() {
 				)}
 			</div>
 			{overlay}
+			{introOverlay}
 		</div>
 	);
 }

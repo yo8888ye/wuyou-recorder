@@ -181,6 +181,8 @@ export function playAshDissolve(
 				const g = grains[i];
 				ctx.fillRect(g.sx - g.erase / 2, g.sy - g.erase / 2, g.erase, g.erase);
 			}
+			// 擦完必须切回来，否则下面画灰屑会变成「继续擦画布」
+			ctx.globalCompositeOperation = "source-over";
 		}
 
 		// 化为灰屑：带一点原色 → 灰 → 更淡的灰，被风斜着卷向右上

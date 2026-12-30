@@ -353,3 +353,9 @@
 .ashingCard {
 	opacity: 0;
 }
+
+/* 灰屑正在聚拢成这张卡：先藏起来，让灰烬层占位 */
+.gatheringCard {
+	opacity: 0;
+	pointer-events: none;
+}

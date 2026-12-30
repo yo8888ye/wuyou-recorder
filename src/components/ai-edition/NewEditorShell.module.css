@@ -2713,3 +2713,9 @@ textarea.control {
 .ashingCard {
 	opacity: 0;
 }
+
+/* 灰屑正在聚拢成窗口：这时候卡片还没「成形」，藏起来让灰烬层占位 */
+.gatheringCard {
+	opacity: 0;
+	pointer-events: none;
+}

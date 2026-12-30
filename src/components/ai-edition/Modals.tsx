@@ -82,8 +82,15 @@ export function ModalShell({
 	const tc = useScopedT("common");
 	const dialogRef = useRef<HTMLDivElement | null>(null);
 	const cardRef = useRef<HTMLDivElement | null>(null);
-	// 关弹窗统一走「化成灰被吹走」：先冻结这一帧，再让卡片碎成灰屑飘散，播完才真正卸载
-	const { dismiss, dismissing, overlay } = useAshDismiss(cardRef, onClose);
+	// 弹窗开关统一走灰：关时冻结这一帧、碎成灰屑被风卷走；开时反过来，灰屑从风里聚成窗口
+	const { dismiss, dismissing, overlay, startIntro, collecting, introOverlay } = useAshDismiss(
+		cardRef,
+		onClose,
+		{ intro: true },
+	);
+	useEffect(() => {
+		if (open) startIntro();
+	}, [open, startIntro]);
 	useEscape(open && closeOnEscape, dismiss);
 	// Move focus into the dialog as it opens, and hand it back to whatever had it when the
 	// dialog goes. The app menu closes without restoring focus to its trigger — right for a
@@ -125,7 +132,7 @@ export function ModalShell({
 				ref={cardRef}
 				className={`${styles.modalCard} ${wide ? styles.wide : ""}${
 					dismissing ? ` ${styles.ashingCard}` : ""
-				}`}
+				}${collecting ? ` ${styles.gatheringCard}` : ""}`}
 			>
 				<header className={styles.modalHead}>
 					<div>
@@ -146,6 +153,7 @@ export function ModalShell({
 				{footer ? <footer className={styles.modalFoot}>{footer}</footer> : null}
 			</div>
 			{overlay}
+			{introOverlay}
 		</div>
 	);
 }
