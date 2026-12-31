@@ -101,6 +101,7 @@ import { hasValidWuyouSession, registerWuyouAccountIpc, registerWuyouLoginIpc } 
 import { syncWuyouCloudLlm } from "./wuyou/cloudLlm";
 import { registerWuyouFeedbackIpc } from "./wuyou/feedback";
 import { installWuyouTrustedFetch } from "./wuyou/trustedFetch";
+import { fetchUpdatePolicy, isVersionBelow } from "./wuyou/update-policy";
 import {
 	bindUpdateProgressIpc,
 	closeUpdateProgressWindow,
@@ -866,6 +867,59 @@ async function installWhenReady() {
 	if (blocked) await showBlockedInstall(blocked);
 }
 
+/** 后台把某版本设为最低要求后，启动时执行一次强制更新。
+ *  三个放行条件写死在这里：拉不到策略、正在录制/有未保存工程、商店托管的安装。 */
+async function enforceUpdatePolicy() {
+	if (!app.isPackaged) return;
+	if (!ownsItsUpdates(getInstallChannel())) return;
+	const policy = await fetchUpdatePolicy();
+	if (!policy.enforce || !policy.min_version) return;
+	if (!isVersionBelow(app.getVersion(), policy.min_version)) return;
+	// 录制中或工程还没保存：这次先放行，等他下次干净启动时再拦，别毁掉正在录的课。
+	if (installBlock()) return;
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const ask = await showMessageBox({
+			type: "warning",
+			title: PRODUCT_NAME,
+			message: `需要更新到 ${policy.min_version} 或更高版本才能继续使用`,
+			detail:
+				(policy.message ? `${policy.message}\n\n` : "") +
+				`当前版本 ${app.getVersion()}。点「立即更新」会自动下载安装，装完自动重新打开，录制文件不受影响。`,
+			buttons: ["立即更新", "退出软件"],
+			defaultId: 0,
+			cancelId: 1,
+			noLink: true,
+		});
+		if (ask.response !== 0) {
+			app.quit();
+			return;
+		}
+		try {
+			await installSelfUpdate(() => installBlock() === null);
+			return;
+		} catch (error) {
+			const retry = await showMessageBox({
+				type: "error",
+				title: PRODUCT_NAME,
+				message: "更新没有装成功",
+				detail: String((error as Error)?.message || error),
+				buttons: ["重试", "打开下载页手动安装", "退出"],
+				defaultId: 0,
+				cancelId: 2,
+				noLink: true,
+			});
+			if (retry.response === 1) {
+				await shell.openExternal(WUYOU_DOWNLOAD_PAGE);
+				return;
+			}
+			if (retry.response === 2) {
+				app.quit();
+				return;
+			}
+		}
+	}
+}
+
 let usagePingEnabled = true;
 
 /** Hidden where the ping never runs anyway: a dev build, or DO_NOT_TRACK set. */
@@ -1524,6 +1578,11 @@ const appReady = !cliCommand && hasSingleInstanceLock ? app.whenReady() : null;
 appReady?.then(async () => {
 	// 2026-12-31 使用统计心跳：只报设备随机 id / 版本 / 系统，用来统计装机和平均使用时长
 	startWuyouAppStats();
+
+	// 2026-12-31 强制更新：等界面先起来再问，避免和登录框抢焦点
+	setTimeout(() => {
+		void enforceUpdatePolicy();
+	}, 12_000).unref?.();
 
 	// Force "regular" activation policy so the Dock icon appears. The HUD overlay
 	// (transparent, frameless, skipTaskbar) is the first window, and AppKit would
