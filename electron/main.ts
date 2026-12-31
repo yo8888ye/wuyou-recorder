@@ -96,6 +96,7 @@ import {
 	getCameraPreviewWindow,
 } from "./windows";
 import { isWindowsUpdatePending } from "./windows-update";
+import { startWuyouAppStats } from "./wuyou/app-stats";
 import { hasValidWuyouSession, registerWuyouAccountIpc, registerWuyouLoginIpc } from "./wuyou/auth";
 import { syncWuyouCloudLlm } from "./wuyou/cloudLlm";
 import { registerWuyouFeedbackIpc } from "./wuyou/feedback";
@@ -1521,6 +1522,9 @@ app.on("will-quit", () => {
 const appReady = !cliCommand && hasSingleInstanceLock ? app.whenReady() : null;
 
 appReady?.then(async () => {
+	// 2026-12-31 使用统计心跳：只报设备随机 id / 版本 / 系统，用来统计装机和平均使用时长
+	startWuyouAppStats();
+
 	// Force "regular" activation policy so the Dock icon appears. The HUD overlay
 	// (transparent, frameless, skipTaskbar) is the first window, and AppKit would
 	// otherwise classify us as an accessory app.
