@@ -41,7 +41,7 @@
   "publish": [
     {
       "provider": "generic",
-      "url": "https://117.72.113.2/tools/wuyou-beike/updates"
+      "url": "https://51bk.net/tools/wuyou-beike/updates"
     }
   ],
   // Fails the build when compositor_view.node is older than the crates/ Rust sources. Plain
