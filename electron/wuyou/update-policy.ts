@@ -10,7 +10,7 @@
  */
 import { net } from "electron";
 
-const API_BASE = "https://117.72.113.2";
+const API_BASE = "https://51bk.net";
 
 export interface UpdatePolicy {
 	enforce: boolean;

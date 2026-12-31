@@ -133,7 +133,7 @@ export const PROVIDER_DEFINITIONS: ProviderDefinition[] = [
 		defaultModel: "wuyou-auto",
 		authKind: "api-key",
 		supportsReasoningEffort: false,
-		baseUrl: "https://117.72.113.2/api/ai/openai",
+		baseUrl: "https://51bk.net/api/ai/openai",
 		envKeys: [],
 		setupHint: "接口由网站后台「AI 接口池」配置，登录后自动接入，无需填写厂商密钥。",
 	},

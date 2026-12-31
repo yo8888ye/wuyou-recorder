@@ -12,7 +12,7 @@ import { app, ipcMain, net } from "electron";
 import { mainLogFile } from "../diagnostics/main-log-file";
 import { readWuyouSession } from "./auth";
 
-const API_BASE = "https://117.72.113.2";
+const API_BASE = "https://51bk.net";
 /** 带上去的日志尾部长度：够看出一次启动到出错，又不至于让上传变慢。 */
 const LOG_TAIL_BYTES = 512 * 1024;
 

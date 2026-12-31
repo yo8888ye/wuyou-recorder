@@ -5,7 +5,7 @@ import { LlmConfigStore } from "../ai-edition/llm-config-store";
 import { readWuyouSession } from "./auth";
 
 export const WUYOU_CLOUD_PROVIDER = "wuyou-cloud";
-export const WUYOU_CLOUD_BASE = "https://117.72.113.2/api/ai/openai";
+export const WUYOU_CLOUD_BASE = "https://51bk.net/api/ai/openai";
 export const WUYOU_CLOUD_MODEL = "wuyou-auto";
 
 /** 登录后同步：把当前模型强制指向本站代理，凭据写登录 token。

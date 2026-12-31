@@ -19,7 +19,7 @@ import { useAshDismiss } from "./useAshDismiss";
 export const LOGIN_REQUEST_EVENT = "wuyou:login-request";
 export const ACCOUNT_CHANGED_EVENT = "wuyou:account-changed";
 
-const REGISTER_URL = "https://117.72.113.2/register";
+const REGISTER_URL = "https://51bk.net/register";
 const REMEMBER_EMAIL_KEY = "wuyou:remember-email";
 
 function IconClose() {

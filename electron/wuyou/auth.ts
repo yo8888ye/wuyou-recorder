@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { app, ipcMain, net, session, shell } from "electron";
 
-const API_BASE = "https://117.72.113.2";
+const API_BASE = "https://51bk.net";
 // 开发/沙箱环境走系统代理；终端用户直连则自动跳过
 const PROXY =
 	process.env.HTTPS_PROXY ||
@@ -31,7 +31,10 @@ if (PROXY) {
 	app.commandLine.appendSwitch("no-proxy-server");
 }
 
-// 更新源 / 接口都在自签证书的自有服务器上（CN=117.72.113.2，2029-02-20 到期）。
+// 2027-01-01 全部接口改走 https://51bk.net（Let's Encrypt 正式证书，系统信任链直接过）。
+// 原因：京东云 ALB 把 IP 直连的证书换成了自己的 default.domain（2027-12-31 到期），
+// 下面钉的自签证书指纹随之失效，3.5.59 的心跳/登录/更新检查全部静默失败。
+// IP 直连与 SPKI 钉保留为兜底，正常路径已不再依赖它。
 // electron-updater 走 net 模块，不认 session.setCertificateVerifyProc，只会抛
 // net::ERR_CERT_AUTHORITY_INVALID，所以用 SPKI 钉只对这张证书放宽校验：
 // 其余域名照常走系统证书链。换证书后必须同步更新这里的指纹。

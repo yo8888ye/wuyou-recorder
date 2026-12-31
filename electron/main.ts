@@ -798,7 +798,7 @@ let lastTakeEndedAt = 0;
 let backgroundUpdateTimer: ReturnType<typeof setInterval> | null = null;
 /** The update button, shown by the HUD, the editor and the tray; null hides it. Only a background
  *  check and the downloads it leads to set it: the manual check keeps its own dialogs. */
-const WUYOU_DOWNLOAD_PAGE = "https://117.72.113.2/tools/wuyou-beike/";
+const WUYOU_DOWNLOAD_PAGE = "https://51bk.net/tools/wuyou-beike/";
 /** 登录 / 退出时的窗口交接：期间允许「零窗口」存在，window-all-closed 不当成用户退出。 */
 let authTransition = false;
 /** 原地重走登录流程（退出登录 / 换账号）：不杀进程，窗口不会凭空消失。

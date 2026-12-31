@@ -15,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { app, net } from "electron";
 
-const API_BASE = "https://117.72.113.2";
+const API_BASE = "https://51bk.net";
 const FIRST_DELAY_MS = 8_000;
 const BEAT_MS = 5 * 60 * 1000;
 

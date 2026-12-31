@@ -2,7 +2,7 @@
 // 拉不到时退回打包内置的标（保证离线也能用）。
 import defaultMark from "@/assets/openscreen-mark.png";
 
-const BRAND_API = "https://117.72.113.2/api/site/brand";
+const BRAND_API = "https://51bk.net/api/site/brand";
 let current: string = defaultMark;
 const listeners = new Set<(v: string) => void>();
 
@@ -32,7 +32,7 @@ export function loadBrandLogo() {
 		.then((d: { logo_dark_url?: string; logo_url?: string } | null) => {
 			const rel = d?.logo_url || d?.logo_dark_url;
 			if (!rel) return;
-			set(rel.startsWith("http") ? rel : "https://117.72.113.2" + rel);
+			set(rel.startsWith("http") ? rel : "https://51bk.net" + rel);
 		})
 		.catch(() => {
 			/* 离线或接口不可用：保留内置标 */

@@ -12,7 +12,10 @@
 import https from "node:https";
 import { Readable } from "node:stream";
 
+// 只在请求落到"自签证书的 IP"时才需要拿证书本身当信任锚。
+// 2027-01-01 起客户端统一走 https://51bk.net（正式证书），域名请求直接放行给原 fetch。
 const WUYOU_HOST = "117.72.113.2";
+const PUBLIC_HOSTS = new Set(["51bk.net", "www.51bk.net"]);
 const WUYOU_CA = `-----BEGIN CERTIFICATE-----
 MIIDIDCCAgigAwIBAgIUEWjR3kn4xgWuyFJyDIX1JkArWXAwDQYJKoZIhvcNAQEL
 BQAwFzEVMBMGA1UEAwwMMTE3LjcyLjExMy4yMB4XDTI2MTExODE2MTkxM1oXDTI5
@@ -71,7 +74,11 @@ export function installWuyouTrustedFetch(): void {
 	const original = globalThis.fetch;
 	globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
 		const url = targetUrl(input);
-		if (!url || url.hostname !== WUYOU_HOST) {
+		if (!url || (url.hostname !== WUYOU_HOST && !PUBLIC_HOSTS.has(url.hostname))) {
+			return original(input as string, init);
+		}
+		if (PUBLIC_HOSTS.has(url.hostname)) {
+			// 正式证书，系统信任链直接过，不必劫持
 			return original(input as string, init);
 		}
 		const headers: Record<string, string> = {};
